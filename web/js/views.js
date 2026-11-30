@@ -506,6 +506,7 @@ function wireSide(l) {
     if (!document.body.contains(toc)) { removeEventListener('scroll', spy); return; }
     const y = innerHeight * .35; let on = null;
     $$('.side-in .route-st').forEach(b => { const el = $(b.dataset.to); if (el && el.getBoundingClientRect().top < y) on = b; });
+    if (!on) on = $('.side-in .route-st');   // 還在頁首：亮第一步
     $$('.side-in .route-st').forEach(b => b.classList.toggle('cur', b === on));
     let si = -1; secs.forEach((d, i) => { if (d.getBoundingClientRect().top < y) si = i; });
     $$('button', toc).forEach((b, i) => { b.classList.toggle('cur', i === si && secs[i].getBoundingClientRect().bottom > 0); b.classList.toggle('open', secs[i].open); });

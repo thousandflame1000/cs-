@@ -1590,10 +1590,11 @@ svg.lm .lm-ell.ghost { fill: none; stroke: var(--line); stroke-dasharray: 4 4; }
   .side-in .route-st { display: flex; width: 100%; border: 0; border-radius: 8px; background: transparent; padding: 7px 8px; text-align: left; }
   .side-in .route-st:hover { background: var(--surface-2); }
   .side-in .route-st .route-t { flex: 1; }
-  .side-in .route-st.now { background: color-mix(in srgb, var(--accent) 12%, transparent); color: var(--accent); }
-  .side-in .route-st.now .route-ic { border-color: var(--accent); }
-  .side-in .route-st.cur { box-shadow: inset 3px 0 0 var(--ink); color: var(--ink); }
-  .side-in .route-st.done.cur, .side-in .route-st.now.cur { box-shadow: inset 3px 0 0 currentColor; }
+  /* 右側欄只留一個「你在這裡」：讀到哪一段就填色（cur）；「下一步要做」（now）只把編號圈成藍色，不再另外填色 */
+  .side-in .route-st.now { background: transparent; color: var(--ink); }
+  .side-in .route-st.now .route-ic { border-color: var(--accent); color: var(--accent); }
+  .side-in .route-st.cur { background: color-mix(in srgb, var(--accent) 12%, transparent); color: var(--accent); font-weight: 600; box-shadow: none; }
+  .side-in .route-st.cur .route-ic { border-color: var(--accent); }
   .side-toc { display: block; list-style: none; margin: 0; padding: 6px 8px; overflow-y: auto; min-height: 0; flex: 0 1 auto; border-left: 1px solid var(--line); margin-left: 18px; }
   .side-toc[hidden] { display: none; }
   .side-toc button { display: flex; gap: 8px; width: 100%; align-items: baseline; padding: 5px 8px; border: 0; background: none; border-radius: 6px; font: inherit; font-size: .84rem; line-height: 1.4; color: var(--ink-2); text-align: left; cursor: pointer; }
