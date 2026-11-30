@@ -2185,6 +2185,10 @@ body.video-big { overflow: hidden; }
 }
 /* 影片講解播放列：旁白、全螢幕改線條圖示（取代 🔊🔇⛶）；play 圖示補回（v1.0.0 漏掉，知識點影片與實驗的播放鍵原本是空的） */
 .xp-bar > button svg.ic { width: 18px; height: 18px; display: block; margin: auto; }
+/* 知識點目標：一行一個，不用；串成一長串 */
+.kp-goal ul { margin: 4px 0 0; padding-left: 1.2em; display: grid; gap: 2px; }
+.kp-goal li { line-height: 1.55; }
+.kp-goal-h { font-size: .8rem; letter-spacing: .08em; color: var(--ink-2); }
 
 </style>
 <script>
@@ -8087,7 +8091,7 @@ const KP = (() => {
           <div class="kp-bar"><a class="kp-back" href="#map">${ICON('back')}<span>課程地圖</span></a><span class="kp-crumb">${sj ? `<span>${sj}</span>` : ''}<span>第 ${pos}/${ORDER.length} 個知識點</span><span>約 ${n.mins} 分鐘</span></span>
             <span class="kp-bar-r"><button type="button" class="kp-hb" id="kpPadOpen" hidden>${ICON('pen')}<span>手寫板</span></button>${n.notes ? `<button type="button" class="kp-hb" id="kpNotesBtn" aria-expanded="false" aria-controls="kpDrawer">${ICON('notes')}<span>考試筆記</span></button>` : ''}</span></div>
           <h1>${mdLine(n.title)}</h1>
-          ${n.goal ? `<p class="kp-goal">學完你要能：${mdLine(n.goal)}</p>` : ''}
+          ${n.goal ? kpGoalHtml(n.goal) : ''}
           <ol class="kp-steps" id="kpSteps"></ol>
         </header>
         <div class="kp-grid"><div class="kp-main"><div id="kpStream" aria-live="polite"></div>
@@ -8429,6 +8433,15 @@ const KP = (() => {
     has: () => ORDER.length > 0, _v: View,
   };
 })();
+
+/** 「學完你要能」：用 ；分成一行一個目標（不切在 $…$ 公式裡），只有一項時照原樣一行 */
+function kpGoalHtml(goal) {
+  const parts = []; let cur = '', inM = false;
+  for (const ch of String(goal)) { if (ch === '$') inM = !inM; if (!inM && (ch === '；' || ch === ';')) { if (cur.trim()) parts.push(cur.trim()); cur = ''; } else cur += ch; }
+  if (cur.trim()) parts.push(cur.trim().replace(/[。.]$/, ''));
+  if (parts.length < 2) return `<p class="kp-goal">學完你要能：${mdLine(goal)}</p>`;
+  return `<div class="kp-goal"><span class="kp-goal-h">學完你要能</span><ul>${parts.map(x => `<li>${mdLine(x)}</li>`).join('')}</ul></div>`;
+}
 
 </script>
 <script>

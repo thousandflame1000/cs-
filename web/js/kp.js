@@ -318,7 +318,7 @@ const KP = (() => {
           <div class="kp-bar"><a class="kp-back" href="#map">${ICON('back')}<span>課程地圖</span></a><span class="kp-crumb">${sj ? `<span>${sj}</span>` : ''}<span>第 ${pos}/${ORDER.length} 個知識點</span><span>約 ${n.mins} 分鐘</span></span>
             <span class="kp-bar-r"><button type="button" class="kp-hb" id="kpPadOpen" hidden>${ICON('pen')}<span>手寫板</span></button>${n.notes ? `<button type="button" class="kp-hb" id="kpNotesBtn" aria-expanded="false" aria-controls="kpDrawer">${ICON('notes')}<span>考試筆記</span></button>` : ''}</span></div>
           <h1>${mdLine(n.title)}</h1>
-          ${n.goal ? `<p class="kp-goal">學完你要能：${mdLine(n.goal)}</p>` : ''}
+          ${n.goal ? kpGoalHtml(n.goal) : ''}
           <ol class="kp-steps" id="kpSteps"></ol>
         </header>
         <div class="kp-grid"><div class="kp-main"><div id="kpStream" aria-live="polite"></div>
@@ -660,3 +660,12 @@ const KP = (() => {
     has: () => ORDER.length > 0, _v: View,
   };
 })();
+
+/** 「學完你要能」：用 ；分成一行一個目標（不切在 $…$ 公式裡），只有一項時照原樣一行 */
+function kpGoalHtml(goal) {
+  const parts = []; let cur = '', inM = false;
+  for (const ch of String(goal)) { if (ch === '$') inM = !inM; if (!inM && (ch === '；' || ch === ';')) { if (cur.trim()) parts.push(cur.trim()); cur = ''; } else cur += ch; }
+  if (cur.trim()) parts.push(cur.trim().replace(/[。.]$/, ''));
+  if (parts.length < 2) return `<p class="kp-goal">學完你要能：${mdLine(goal)}</p>`;
+  return `<div class="kp-goal"><span class="kp-goal-h">學完你要能</span><ul>${parts.map(x => `<li>${mdLine(x)}</li>`).join('')}</ul></div>`;
+}

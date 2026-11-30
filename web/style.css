@@ -2166,3 +2166,7 @@ body.video-big { overflow: hidden; }
 }
 /* 影片講解播放列：旁白、全螢幕改線條圖示（取代 🔊🔇⛶）；play 圖示補回（v1.0.0 漏掉，知識點影片與實驗的播放鍵原本是空的） */
 .xp-bar > button svg.ic { width: 18px; height: 18px; display: block; margin: auto; }
+/* 知識點目標：一行一個，不用；串成一長串 */
+.kp-goal ul { margin: 4px 0 0; padding-left: 1.2em; display: grid; gap: 2px; }
+.kp-goal li { line-height: 1.55; }
+.kp-goal-h { font-size: .8rem; letter-spacing: .08em; color: var(--ink-2); }
