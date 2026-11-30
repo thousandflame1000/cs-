@@ -318,7 +318,7 @@
         }
       },
       play: {
-        params: [{ id: 'al', label: '裝填率 $\\alpha$', min: .05, max: .95, step: .05, value: .6, fmt: v => v.toFixed(2) }, { id: 'go', type: 'button', label: '🎲 重新丟一次' }],
+        params: [{ id: 'al', label: '裝填率 $\\alpha$', min: .05, max: .95, step: .05, value: .6, fmt: v => v.toFixed(2) }, { id: 'go', type: 'button', label: '重新丟一次' }],
         run(p, S) {
           const key = p.al + ':' + (p.go || 0); if (S.key === key) return S.res; const m = 48, n = Math.round(p.al * m); let seed = 7 + (p.go || 0) * 101; const r = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
           const t = Array(m).fill(0); let tot = 0; for (let i = 0; i < n; i++) { let h = Math.floor(r() * m), c = 1; while (t[h]) { h = (h + 1) % m; c++; } t[h] = 1; tot += c; }

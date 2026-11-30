@@ -441,6 +441,8 @@ function mdMsg(t) {
   return md(parts.join(''));
 }
 const ICON_P = {
+  play: '<path d="M8 5.6v12.8L18.4 12z" fill="currentColor"/>',
+  mute: '<path d="M4.5 9.5h3.5L13 5.5v13l-5-4H4.5z"/><path d="M16.5 9.5l4 5M20.5 9.5l-4 5"/>',
   today: '<rect x="3.5" y="5" width="17" height="15" rx="2.2"/><path d="M3.5 9.5h17M8 3v4M16 3v4M9 14.6l2.1 2.1 4.1-4.2"/>',
   course: '<path d="M12 6.6C10.1 5.2 7.6 4.5 4.5 4.5v13c3.1 0 5.6.7 7.5 2.1 1.9-1.4 4.4-2.1 7.5-2.1v-13c-3.1 0-5.6.7-7.5 2.1zM12 6.6v13"/>',
   practice: '<circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="4.6"/><circle cx="12" cy="12" r="1" fill="currentColor" stroke="none"/>',

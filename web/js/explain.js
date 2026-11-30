@@ -183,7 +183,7 @@ const Explain = (() => {
       <div class="xp-bar">
         <button type="button" data-a="prev" title="上一步（←）" aria-label="上一步">⏮</button><button type="button" data-a="play" class="xp-pp" title="播放／暫停（空白鍵）" aria-label="播放">▶</button><button type="button" data-a="next" title="下一步（→）" aria-label="下一步">⏭</button>
         <div class="xp-dots">${X.steps.map((s, i) => `<button type="button" data-k="${i}" class="${s.ask ? 'q' : ''}" title="第 ${i + 1} 步${s.ask ? '（先猜）' : ''}" aria-label="第 ${i + 1} 步"></button>`).join('')}</div>
-        <button type="button" data-a="voice" class="xp-voice" title="旁白開關">${Voice.on() ? '🔊' : '🔇'}</button><button type="button" data-a="speed" title="速度">1×</button>${X.play ? '<button type="button" data-a="lab" class="xp-labbtn" title="自己調參數看看">自己玩</button>' : ''}<button type="button" data-a="fs" title="全螢幕">⛶</button>
+        <button type="button" data-a="voice" class="xp-voice" title="旁白開關" aria-label="旁白開關">${Voice.on() ? ICON('sound') : ICON('mute')}</button><button type="button" data-a="speed" title="速度">1×</button>${X.play ? '<button type="button" data-a="lab" class="xp-labbtn" title="自己調參數看看">自己玩</button>' : ''}<button type="button" data-a="fs" title="全螢幕" aria-label="全螢幕">${ICON('expand')}</button>
       </div>
       <div class="xp-play" hidden></div>
     </div>`;
@@ -204,7 +204,7 @@ const Explain = (() => {
     const prog = () => st.started ? cl((performance.now() - st.t0) / 1000 / stepDur()) : 0;
     function ask() {
       const s = X.steps[st.k], q = s.ask; st.playing = false; ppBtn.textContent = '▶';
-      askEl.innerHTML = `<div class="xp-ask-in"><div class="xp-ask-h">🤔 先猜猜看</div><div class="xp-ask-q">${md(q.q).replace(/^<p>|<\/p>$/g, '')}</div><div class="xp-ask-o">${q.opts.map((o, i) => `<button type="button" data-o="${i}"><span>${'ABCD'[i]}</span><span class="xp-o-t">${md(o).replace(/^<p>|<\/p>$/g, '')}</span></button>`).join('')}</div><div class="xp-ask-f"></div></div>`;
+      askEl.innerHTML = `<div class="xp-ask-in"><div class="xp-ask-h">先猜猜看</div><div class="xp-ask-q">${md(q.q).replace(/^<p>|<\/p>$/g, '')}</div><div class="xp-ask-o">${q.opts.map((o, i) => `<button type="button" data-o="${i}"><span>${'ABCD'[i]}</span><span class="xp-o-t">${md(o).replace(/^<p>|<\/p>$/g, '')}</span></button>`).join('')}</div><div class="xp-ask-f"></div></div>`;
       askEl.hidden = false; Voice.speak(q.q, st.speed, () => { });
       askEl.querySelectorAll('[data-o]').forEach(b => b.onclick = () => {
         const i = +b.dataset.o, ok = i === q.ans; st.answered[st.k] = ok ? 1 : -1;
@@ -271,7 +271,7 @@ const Explain = (() => {
       if (a === 'play') { if (st.mode === 'lab') { setMode('story'); go(st.k, true); return; } if (!endEl.hidden) { go(0, true); return; } st.playing ? pause() : play(); }
       else if (a === 'prev') { if (st.mode === 'lab') setMode('story'); go(prog() > .3 ? st.k : st.k - 1, st.playing); }
       else if (a === 'next') { if (st.mode === 'lab') setMode('story'); if (st.k >= N - 1) { finish(); return; } go(st.k + 1, st.playing); if (!st.playing) { st.t0 = performance.now() - stepDur() * 1000; st.pu = 1; } }
-      else if (a === 'voice') { const on = !Voice.on(); Voice.set(on); b.textContent = on ? '🔊' : '🔇'; if (on && st.playing) speakStep(); }
+      else if (a === 'voice') { const on = !Voice.on(); Voice.set(on); b.innerHTML = on ? ICON('sound') : ICON('mute'); if (on && st.playing) speakStep(); }
       else if (a === 'speed') { const sp = [1, 1.25, 1.5, .8]; st.speed = sp[(sp.indexOf(st.speed) + 1) % sp.length]; b.textContent = st.speed + '×'; if (st.playing) { st.t0 = performance.now(); speakStep(); } }
       else if (a === 'lab') setMode(st.mode === 'lab' ? 'story' : 'lab');
       else if (a === 'fs') { const el = root; if (document.fullscreenElement) document.exitFullscreen(); else if (el.requestFullscreen) el.requestFullscreen().catch(() => { }); }
@@ -309,7 +309,7 @@ const Explain = (() => {
       <div class="xp-bar">
         <button type="button" data-a="prev" title="上一段（←）" aria-label="上一段">⏮</button><button type="button" data-a="play" class="xp-pp" title="播放／暫停（空白鍵）" aria-label="播放">▶</button><button type="button" data-a="next" title="下一段（→）" aria-label="下一段">⏭</button>
         <span class="xp-time">0:00 / ${fmtT(V.dur)}</span><span class="xp-chap"></span>
-        <button type="button" data-a="cc" class="on" title="字幕">字幕</button><button type="button" data-a="speed" title="速度">1×</button>${X.play ? '<button type="button" data-a="lab" class="xp-labbtn" title="自己調參數看看">自己玩</button>' : ''}<button type="button" data-a="fs" title="全螢幕">⛶</button>
+        <button type="button" data-a="cc" class="on" title="字幕">字幕</button><button type="button" data-a="speed" title="速度">1×</button>${X.play ? '<button type="button" data-a="lab" class="xp-labbtn" title="自己調參數看看">自己玩</button>' : ''}<button type="button" data-a="fs" title="全螢幕" aria-label="全螢幕">${ICON('expand')}</button>
       </div>
       <div class="xp-play" hidden></div>
     </div>`;
@@ -330,7 +330,7 @@ const Explain = (() => {
     function pause() { vd.pause(); }
     function ask(a) {
       vd.pause(); st.done[a.t] = 1;
-      askEl.innerHTML = `<div class="xp-ask-in"><div class="xp-ask-h">🤔 先猜猜看</div><div class="xp-ask-q">${md(a.q).replace(/^<p>|<\/p>$/g, '')}</div><div class="xp-ask-o">${a.opts.map((o, i) => `<button type="button" data-o="${i}"><span>${'ABCD'[i]}</span><span class="xp-o-t">${md(o).replace(/^<p>|<\/p>$/g, '')}</span></button>`).join('')}</div><div class="xp-ask-f"></div></div>`;
+      askEl.innerHTML = `<div class="xp-ask-in"><div class="xp-ask-h">先猜猜看</div><div class="xp-ask-q">${md(a.q).replace(/^<p>|<\/p>$/g, '')}</div><div class="xp-ask-o">${a.opts.map((o, i) => `<button type="button" data-o="${i}"><span>${'ABCD'[i]}</span><span class="xp-o-t">${md(o).replace(/^<p>|<\/p>$/g, '')}</span></button>`).join('')}</div><div class="xp-ask-f"></div></div>`;
       askEl.hidden = false;
       askEl.querySelectorAll('[data-o]').forEach(b => b.onclick = () => {
         const i = +b.dataset.o, ok = i === a.ans;

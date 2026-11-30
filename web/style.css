@@ -2164,3 +2164,5 @@ body.video-big { overflow: hidden; }
   .pq-pad #padCam { display: none; }   /* 手機用「選照片」就能開相機；getUserMedia 在區網（非 localhost）打不開 */
   .pq-pad .pad-sep { display: none; }
 }
+/* 影片講解播放列：旁白、全螢幕改線條圖示（取代 🔊🔇⛶）；play 圖示補回（v1.0.0 漏掉，知識點影片與實驗的播放鍵原本是空的） */
+.xp-bar > button svg.ic { width: 18px; height: 18px; display: block; margin: auto; }
