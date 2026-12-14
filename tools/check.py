@@ -87,9 +87,16 @@ def main():
                 LF[m.group(1)] = set(re.findall(r"\{ ?id: '(\w+)'", fm.group(1))) if fm else None
                 LP[m.group(1)] = re.findall(r"name: '([^']+)'", pm.group(1)) if pm else []
     for k in pi:
+        ids = [x['id'] for x in ((G['kp'].get(k) or {}).get('items') or []) if x['t'] == 'lab']
+        for d in sorted({i for i in ids if ids.count(i) > 1}):
+            V['H6'].append(f'{k}：@玩 {d} 放了 {ids.count(d)} 次（多半是重複插入）')
         for x in ((G['kp'].get(k) or {}).get('items') or []):
             if x['t'] != 'lab':
                 continue
+            # 網頁用 kv.split('=') 讀參數：值裡的 = 會被截掉，要寫成 %3D
+            for kv in x['p'].split():
+                if kv.count('=') > 1:
+                    V['H6'].append(f'{k}：@玩 {x["id"]} 的參數「{kv[:30]}」值裡有 =，要寫成 %3D')
             if x['id'] not in labids:
                 V['H6'].append(f'{k}：@玩 {x["id"]} 這個實驗室不存在')
                 continue

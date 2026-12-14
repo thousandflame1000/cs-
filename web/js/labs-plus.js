@@ -822,3 +822,73 @@ Labs.reg({
     st.innerHTML = `<div class="cm-wrap">${code}${LM.W(W, H, s, 'cmem')}</div><p class="lm-cap">藍：剛寫入　藍虛線：經指標讀取　紅：出錯　箭頭：指標指向誰</p>`;
   },
 });
+
+/* ============ Σ 求和看得見：等差、等比、調和（基礎：f-sum） ============ */
+Labs.reg({
+  id: 'sum', title: 'Σ 求和：疊起來看總共多少', subject: 'f', lessons: ['f-sum'],
+  desc: '等差：兩份樓梯拼成長方形；等比 ½：每次補剩下的一半，永遠不到 2；加倍：最後一項占一半；調和：每一組都至少 ½，所以會無限大',
+  form: [{ id: 'mode', label: '哪一種', type: 'select', value: 'half', options: [['arith', '等差：1 + 2 + … + n'], ['half', '等比：1 + ½ + ¼ + …'], ['dbl', '等比：1 + 2 + 4 + …'], ['harm', '調和：1 + ½ + ⅓ + …']] }, { id: 'n', label: '加幾項（2 到 16）', type: 'number', value: '7', size: 3 }],
+  presets: [{ name: '等比：一半一半', v: { mode: 'half', n: '7' } }, { name: '等差', v: { mode: 'arith', n: '6' } }, { name: '等比：一直加倍', v: { mode: 'dbl', n: '6' } }, { name: '調和', v: { mode: 'harm', n: '16' } }],
+  build(v) {
+    const n = Math.floor(+v.n), mode = v.mode, F = [];
+    if (!(n >= 2 && n <= 16)) throw new Error('項數請輸入 2 到 16');
+    const fr = k => k === 1 ? '1' : `1/${k}`, r3 = x => (Math.round(x * 1000) / 1000).toString();
+    if (mode === 'arith') {
+      const m = Math.min(n, 10); if (m < n) throw new Error('等差最多 10 項（畫得下）');
+      F.push({ mode, n, k: 0, note: `1 + 2 + … + ${n}：第 i 行疊 i 格，總共幾格？` });
+      for (let k = 1; k <= n; k++) F.push({ mode, n, k, note: `第 ${k} 行疊 ${k} 格，到目前 ${k * (k + 1) / 2} 格。` });
+      F.push({ mode, n, k: n, copy: true, note: `把同樣的樓梯倒過來疊在上面（虛線）：每一行都變成 ${n + 1} 格。` });
+      F.push({ mode, n, k: n, copy: true, end: true, note: `拼成 ${n} × ${n + 1} = ${n * (n + 1)} 格的長方形，原來的樓梯是一半：${n} × ${n + 1} ÷ 2 = ${n * (n + 1) / 2}。` });
+    } else if (mode === 'half') {
+      F.push({ mode, n, k: 0, note: '一個 2 × 1 的長方形，面積是 2。一塊一塊放：1、½、¼……' });
+      for (let k = 1; k <= n; k++) { const s = 2 - 2 ** (1 - k); const q = k === 1 ? '1' : `1/${2 ** (k - 1)}`; F.push({ mode, n, k, note: `放 ${q}：剛好是剩下空位的一半。總和 ${r3(s)}，還差 ${q}。` }); }
+      F.push({ mode, n, k: n, end: true, note: `每次只補剩下的一半，空位永遠留一半：加再多項都不到 2。所以 1 + ½ + ¼ + … < 2 = 1 ÷ (1 − ½)。` });
+    } else if (mode === 'dbl') {
+      if (n > 8) throw new Error('加倍最多 8 項（畫得下）');
+      F.push({ mode, n, k: 0, note: `1 + 2 + 4 + … + ${2 ** (n - 1)}：每一項是前一項的 2 倍。` });
+      for (let k = 1; k <= n; k++) F.push({ mode, n, k, note: `加上 ${2 ** (k - 1)}，總和 ${2 ** k - 1} = 2^${k} − 1。` });
+      F.push({ mode, n, k: n, end: true, note: `最後一項 ${2 ** (n - 1)}，前面全部加起來 ${2 ** (n - 1) - 1}：只比它少 1。最後一項就占了一半，總和 ${2 ** n - 1} = 2^${n} − 1。` });
+    } else {
+      F.push({ mode, n, k: 0, note: `1 + 1/2 + 1/3 + … + 1/${n}：每一項越來越小。` });
+      let s = 0;
+      for (let k = 1; k <= n; k++) { s += 1 / k; F.push({ mode, n, k, note: `加上 ${fr(k)}，總和 ${r3(s)}。` }); }
+      const G = []; for (let a = 2; a < n; a *= 2) G.push([a + 1, Math.min(2 * a, n)]);
+      G.filter(([a, b]) => b === 2 * (a - 1)).forEach(([a, b], i) => F.push({ mode, n, k: n, grp: [a, b], note: `分一組：1/${a} 到 1/${b} 共 ${b - a + 1} 項，每項都 ≥ 1/${b}，加起來 ≥ ${b - a + 1}/${b} = 1/2。` }));
+      F.push({ mode, n, k: n, end: true, note: `每一組都至少 1/2，組可以一直分下去，所以加到無限多項會變無限大。只是很慢：總和 ${r3(s)}，大約是 ln ${n} + 0.577 = ${r3(Math.log(n) + 0.5772)}。` });
+    }
+    return F;
+  },
+  render(f, st) {
+    const W = 360; let s = '', H = 200, cap = '';
+    if (f.mode === 'arith') {
+      const n = f.n, c = Math.min(28, Math.floor(300 / (n + 1))), x0 = (W - n * c) / 2, base = 14 + (n + 1) * c; H = base + 26;
+      for (let i = 1; i <= f.k; i++) {
+        for (let j = 1; j <= i; j++) s += `<g class="lm-cell ${f.end ? 'on mid' : i === f.k && !f.copy ? 'on' : ''}"><rect x="${x0 + (i - 1) * c + 1}" y="${base - j * c + 1}" width="${c - 2}" height="${c - 2}" rx="3"/></g>`;
+        if (f.copy) for (let j = i + 1; j <= n + 1; j++) s += `<g class="lm-cell sum-cp"><rect x="${x0 + (i - 1) * c + 1}" y="${base - j * c + 1}" width="${c - 2}" height="${c - 2}" rx="3"/></g>`;
+        s += LM.text(x0 + (i - 0.5) * c, base + 17, i, 'am');
+      }
+      cap = '實心：1 + 2 + … + n　虛線：倒過來的另一份　綠：答案（長方形的一半）';
+    } else if (f.mode === 'half') {
+      const U = 160, x0 = 20, y0 = 16, h = 80; H = y0 + h + 34;
+      s += `<rect x="${x0}" y="${y0}" width="${2 * U}" height="${h}" class="sum-frame"/>`;
+      let x = x0;
+      for (let k = 1; k <= f.k; k++) { const w = U * 2 ** (1 - k); s += `<g class="lm-cell ${f.end ? 'on mid' : k === f.k ? 'on' : ''}"><rect x="${x + 1}" y="${y0 + 1}" width="${Math.max(0.5, w - 2)}" height="${h - 2}" rx="2"/></g>`; if (w >= 22) s += LM.text(x + w / 2, y0 + h / 2 + 5, k === 1 ? '1' : `1/${2 ** (k - 1)}`, 'am'); x += w; }
+      s += LM.text(x0, y0 + h + 20, '0', 'am', 'start') + LM.text(x0 + U, y0 + h + 20, '1', 'am') + LM.text(x0 + 2 * U, y0 + h + 20, '2', 'am', 'end');
+      cap = '框：面積 2　藍：這一次放的　綠：全部加起來（永遠留一點空）';
+    } else if (f.mode === 'dbl') {
+      const n = f.n, bw = Math.min(40, Math.floor(320 / n)), x0 = (W - n * bw) / 2, top = 14, hh = 150, base = top + hh, unit = hh / 2 ** (n - 1); H = base + 26;
+      for (let k = 1; k <= f.k; k++) { const v = 2 ** (k - 1), bh = Math.max(1, v * unit); s += `<g class="lm-cell ${f.end ? (k === n ? 'on' : 'on mid') : k === f.k ? 'on' : ''}"><rect x="${x0 + (k - 1) * bw + 2}" y="${base - bh}" width="${bw - 4}" height="${bh}" rx="2"/></g>` + LM.text(x0 + (k - 0.5) * bw, base + 17, v, 'am'); }
+      cap = f.end ? '藍：最後一項　綠：前面全部（只比它少 1）' : '藍：這一次加的';
+    } else {
+      const n = f.n, bw = Math.floor(320 / n), x0 = (W - n * bw) / 2, top = 14, hh = 140, base = top + hh; H = base + 26;
+      for (let k = 1; k <= f.k; k++) {
+        const bh = hh / k, g = f.grp && k >= f.grp[0] && k <= f.grp[1];
+        s += `<g class="lm-cell ${g ? 'on' : f.end ? 'on mid' : !f.grp && k === f.k ? 'on' : ''}"><rect x="${x0 + (k - 1) * bw + 1}" y="${base - bh}" width="${bw - 2}" height="${bh}" rx="2"/></g>`;
+        if (bw >= 40 || (k & (k - 1)) === 0 || k === n) s += LM.text(x0 + (k - 0.5) * bw, base + 17, k === 1 ? '1' : `1/${k}`, 'am');   // 窄的時候只標 1、1/2、1/4、1/8…：剛好是分組的邊界
+      }
+      if (f.grp) s += LM.line(x0 + (f.grp[0] - 1) * bw, base - hh / f.grp[1], x0 + f.grp[1] * bw, base - hh / f.grp[1], 'sum-min');
+      cap = f.grp ? '藍：這一組　橫線：這組最小的一項（每項都比它高）' : '每根長條的高度是 1/k';
+    }
+    st.innerHTML = LM.W(W, H, s, 'sumv') + `<p class="lm-cap">${cap}</p>`;
+  },
+});
