@@ -4744,8 +4744,8 @@ Labs.reg({
   presets: [
     { name: '剛剛的寫：ℤ₇* 裡的 2', v: { mode: 'mul', n: 7, a: 2 } },
     { name: '圖上的 (ℤ₆, +) 裡的 2', v: { mode: 'add', n: 6, a: 2 } },
-    { name: '例題：ℤ₁₀* 裡的 3', v: { mode: 'mul', n: 10, a: 3 } },
-    { name: 'ℤ₈*：沒有生成元', v: { mode: 'mul', n: 8, a: 3 } },
+    { name: '例題：mod 10 乘法群裡的 3', v: { mode: 'mul', n: 10, a: 3 } },
+    { name: 'mod 8 乘法群：沒有生成元', v: { mode: 'mul', n: 8, a: 3 } },
   ],
   build(v) {
     const mode = v.mode === 'add' ? 'add' : 'mul', n = Math.floor(+v.n), a = Math.floor(+v.a);
@@ -4767,7 +4767,7 @@ Labs.reg({
     }
     const ord = G.map(x => [x, GOR.gen(mode, n, x).length]), gens = ord.filter(o => o[1] === G.length).map(o => o[0]);
     F.push({ ...base, pow: P, H, cos, reps, ord, gens, done: true, tag: `${H.length} | ${G.length}`,
-      note: cos.length === 1 ? `H 就是整個群：${a} 的階 ${H.length} 等於群的大小，${a} 自己就能生出所有元素。下表每個元素的階都整除 ${G.length}；階 = ${G.length} 的 ${gens.join('、')} 都是生成元：循環群。` : `${G.length} 個元素剛好切成 ${cos.length} 塊、每塊 ${H.length} 個：${H.length} × ${cos.length} = ${G.length}，所以 ${H.length} 整除 ${G.length}（Lagrange）。下表每個元素的階都整除 ${G.length}。${gens.length ? `階 = ${G.length} 的 ${gens.join('、')} 能生出整個群：循環群。` : `沒有元素的階是 ${G.length}：不是循環群。`}` });
+      note: cos.length === 1 ? `H 就是整個群：${a} 的階 ${H.length} 等於群的大小，${a} 自己就能生出所有元素。下表每個元素的階都整除 ${G.length}；階 = ${G.length} 的 ${gens.join('、')} ${gens.length > 1 ? '都是' : '是'}生成元：循環群。` : `${G.length} 個元素剛好切成 ${cos.length} 塊、每塊 ${H.length} 個：${H.length} × ${cos.length} = ${G.length}，所以 ${H.length} 整除 ${G.length}（Lagrange）。下表每個元素的階都整除 ${G.length}。${gens.length ? `階 = ${G.length} 的 ${gens.join('、')} 能生出整個群：循環群。` : `沒有元素的階是 ${G.length}：不是循環群。`}` });
     return F;
   },
   render(f, st) {
@@ -4784,7 +4784,7 @@ Labs.reg({
     if (f.pow.length) s += LM.text(cx, cy + 6, `a = ${f.a}`, 'mc-c');
     let tbl = '';
     if (f.cos) tbl = `<div class="sb-tbl">${htmlTable(f.cos.map((c, i) => [i ? (f.mode === 'add' ? `${f.reps[i]} + H` : `${f.reps[i]}H`) : 'H', `{${c.join(', ')}}`]), { head: ['塊', '元素'], cls: i => (i === 0 ? 'ok' : !f.ord && i === f.cos.length - 1 ? 'cur' : '') })}</div>`;
-    if (f.ord) tbl += `<div class="sb-tbl sb-fu">${htmlTable([['元素', ...f.ord.map(o => o[0])], ['階', ...f.ord.map(o => o[1])]], { cls: (i, j) => (j && i === 1 && f.ord[j - 1][1] === f.G.length ? 'ok' : '') })}</div>`;
+    if (f.ord) tbl += `<div class="sb-tbl sb-fu">${htmlTable([['元素', ...f.ord.map(o => o[0])], ['階', ...f.ord.map(o => o[1])]], { cls: (i, j) => (j && f.ord[j - 1][1] === f.G.length ? 'ok' : '') })}</div>`;
     st.innerHTML = LM.W(360, 270, s, 'mclock') + tbl + `<p class="lm-cap">藍：這一步　綠：子群 H${f.ord ? '；表裡綠色的元素能生出整個群' : ''}</p>`;
   },
 });
@@ -4822,7 +4822,7 @@ Labs.reg({
   form: [{ id: 'ops', label: '依序發生的事（add、read、write、fork、cli、div0、badmem、loop、鍵盤、磁碟、網路卡、計時器）', value: 'add read add', size: 30 }],
   presets: [
     { name: '讀一個檔', v: { ops: 'add read add' } },
-    { name: '剛剛的選擇：關中斷', v: { ops: 'add cli' } },
+    { name: '特權指令：關中斷', v: { ops: 'add cli' } },
     { name: '無窮迴圈靠計時器', v: { ops: 'loop 計時器 loop' } },
     { name: '例題：四件事', v: { ops: 'add 網路卡 fork 計時器 badmem' } },
   ],
@@ -4902,14 +4902,14 @@ Labs.reg({
     chk(A, 'A'); if (mul) chk(B, 'B');
     const need = mul ? A.length + B.length - 1 : A.length;
     if (need < 2) throw new Error(mul ? '乘積至少要 1 次' : 'A 至少要 2 個係數');
-    if (need > 4) throw new Error(mul ? '兩個多項式相乘最多到 3 次（A、B 的次數加起來 ≤ 3）' : 'A 最多 4 個係数（3 次）');
+    if (need > 4) throw new Error(mul ? '兩個多項式相乘最多到 3 次（A、B 的次數加起來 ≤ 3）' : 'A 最多 4 個係數（3 次）');
     const n = need <= 1 ? 1 : need <= 2 ? 2 : 4, pad = X => [...X, ...Array(n - X.length).fill(0)].map(x => [x, 0]);
     const poly = (X, x = 'x') => { const t = X.map((c, j) => [c, j]).filter(([c]) => c); if (!t.length) return '0'; return t.map(([c, j], i) => { const m = Math.abs(c), co = j && m === 1 ? '' : String(m), term = co + (j ? x + (j > 1 ? '²³'[j - 2] : '') : ''); return (i ? (c < 0 ? ' − ' : ' + ') : c < 0 ? '−' : '') + term; }).join(''); };
     const pts = [...Array(n).keys()].map(k => FFT4.pt((k * 4) / n));
     const base = { n, pts, mul };
     if (!mul) {
       const a = pad(A), Ev = A.filter((_, j) => j % 2 === 0), Od = A.filter((_, j) => j % 2 === 1), log = { top: n, b: [] }, y = FFT4.fft(a, log);
-      F.push({ ...base, show: 'pts', note: `A(x) = ${poly(A)}，要在 ${n} 個單位根 ${pts.join('、')} 求值。直接代，每個點 ${n} 項，共 ${n} × ${n} = ${n * n} 次乘法。`, tag: `${n} 個點` });
+      F.push({ ...base, show: 'pts', note: `A(x) = ${poly(A)}，要在 ${n} 個單位根 ${pts.join('、')} 求值。${A.length < n ? `點數要是 2 的次方，所以補 0 到 ${n} 個係數。` : ''}直接代，每個點 ${n} 項，共 ${n} × ${n} = ${n * n} 次乘法。`, tag: `${n} 個點` });
       if (n === 4) F.push({ ...base, show: 'sq', note: '把 4 個點平方：1² = 1、i² = −1、(−1)² = 1、(−i)² = −1。只剩 1、−1 兩個值：問題變一半（halving lemma）。', tag: '平方剩一半' });
       F.push({ ...base, show: 'pts', split: [Ev, Od], note: `拆成偶數次項、奇數次項：A(x) = 偶(x²) + x·奇(x²)。偶(y) = ${poly(Ev, 'y')}，奇(y) = ${poly(Od.length ? Od : [0], 'y')}。`, tag: '拆偶奇' });
       const half = pts.filter((_, k) => k < n / 2).map((_, k) => FFT4.pt((2 * k * 4) / n));
@@ -4924,10 +4924,10 @@ Labs.reg({
     const back = FFT4.fft(yc, null, true).map(z => [z[0] / n, z[1] / n]), C = back.map(z => z[0]);
     const direct = []; A.forEach((x, i) => B.forEach((y, j) => { direct[i + j] = (direct[i + j] || 0) + x * y; }));
     F.push({ ...base, show: 'pts', note: `A(x) = ${poly(A)}，B(x) = ${poly(B)}。乘積最多 ${need - 1} 次，要 ${need} 個點；取 ${n} 個單位根：${pts.join('、')}。`, tag: `${n} 個點` });
-    F.push({ ...base, show: 'pts', tbl: { ya, yb }, note: `第 1 步 求值（用 FFT）：${pts.map((p, k) => `A(${p}) = ${S(ya[k])}`).join('、')}；${pts.map((p, k) => `B(${p}) = ${S(yb[k])}`).join('、')}。`, tag: '求值' });
-    F.push({ ...base, show: 'pts', tbl: { ya, yb, yc }, note: `第 2 步 逐點相乘：同一個點的值相乘，${n} 次乘法。${pts.map((p, k) => `C(${p}) = ${S(yc[k])}`).join('、')}。`, tag: '逐點乘' });
+    F.push({ ...base, show: 'pts', tbl: { ya, yb }, note: `第 1 步：求值（用 FFT）。${pts.map((p, k) => `A(${p}) = ${S(ya[k])}`).join('、')}；${pts.map((p, k) => `B(${p}) = ${S(yb[k])}`).join('、')}。`, tag: '求值' });
+    F.push({ ...base, show: 'pts', tbl: { ya, yb, yc }, note: `第 2 步：逐點相乘。同一個點的值相乘，${n} 次乘法。${pts.map((p, k) => `C(${p}) = ${S(yc[k])}`).join('、')}。`, tag: '逐點乘' });
     F.push({ ...base, show: 'pts', tbl: { ya, yb, yc }, C, done: true, tag: '變回係數',
-      note: `第 3 步 內插：對 C 的值做反 FFT（ω 換成 ω⁻¹，最後除以 ${n}），得到係數 ${C.map(c => (c < 0 ? '−' + -c : c)).join('、')}：C(x) = ${poly(C.slice(0, need))}。直接相乘也是 ${poly(direct)} ✓。` });
+      note: `第 3 步：內插。對 C 的值做反 FFT（ω 換成 ω⁻¹，最後除以 ${n}），得到係數 ${C.map(c => (c < 0 ? '−' + -c : c)).join('、')}：C(x) = ${poly(C.slice(0, need))}。直接相乘也是 ${poly(direct)} ✓。` });
     return F;
   },
   render(f, st) {
@@ -4945,7 +4945,7 @@ Labs.reg({
     if (f.bf) html += `<div class="sb-tbl sb-fu">${htmlTable(f.pts.map((p, k) => [p, f.y || f.bf.some(r => r.k === k % (n / 2)) ? S(k < n / 2 ? f.bf.find(r => r.k === k).lo : f.bf.find(r => r.k === k - n / 2).hi) : '']), { head: ['x', 'A(x)'], cls: (i, j) => (j && f.hi && f.hi.includes(i) ? 'cur' : j && f.y ? 'ok' : '') })}</div>`;
     if (f.tbl) html += `<div class="sb-tbl">${htmlTable(f.pts.map((p, k) => [p, S(f.tbl.ya[k]), S(f.tbl.yb[k]), f.tbl.yc ? S(f.tbl.yc[k]) : '']), { head: ['x', 'A(x)', 'B(x)', 'C = A·B'], cls: (i, j) => (j === 3 && f.tbl.yc ? (f.C ? 'ok' : 'cur') : '') })}</div>`;
     if (f.C) html += `<div class="rb-line"><span class="mn-h">C 的係數</span> ${f.C.map((c, j) => `<span class="mn-t ok">${j ? `x${j > 1 ? '²³'[j - 2] : ''}` : '常數'}：${c < 0 ? '−' + -c : c}</span>`).join('')}</div>`;
-    st.innerHTML = html + `<p class="lm-cap">${f.show === 'sq' ? '箭頭：平方之後落在哪　藍：平方後只剩這兩個點' : f.mul ? '綠：算好的結果' : '藍：這一步算的點　綠：算好的結果'}</p>`;
+    st.innerHTML = html + `<p class="lm-cap">${f.show === 'sq' ? '箭頭：平方之後落在哪　藍：平方後只剩這兩個點' : f.mul ? (f.C ? '綠：算好的結果' : f.tbl && f.tbl.yc ? '藍：這一步新算的' : '') : '藍：這一步算的點　綠：算好的結果'}</p>`;
   },
 });
 
@@ -4963,12 +4963,16 @@ const NHR = {
   // 係數 × 底數ⁿ 的字串：1·2ⁿ → 2ⁿ，−1·2ⁿ → −2ⁿ，底數 1 → 只剩係數
   term(co, base, withN = false) {
     const cs = NHR.s(co), one = co[0] === co[1], neg1 = co[0] === -co[1];
-    const b = base === 1 ? '' : `${base < 0 ? `(${base})` : base}ⁿ`, nn = withN ? 'n' : '';
+    const b = base === 1 ? '' : `${base < 0 ? `(−${-base})` : base}ⁿ`, nn = withN ? 'n' : '';
     if (!b && !nn) return cs;
     const c0 = co[1] > 1 ? `(${cs})` : cs;
     return `${one ? '' : neg1 ? '−' : c0 + (b && !nn ? '·' : '')}${nn}${nn && b ? '·' : ''}${b}`;
   },
   join: (a, b) => (b.startsWith('−') ? `${a} − ${b.slice(1)}` : `${a} + ${b}`),
+  N: x => (x < 0 ? '−' + -x : String(x)),
+  P: x => (x < 0 ? `(−${-x})` : String(x)),
+  // c·X：1 不寫、−1 只寫負號
+  cX: (c, X) => (c === 1 ? X : c === -1 ? '−' + X : `${NHR.N(c)}·${X}`),
 };
 Labs.reg({
   id: 'nonhom', title: '非齊次遞迴：齊次解＋特解', subject: 'dm', lessons: ['dm-recur-gf'],
@@ -4994,35 +4998,35 @@ Labs.reg({
     if (Math.abs(a0) > 99) throw new Error('初始值用 −99～99');
     const N = [...Array(6).keys()].map(i => n0 + i), a = [a0];
     for (let i = 1; i < 6; i++) a.push(c * a[i - 1] + k * s ** N[i]);
-    const Fn = s === 1 ? `${k < 0 ? '− ' + -k : '+ ' + k}` : `${k < 0 ? '− ' : '+ '}${Math.abs(k) === 1 ? '' : Math.abs(k) + '·'}${s < 0 ? `(${s})` : s}ⁿ`;
-    const rec = `aₙ = ${c === 1 ? '' : c === -1 ? '−' : c}aₙ₋₁ ${Fn}`, sub = ['₀', '₁'][n0];
+    const Fn = s === 1 ? `${k < 0 ? '− ' + -k : '+ ' + k}` : `${k < 0 ? '− ' : '+ '}${Math.abs(k) === 1 ? '' : Math.abs(k) + '·'}${NHR.P(s)}ⁿ`;
+    const rec = `aₙ = ${NHR.cX(c, 'aₙ₋₁').replace('·', '')} ${Fn}`, sub = ['₀', '₁'][n0], Nm = NHR.N, Pn = NHR.P;
     const base = { N, a, c, s };
-    F.push({ ...base, show: 1, note: `${rec}，a${sub} = ${a0}。先照遞迴直接算前幾項（表的第 2 欄），等一下拿來對答案。`, tag: '直接算' });
-    F.push({ ...base, show: 1, note: `齊次部分：把右邊的 ${Fn.replace(/^\+ /, '')} 拿掉，aₙ = ${c === 1 ? '' : c === -1 ? '−' : c}aₙ₋₁，特徵根 r = ${c}。齊次解是 α·${c < 0 ? `(${c})` : c}ⁿ${c === 1 ? '（就是常數 α）' : ''}，α 等一下再定。`, tag: `r = ${c}` });
-    const res = s === c, sF = s === 1 ? '常數' : `${s}ⁿ`, isF = s === 1 ? '常數' : ` ${sF}`;
+    F.push({ ...base, show: 1, note: `${rec}，a${sub} = ${Nm(a0)}。先照遞迴直接算前幾項（表的第 2 欄），等一下拿來對答案。`, tag: '直接算' });
+    F.push({ ...base, show: 1, note: `齊次部分：把右邊的 ${Fn.replace(/^\+ /, '').replace(/^− /, '−')} 拿掉，aₙ = ${NHR.cX(c, 'aₙ₋₁').replace('·', '')}，特徵根 r = ${Nm(c)}。齊次解是 α·${Pn(c)}ⁿ${c === 1 ? '（就是常數 α）' : ''}，α 等一下再定。`, tag: `r = ${Nm(c)}` });
+    const res = s === c, sF = s === 1 ? '常數' : `${Pn(s)}ⁿ`, isF = s === 1 ? '常數' : ` ${sF}`;
     let A, p, pS;
     if (res) {
-      F.push({ ...base, show: 1, bad: true, note: `右邊是${isF}${s === 1 ? '（s = 1）' : ''}，而 ${s} 剛好是特徵根。如果猜 A${s === 1 ? '' : '·' + sF} 代進去${s === 1 ? '' : `、兩邊除以 ${s}ⁿ`}：A = A + ${k}，不可能——它本身就是齊次解，代進去整個消掉。`, tag: '猜錯：被消掉' });
+      F.push({ ...base, show: 1, bad: true, note: `右邊是${isF}${s === 1 ? '（s = 1）' : ''}，而 ${Nm(s)} 剛好是特徵根。如果猜 A${s === 1 ? '' : '·' + sF} 代進去${s === 1 ? '' : `、兩邊除以 ${Pn(s)}ⁿ`}：A = A ${k < 0 ? '−' : '+'} ${Math.abs(k)}，不可能——它本身就是齊次解，代進去整個消掉。`, tag: '猜錯：被消掉' });
       A = [k, 1]; p = n => Q.mul(Q.mul(A, [n, 1]), Q.pw(s, n)); pS = Q.term(A, s, true);
-      F.push({ ...base, show: 2, P: N.map(p), note: `所以多乘 n：猜 A·n${s === 1 ? '' : '·' + sF}。代進去${s === 1 ? '' : `、兩邊除以 ${s}ⁿ`}：A·n = A·(n − 1) + ${k}，得 A = ${k}。特解 p(n) = ${pS}（第 4 欄）。`, tag: `p(n) = ${pS}` });
+      F.push({ ...base, show: 2, P: N.map(p), note: `所以多乘 n：猜 A·n${s === 1 ? '' : '·' + sF}。代進去${s === 1 ? '' : `、兩邊除以 ${Pn(s)}ⁿ`}：A·n = A·(n − 1) ${k < 0 ? '−' : '+'} ${Math.abs(k)}，得 A = ${Nm(k)}。特解 p(n) = ${pS}（第 4 欄）。`, tag: `p(n) = ${pS}` });
     } else {
       A = Q.q(k * s, s - c); p = n => Q.mul(A, Q.pw(s, n)); pS = Q.term(A, s);
-      F.push({ ...base, show: 2, P: N.map(p), note: `右邊是${isF}，${s} 不是特徵根：猜 A${s === 1 ? '' : '·' + sF} 就好。代進去：A${s === 1 ? '' : `·${s}ⁿ`} = ${c}·A${s === 1 ? '' : `·${s}ⁿ⁻¹`} ${Fn}${s === 1 ? '' : `，兩邊除以 ${s}ⁿ⁻¹`}，得 A = ${Q.s(A)}。特解 p(n) = ${pS}（第 4 欄）。`, tag: `p(n) = ${pS}` });
+      F.push({ ...base, show: 2, P: N.map(p), note: `右邊是${isF}，${Nm(s)} 不是特徵根：猜 A${s === 1 ? '' : '·' + sF} 就好。代進去：A${s === 1 ? '' : `·${Pn(s)}ⁿ`} = ${NHR.cX(c, 'A')}${s === 1 ? '' : `·${Pn(s)}ⁿ⁻¹`} ${Fn}${s === 1 ? '' : `，兩邊除以 ${Pn(s)}ⁿ⁻¹`}，得 A = ${Q.s(A)}。特解 p(n) = ${pS}（第 4 欄）。`, tag: `p(n) = ${pS}` });
     }
     const P = N.map(p), al = Q.mul(Q.add([a0, 1], Q.mul(P[0], [-1, 1])), Q.pw(c, -n0)), H = N.map(n => Q.mul(al, Q.pw(c, n)));
     const hS = Q.term(al, c), gen = al[0] === 0 ? pS : Q.join(hS, pS);
-    F.push({ ...base, show: 3, P, H, note: `一般解 aₙ = ${Q.join(`α·${c < 0 ? `(${c})` : c}ⁿ`, pS)}。代 a${sub} = ${a0}：${Q.join(`α${n0 ? `·${c}` : ''}`, Q.s(P[0]))} = ${a0}，α = ${Q.s(al)}（第 3 欄）。`, tag: `α = ${Q.s(al)}` });
+    F.push({ ...base, show: 3, P, H, note: `一般解 aₙ = ${Q.join(`α·${Pn(c)}ⁿ`, pS)}。代 a${sub} = ${Nm(a0)}：${Q.join(`α${n0 ? `·${Pn(c)}` : ''}`, Q.s(P[0]))} = ${Nm(a0)}，α = ${Q.s(al)}（第 3 欄）。`, tag: `α = ${Q.s(al)}` });
     const sum = N.map((_, i) => Q.add(H[i], P[i])), ok = sum.every((x, i) => Q.eq(x, [a[i], 1]));
     F.push({ ...base, show: 4, P, H, S: sum, ok, done: true, tag: ok ? '對上了' : '對不上',
       note: `aₙ = ${gen}。第 3 欄 + 第 4 欄 = 第 5 欄，${ok ? '每一項都跟直接算的一樣 ✓' : '跟直接算的對不上'}。順序不能反：要先加起來再代初始值，只用齊次解定 α 會錯。` });
     return F;
   },
   render(f, st) {
-    const S = NHR.s, rows = f.N.map((n, i) => [n, f.a[i], f.show >= 3 ? S(f.H[i]) : '', f.show >= 2 ? S(f.P[i]) : '', f.show >= 4 ? S(f.S[i]) : '']);
-    const cls = (i, j) => (j === 4 && f.S ? (f.ok ? 'ok' : 'flt') : j === 1 && f.S ? 'ok' : j === f.show && f.show >= 2 && f.show <= 3 ? 'cur' : '');
+    const S = NHR.s, rows = f.N.map((n, i) => [n, NHR.N(f.a[i]), f.show >= 3 ? S(f.H[i]) : '', f.show >= 2 ? S(f.P[i]) : '', f.show >= 4 ? S(f.S[i]) : '']);
+    const cls = (i, j) => (j === 4 && f.S ? (f.ok ? 'ok' : 'flt') : j === 1 && f.S ? 'ok' : j === { 2: 3, 3: 2 }[f.show] ? 'cur' : '');
     st.innerHTML = `<div class="sb-tbl">${htmlTable(rows, { head: ['n', '直接算 aₙ', '齊次 α·cⁿ', '特解 p(n)', '加起來'], cls })}</div>`
-      + (f.bad ? `<p class="lm-cap"><span class="bad-t">猜 A${f.s === 1 ? '' : '·' + f.s + 'ⁿ'}：代進去被消掉，要多乘 n</span></p>` : '')
-      + `<p class="lm-cap">藍：這一步填的欄　綠：加起來跟直接算的一樣　紅：猜錯的形式</p>`;
+      + (f.bad ? `<p class="lm-cap"><span class="bad-t">猜 A${f.s === 1 ? '' : '·' + NHR.P(f.s) + 'ⁿ'}：代進去被消掉，要多乘 n</span></p>` : '')
+      + `<p class="lm-cap">藍：這一步填的欄　綠：加起來跟直接算的一樣${f.bad ? '　紅：猜錯的形式' : ''}</p>`;
   },
 });
 
@@ -5038,12 +5042,17 @@ const CYH = {
   // ±系數·X：係數 1 不寫
   sg: (x, X) => `${x < 0 ? '−' : '+'} ${Math.abs(x) === 1 ? '' : Math.abs(x)}${X}`,
   co(c, first) { const s = c < 0 ? '−' : first ? '' : '+'; const a = Math.abs(c); return `${first ? s : ` ${s} `}${a === 1 ? '' : a}`; },
+  // 線性組合：[[係數, 符號], …]，0 不寫、係數 ±1 不寫、正負號接好；全 0 寫 0
+  lc(T) { const o = []; T.forEach(([c, X]) => { if (!c) return; const a = Math.abs(c), b = a === 1 && X ? X : `${a}${X}`; o.push(o.length ? `${c < 0 ? '−' : '+'} ${b}` : `${c < 0 ? '−' : ''}${b}`); }); return o.length ? o.join(' ') : '0'; },
+  g: (a, b) => (b ? CYH.g(b, a % b) : Math.abs(a)),
+  // x/d 約分，負號放分子，整數就只寫整數
+  fr(x, d) { if (!x) return '0'; const g = CYH.g(x, d) || 1; let p = x / g, q = d / g; if (q < 0) { p = -p; q = -q; } return q === 1 ? CYH.n(p) : `${CYH.n(p)}/${q}`; },
 };
 Labs.reg({
   id: 'cayley', title: 'Cayley–Hamilton：代進去一定得 0', subject: 'la', lessons: ['la-eigen'],
   desc: '2×2 的特徵多項式是 λ² − (跡)λ + det。把 A 代進去：A² − (跡)A + det·I = 0。所以 A² 能換成 A 和 I，A⁻¹ 和 Aᵏ 都變成 αA + βI',
   form: [
-    { id: 'a', label: 'A（2 × 2，一列一行）', type: 'area', rows: 2, value: '1 1\n0 2' },
+    { id: 'a', label: 'A（2 × 2，每一列寫一行）', type: 'area', rows: 2, value: '1 1\n0 2' },
     { id: 'k', label: '降次到 Aᵏ 的 k（2 到 8）', type: 'number', value: 3, size: 3 },
   ],
   presets: [
@@ -5056,28 +5065,28 @@ Labs.reg({
     if (A.length !== 2 || A.some(r => r.length !== 2 || r.some(x => !Number.isInteger(x) || Math.abs(x) > 9))) throw new Error('A 要是 2 × 2、每格 −9～9 的整數');
     if (!(K >= 2 && K <= 8)) throw new Error('k 用 2～8');
     const t = A[0][0] + A[1][1], d = A[0][0] * A[1][1] - A[0][1] * A[1][0], I = [[1, 0], [0, 1]], A2 = CYH.mm(A, A), F = [];
-    const p = `λ²${CYH.co(-t)}${t ? 'λ' : ''}${d ? ` ${d < 0 ? '−' : '+'} ${Math.abs(d)}` : ''}`.replace(' + −', ' − ');
-    const base = { A, t, d };
-    F.push({ ...base, show: 'p', note: `跡 = ${N(A[0][0])} + ${N(A[1][1])} = ${N(t)}，det = ${N(d)}。2 × 2 的特徵多項式 p(λ) = λ² − (跡)λ + det = ${p}。`, tag: 'p(λ)' });
+    const p = CYH.lc([[1, 'λ²'], [-t, 'λ'], [d, '']]), L = CYH.lc;
+    const base = { A, t, d, p };
+    F.push({ ...base, show: 'p', note: `跡 = ${N(A[0][0])} ${A[1][1] < 0 ? '−' : '+'} ${Math.abs(A[1][1])} = ${N(t)}，det = ${N(d)}。2 × 2 的特徵多項式 p(λ) = λ² − (跡)λ + det = ${p}。`, tag: 'p(λ)' });
     const tA = CYH.lin(-t, A, 0), dI = CYH.lin(0, I, d), Z = CYH.lin(1, A2, 0).map((r, i) => r.map((x, j) => x + tA[i][j] + dI[i][j]));
-    F.push({ ...base, show: 'ch', A2, tA, dI, Z, note: `把 λ 換成 A、常數項乘 I：A² ${t ? (t > 0 ? '− ' : '+ ') + (Math.abs(t) === 1 ? '' : Math.abs(t)) + 'A ' : ''}${d ? (d > 0 ? '+ ' : '− ') + (Math.abs(d) === 1 ? '' : Math.abs(d)) + 'I' : ''}。四格加起來全是 0 ✓：Cayley–Hamilton。`, tag: 'p(A) = 0' });
+    F.push({ ...base, show: 'ch', A2, tA, dI, Z, note: `把 λ 換成 A、常數項乘 I：${L([[1, 'A²'], [-t, 'A'], [d, 'I']])}。四格加起來全是 0 ✓：Cayley–Hamilton。`, tag: 'p(A) = 0' });
     if (d) {
       const inv = CYH.lin(-1, A, t), ok = CYH.mm(A, inv).every((r, i) => r.every((x, j) => x === (i === j ? d : 0)));
-      F.push({ ...base, show: 'inv', inv, ok, note: `A² ${CYH.sg(-t, 'A')} = ${CYH.kI(-d)}，左邊提出 A：A(${N(t)}I − A) = ${CYH.kI(d)}。所以 A⁻¹ = ${d === 1 ? `${N(t)}I − A` : `(${N(t)}I − A) ÷ ${d < 0 ? `(${N(d)})` : d}`}。${ok ? '驗算 A·(跡·I − A) = det·I ✓。' : ''}`, tag: 'A⁻¹' });
+      F.push({ ...base, show: 'inv', inv, ok, note: `${L([[1, 'A²'], [-t, 'A']])} = ${L([[-d, 'I']])}，左邊提出 A：A(${L([[t, 'I'], [-1, 'A']])}) = ${L([[d, 'I']])}。所以 A⁻¹ = ${d > 0 ? (d === 1 ? L([[t, 'I'], [-1, 'A']]) : `(${L([[t, 'I'], [-1, 'A']])}) ÷ ${d}`) : d === -1 ? L([[1, 'A'], [-t, 'I']]) : `(${L([[1, 'A'], [-t, 'I']])}) ÷ ${-d}`}。${ok ? '驗算 A·(跡·I − A) = det·I ✓。' : ''}`, tag: 'A⁻¹' });
     } else F.push({ ...base, show: 'p', note: 'det = 0：A 不可逆，不能用這招求 A⁻¹（式子裡要除以 det）。', tag: '不可逆' });
     // Aᵏ = αA + βI；A^(k+1) = αA² + βA = (跡·α + β)A − det·α·I
     let al = 1, be = 0, P = A; const rows = [[1, 1, 0, A, A]];
     for (let k = 2; k <= K; k++) { [al, be] = [t * al + be, -d * al]; P = CYH.mm(P, A); rows.push([k, al, be, CYH.lin(al, A, be), P]); }
-    F.push({ ...base, show: 'pow', rows, upto: 2, note: `降次：A² = ${N(t)}A ${d ? CYH.sg(-d, 'I') : ''}。之後每乘一次 A，再把出現的 A² 換掉：Aᵏ⁺¹ = α·A² + β·A = (${N(t)}α + β)A ${d ? CYH.sg(-d, 'α·I') : ''}。`, tag: 'A² 換掉' });
-    for (let k = 3; k <= K; k++) { const r = rows[k - 1]; F.push({ ...base, show: 'pow', rows, upto: k, note: `A${'⁰¹²³⁴⁵⁶⁷⁸'[k]} = ${N(r[1])}A ${r[2] ? CYH.sg(r[2], 'I') : ''}。右邊兩欄一樣 ✓：不用真的算矩陣的 ${k} 次方。`, tag: `A${'⁰¹²³⁴⁵⁶⁷⁸'[k]}` }); }
+    F.push({ ...base, show: 'pow', rows, upto: 2, note: `降次：A² = ${L([[t, 'A'], [-d, 'I']])}。之後每乘一次 A，再把出現的 A² 換掉：Aᵏ⁺¹ = α·A² + β·A = ${((ca) => (/ [+−] /.test(ca) ? `(${ca})A` : `${ca}A`))(L([[t, 'α'], [1, 'β']]))}${d ? ` ${-d < 0 ? '−' : '+'} ${Math.abs(d) === 1 ? '' : Math.abs(d)}α·I` : ''}。`, tag: 'A² 換掉' });
+    for (let k = 3; k <= K; k++) { const r = rows[k - 1]; F.push({ ...base, show: 'pow', rows, upto: k, note: `A${'⁰¹²³⁴⁵⁶⁷⁸'[k]} = ${L([[r[1], 'A'], [r[2], 'I']])}。右邊兩欄一樣 ✓：不用真的算矩陣的 ${k} 次方。`, tag: `A${'⁰¹²³⁴⁵⁶⁷⁸'[k]}` }); }
     F[F.length - 1].done = true;
     return F;
   },
   render(f, st) {
     const M = CYH.m, N = CYH.n;
-    let h = `<div class="cy-row">A = ${M(f.A)}　p(λ) = λ² − ${f.t < 0 ? `(${N(f.t)})` : f.t}λ ${f.d < 0 ? '−' : '+'} ${Math.abs(f.d)}</div>`;
+    let h = `<div class="cy-row">A = ${M(f.A)}　p(λ) = ${f.p}</div>`;
     if (f.show === 'ch') h += `<div class="cy-row">${M(f.A2)} + ${M(f.tA)} + ${M(f.dI)} = ${M(f.Z, 'ok')}</div><p class="lm-cap">A²　　−跡·A　　det·I　　加起來</p>`;
-    if (f.show === 'inv') h += `<div class="cy-row">A⁻¹ = ${M(CYH.lin(-1, f.A, f.t).map(r => r.map(x => (f.d === 1 ? N(x) : `${N(x)}/${N(f.d)}`))), 'cur')}　A·(跡·I − A) = ${M(CYH.mm(f.A, f.inv), f.ok ? 'ok' : '')}</div>`;
+    if (f.show === 'inv') h += `<div class="cy-row">A⁻¹ = ${M(CYH.lin(-1, f.A, f.t).map(r => r.map(x => CYH.fr(x, f.d))), 'cur')}　A·(跡·I − A) = ${M(CYH.mm(f.A, f.inv), f.ok ? 'ok' : '')}</div>`;
     if (f.show === 'pow') h += `<div class="sb-tbl">${htmlTable(f.rows.slice(0, f.upto).map(r => [r[0], N(r[1]), N(r[2]), M(r[3]), M(r[4])]), { head: ['k', 'α', 'β', 'αA + βI', '直接乘 Aᵏ'], cls: (i, j) => (i === f.upto - 1 && j >= 1 ? (j >= 3 ? 'ok' : 'cur') : '') })}</div>`;
     st.innerHTML = h + `<p class="lm-cap">藍：這一步算出來的　綠：對上了（全 0／兩邊一樣）</p>`;
   },
@@ -5088,12 +5097,14 @@ Labs.reg({
 const JDN = {
   parts(n, max = n) { if (!n) return [[]]; const R = []; for (let k = Math.min(n, max); k >= 1; k--) JDN.parts(n - k, k).forEach(p => R.push([k, ...p])); return R; },
   // 一個 Jordan 形式畫成格子：對角線 λ，同一塊裡正上方是 1
+  xl: l => (l === 0 ? 'x' : l < 0 ? `(x + ${-l})` : `(x − ${l})`),
+  N: x => (x < 0 ? '−' + -x : String(x)),
   mat(p, lam) {
     const n = p.reduce((s, x) => s + x, 0), blk = []; p.forEach((k, b) => { for (let i = 0; i < k; i++) blk.push([b, i, k]); });
     let h = '';
     for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) {
       const inB = blk[i][0] === blk[j][0], v = i === j ? lam : inB && j === i + 1 ? 1 : 0;
-      h += `<i class="${inB ? 'jd-in' : ''}${v === 0 ? ' jd-z' : ''}">${v}</i>`;
+      h += `<i class="${inB ? 'jd-in' : ''}${v === 0 ? ' jd-z' : ''}">${JDN.N(v)}</i>`;
     }
     return `<span class="jd-m" style="grid-template-columns:repeat(${n},1fr)">${h}</span>`;
   },
@@ -5129,19 +5140,25 @@ Labs.reg({
     }
     if (m != null) {
       P.forEach((p, i) => { if (p[0] !== m && !out[i]) out[i] = 'm'; });
-      F.push({ ...base, out: out.slice(), col: 2, note: `最小多項式裡 (x − ${lam}) 的次方是 ${m}：最大那塊剛好 ${m} × ${m}。刪掉最大塊不是 ${m} 的。`, tag: `最大塊 ${m}` });
+      F.push({ ...base, out: out.slice(), col: 2, note: `最小多項式裡 ${JDN.xl(lam)} 的次方是 ${m}：最大那塊剛好 ${m} × ${m}。刪掉最大塊不是 ${m} 的。`, tag: `最大塊 ${m}` });
     }
     const left = P.filter((_, i) => !out[i]);
-    const J = p => p.map(k => `J${'₀₁₂₃₄₅₆'[k]}(${lam})`).join(' ⊕ ');
+    const J = p => p.map(k => `J${'₀₁₂₃₄₅₆'[k]}(${JDN.N(lam)})`).join(' ⊕ ');
+    // 再知道 key 這個量，能不能把剩下的拆法分到只剩一種
+    const uniq = key => { const c = {}; left.forEach(p => { const z = key(p); c[z] = (c[z] || 0) + 1; }); return Object.values(c).every(x => x === 1); };
+    const more = g == null && m == null
+      ? (uniq(p => `${p.length},${p[0]}`) ? '兩個都知道（塊數和最大塊）才能確定。' : '就算塊數和最大塊都知道，也可能還有好幾種。')
+      : g == null ? (uniq(p => p.length) ? '再知道幾何重數（塊數）就能確定。' : '就算再知道幾何重數（塊數），也可能還有好幾種。')
+        : (uniq(p => p[0]) ? '再知道最小多項式（最大塊）就能確定。' : '就算再知道最小多項式（最大塊），也可能還有好幾種。');
     F.push({ ...base, out, left, done: true, tag: left.length === 1 ? '唯一' : `${left.length} 種`,
-      note: !left.length ? '沒有任何拆法同時符合：給的重數互相矛盾。' : left.length === 1 ? `只剩 ${nm(left[0])} 這一種：Jordan 形式是 ${J(left[0])}。${g == null ? `塊數 ${left[0].length} 就是幾何重數。` : ''}${m == null ? `最大塊 ${left[0][0]}，所以最小多項式是 (x − ${lam})${left[0][0] > 1 ? '⁰¹²³⁴⁵⁶'[left[0][0]] : ''}。` : ''}` : `還剩 ${left.length} 種：${left.map(J).join('，或 ')}。${g == null ? '再知道幾何重數（塊數）就能確定。' : '再知道最小多項式（最大塊）就能確定。'}` });
+      note: !left.length ? '沒有任何拆法同時符合：給的重數互相矛盾。' : left.length === 1 ? `只剩 ${nm(left[0])} 這一種：Jordan 形式是 ${J(left[0])}。${g == null ? `塊數 ${left[0].length} 就是幾何重數。` : ''}${m == null ? `最大塊 ${left[0][0]}，所以最小多項式是 ${JDN.xl(lam)}${left[0][0] > 1 ? '⁰¹²³⁴⁵⁶'[left[0][0]] : ''}。` : ''}` : `${g == null && m == null ? `只知道代數重數，${left.length} 種都有可能` : `還剩 ${left.length} 種：${left.map(J).join('，或 ')}`}。${more}` });
     return F;
   },
   render(f, st) {
     const rows = f.P.map(p => [p.join(' + '), p.length, p[0]]);
     const cls = (i, j) => (f.out[i] ? 'rb-x' : f.left ? 'ok' : j === f.col ? 'cur' : '');
     let h = `<div class="sb-tbl">${htmlTable(rows, { head: ['區塊大小', '塊數', '最大塊'], cls })}</div>`;
-    if (f.left && f.left.length) h += `<div class="jd-row">${f.left.slice(0, 3).map(p => `<div>${JDN.mat(p, f.lam)}<div class="mn-h">${p.join(' + ')}</div></div>`).join('')}</div>`;
+    if (f.left && f.left.length) h += `<div class="jd-row">${f.left.slice(0, 3).map(p => `<div>${JDN.mat(p, f.lam)}<div class="mn-h">${p.join(' + ')}</div></div>`).join('')}</div>${f.left.length > 3 ? `<p class="lm-cap">只畫前 3 種，還有 ${f.left.length - 3} 種</p>` : ''}`;
     st.innerHTML = h + `<p class="lm-cap">塊數＝幾何重數　最大塊＝最小多項式的次方<br>藍：這一步看的欄　劃線：刪掉　綠：剩下的拆法${f.left ? '；格子裡灰底是同一塊' : ''}</p>`;
   },
 });
@@ -5151,7 +5168,7 @@ Labs.reg({
 const SSP = {
   SETS: {
     l0: { name: '直線 y = 2x', has: ([x, y]) => Math.abs(y - 2 * x) < 1e-9, u: [1, 2], v: [-0.5, -1], c: -1.5 },
-    l1: { name: '直線 y = 2x + 1', has: ([x, y]) => Math.abs(y - 2 * x - 1) < 1e-9, u: [0, 1], v: [1, 3], c: 2 },
+    l1: { name: '直線 y = 2x + 1', has: ([x, y]) => Math.abs(y - 2 * x - 1) < 1e-9, u: [0, 1], v: [-1, -1], c: 2 },
     ax: { name: 'x 軸 ∪ y 軸', has: ([x, y]) => Math.abs(x) < 1e-9 || Math.abs(y) < 1e-9, u: [1, 0], v: [0, 1], c: -2 },
     q1: { name: '第一象限（x ≥ 0、y ≥ 0）', has: ([x, y]) => x >= -1e-9 && y >= -1e-9, u: [1, 0.5], v: [0.5, 1], c: -1 },
     pa: { name: '拋物線 y = x²', has: ([x, y]) => Math.abs(y - x * x) < 1e-9, u: [1, 1], v: [-1, 1], c: 2 },
