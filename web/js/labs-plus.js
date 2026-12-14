@@ -4025,3 +4025,68 @@ Labs.reg({
       + `<p class="lm-cap">藍：這一步寫的　紅：不一致　綠：重放補上</p>`;
   },
 });
+
+/* ============ 看最後一步建遞迴（離散：dm-recur-gf#1） ============ */
+const RB = {
+  // 沒有連續兩個 0 的字串；2×n 骨牌鋪法（每個鋪法記成一串 'V'＝直的一張、'H'＝橫的兩張疊）
+  str(n) { if (n <= 0) return ['']; const out = []; for (let b = 0; b < 1 << n; b++) { const s = b.toString(2).padStart(n, '0'); if (!s.includes('00')) out.push(s); } return out; },
+  tile(n) { if (n < 0) return []; if (n === 0) return ['']; return [...RB.tile(n - 1).map(t => t + 'V'), ...RB.tile(n - 2).map(t => t + 'H')]; },
+  svgTile(t, last) {
+    const u = 11, n = [...t].reduce((a, c) => a + (c === 'V' ? 1 : 2), 0); let x = 0, b = '';
+    [...t].forEach((c, i) => {
+      const hot = i === t.length - 1 && last ? ' rb-hot' : '';
+      if (c === 'V') { b += `<rect class="rb-d${hot}" x="${x * u + 1}" y="1" width="${u - 2}" height="${2 * u - 2}" rx="2"/>`; x += 1; }
+      else { b += `<rect class="rb-d${hot}" x="${x * u + 1}" y="1" width="${2 * u - 2}" height="${u - 2}" rx="2"/><rect class="rb-d${hot}" x="${x * u + 1}" y="${u + 1}" width="${2 * u - 2}" height="${u - 2}" rx="2"/>`; x += 2; }
+    });
+    return `<svg class="rb-t" viewBox="0 0 ${n * u} ${2 * u}" width="${n * u}" height="${2 * u}">${b}</svg>`;
+  },
+};
+Labs.reg({
+  id: 'recbuild', title: '看最後一步：遞迴自己長出來', subject: 'dm', lessons: ['dm-recur-gf'],
+  desc: '把長度 n 的全部列出來，照最後一步分兩堆：一堆是長度 n−1 的接上一步，一堆是長度 n−2 的接上兩步',
+  form: [
+    { id: 'mode', label: '數什麼', type: 'select', value: 'str', options: [['str', '沒有連續兩個 0 的位元字串'], ['tile', '2 × n 用骨牌鋪滿']] },
+    { id: 'n', label: '算到 n =', value: '5', size: 4 },
+  ],
+  presets: [
+    { name: '沒有連續兩個 0', v: { mode: 'str', n: '5' } },
+    { name: '2 × n 骨牌', v: { mode: 'tile', n: '5' } },
+  ],
+  build(v) {
+    const str = v.mode !== 'tile', N = parseInt(v.n, 10); if (!(N >= 3 && N <= 7)) throw new Error('n 要 3～7');
+    const L = str ? RB.str : RB.tile, a = k => L(k).length, F = [], seq = [], sb = k => String(k).split('').map(d => '₀₁₂₃₄₅₆₇₈₉'[d]).join(''), u = str ? '個' : '種';
+    const base = str ? [1, 2] : [1, 2];
+    F.push({ str, n: 0, A: [], B: [], seq: [], note: str ? '長度 n 的位元字串，不能有連續兩個 0。從小的開始全部列出來。' : '2 × n 的長條用 1 × 2 骨牌鋪滿。從小的開始全部列出來。', tag: '開始' });
+    for (let n = 1; n <= N; n++) {
+      const all = L(n); seq.push(all.length);
+      if (base.includes(n)) {
+        F.push({ str, n, A: all.map(s => [s, 0]), B: [], seq: seq.slice(), tag: `${str ? 'a' : 't'}${sb(n)} = ${all.length}`,
+          note: `n = ${n}：直接數，${all.length} ${u}。這是初始值。` });
+        continue;
+      }
+      const A = all.filter(s => s.endsWith(str ? '1' : 'V')), B = all.filter(s => s.endsWith(str ? '0' : 'H'));
+      const nm = str ? 'a' : 't';
+      F.push({ str, n, A: A.map(s => [s, str ? 1 : 1]), B: B.map(s => [s, str ? 2 : 1]), seq: seq.slice(), split: true, tag: `${nm}${sb(n)} = ${A.length} + ${B.length}`,
+        note: str ? `n = ${n}：最後是 1 的有 ${A.length} 個，把 1 拿掉就是長度 ${n - 1} 的全部（a${sb(n - 1)} = ${a(n - 1)}）。最後是 0 的有 ${B.length} 個，倒數第二位一定是 1，拿掉「10」就是長度 ${n - 2} 的全部（a${sb(n - 2)} = ${a(n - 2)}）。`
+          : `n = ${n}：最右邊是一張直的有 ${A.length} 種，拿掉它剩 2 × ${n - 1}（t${sb(n - 1)} = ${a(n - 1)}）。最右邊是兩張橫的有 ${B.length} 種，拿掉剩 2 × ${n - 2}（t${sb(n - 2)} = ${a(n - 2)}）。` });
+    }
+    const nm = str ? 'a' : 't';
+    F.push({ ...F[F.length - 1], done: true, tag: `${nm}${sb(N)} = ${seq[N - 1]}`,
+      note: `每一次都是「小一號 + 小兩號」：${nm}ₙ = ${nm}ₙ₋₁ + ${nm}ₙ₋₂，初始值 ${nm}₁ = ${seq[0]}、${nm}₂ = ${seq[1]}。數列：${seq.join('、')}。` });
+    return F;
+  },
+  render(f, st) {
+    const chip = ([s, k]) => f.str
+      ? `<span class="rb-c">${k ? `${s.slice(0, s.length - k)}<b class="rb-hot">${s.slice(-k)}</b>` : s}</span>`
+      : `<span class="rb-c">${RB.svgTile(s, k)}</span>`;
+    const g = (title, xs) => `<div class="rb-g"><div class="rb-h">${title}</div><div class="rb-l">${xs.length ? xs.map(chip).join('') : '<span class="rb-e">—</span>'}</div></div>`;
+    const nm = f.str ? 'a' : 't';
+    let body = '';
+    if (f.n === 0) body = '<p class="lm-cap">按播放</p>';
+    else if (!f.split) body = g(`n = ${f.n}：全部 ${f.A.length} 個`, f.A);
+    else body = g(f.str ? `最後是 1　→ 前面是長度 ${f.n - 1} 的（${f.A.length} 個）` : `最右一張直的　→ 前面是 2 × ${f.n - 1}（${f.A.length} 種）`, f.A)
+      + g(f.str ? `最後是 0　→ 一定是「10」，前面是長度 ${f.n - 2} 的（${f.B.length} 個）` : `最右兩張橫的　→ 前面是 2 × ${f.n - 2}（${f.B.length} 種）`, f.B);
+    const sb = k => String(k).split('').map(d => '₀₁₂₃₄₅₆₇₈₉'[d]).join('');
+    st.innerHTML = body + `<p class="lm-cap">${f.seq.map((x, i) => `${nm}${sb(i + 1)} = <b>${x}</b>`).join('　')}</p><p class="lm-cap">藍：最後一步</p>`;
+  },
+});

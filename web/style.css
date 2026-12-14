@@ -2651,3 +2651,14 @@ svg.lm .sc-l.gm-cur { fill: var(--accent); font-weight: 700; }
 .jr-v { font: 700 14px var(--f-mono); }
 .jr-crash { text-align: center; font-weight: 700; color: var(--bad); border: 1.5px solid var(--bad); border-radius: 8px; padding: 2px 0; margin-bottom: 6px; }
 .jr-at { color: var(--accent); font-weight: 700; }
+
+/* 建遞迴：藍＝最後一步（拿掉它就是小一號的問題） */
+.rb-g { border: 1px solid var(--line); border-radius: 8px; padding: 6px 8px; margin: 6px 0; }
+.rb-h { font-size: 12.5px; color: var(--ink-2); margin-bottom: 4px; }
+.rb-l { display: flex; flex-wrap: wrap; gap: 5px; }
+.rb-c { font: 600 13px var(--f-mono); padding: 1px 6px; border: 1px solid var(--line); border-radius: 5px; letter-spacing: .5px; display: inline-flex; align-items: center; }
+.rb-c b.rb-hot { color: var(--accent); }
+.rb-e { color: var(--ink-2); }
+.rb-t { display: block; }
+.rb-t .rb-d { fill: var(--surface-2); stroke: var(--ink-2); stroke-width: 1.2; }
+.rb-t .rb-d.rb-hot { fill: color-mix(in srgb, var(--accent) 30%, var(--surface)); stroke: var(--accent); }
