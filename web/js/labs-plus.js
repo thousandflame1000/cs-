@@ -5603,3 +5603,186 @@ Labs.reg({
       + `<p class="lm-cap">${[...new Set(lg)].join('　')}　虛線：原本的 1</p>`;
   },
 });
+
+/* ============ 指令編碼：一欄一欄填成 32 位元（計組：co-datapath#1） ============
+   MIPS：R／I／J；RISC-V：R／I／S／B。分支、跳躍另外算目標位址。 */
+const ENC = {
+  MR: { zero: 0, at: 1, v0: 2, v1: 3, a0: 4, a1: 5, a2: 6, a3: 7, t0: 8, t1: 9, t2: 10, t3: 11, t4: 12, t5: 13, t6: 14, t7: 15, s0: 16, s1: 17, s2: 18, s3: 19, s4: 20, s5: 21, s6: 22, s7: 23, t8: 24, t9: 25, k0: 26, k1: 27, gp: 28, sp: 29, fp: 30, ra: 31 },
+  RR: { zero: 0, ra: 1, sp: 2, gp: 3, tp: 4, t0: 5, t1: 6, t2: 7, s0: 8, fp: 8, s1: 9, a0: 10, a1: 11, a2: 12, a3: 13, a4: 14, a5: 15, a6: 16, a7: 17, s2: 18, s3: 19, s4: 20, s5: 21, s6: 22, s7: 23, s8: 24, s9: 25, s10: 26, s11: 27, t3: 28, t4: 29, t5: 30, t6: 31 },
+  bin: (v, w) => (((v % 2 ** w) + 2 ** w) % 2 ** w).toString(2).padStart(w, '0'),
+  N: x => (x < 0 ? '−' + -x : String(x)),
+  hex: (v, d = 8) => '0x' + (v >>> 0).toString(16).toUpperCase().padStart(d, '0'),
+  num(t) { t = String(t).trim().replace('−', '-'); const neg = t.startsWith('-'), b = neg ? t.slice(1) : t; const v = /^0x[0-9a-f]+$/i.test(b) ? parseInt(b, 16) : /^\d+$/.test(b) ? +b : NaN; return neg ? -v : v; },
+  reg(t, rv) {
+    const s = String(t).trim();
+    if (rv) { const m = /^x(\d+)$/.exec(s); const v = m ? +m[1] : ENC.RR[s]; if (v == null || v > 31) throw new Error(`看不懂暫存器 ${s}（RISC-V 寫 x0～x31 或 t0、s1、a0 這種名字）`); return v; }
+    const m = /^\$(\w+)$/.exec(s); if (!m) throw new Error(`MIPS 暫存器要用 $ 開頭：${s}`);
+    const v = /^\d+$/.test(m[1]) ? +m[1] : ENC.MR[m[1]]; if (v == null || v > 31) throw new Error(`看不懂暫存器 ${s}`); return v;
+  },
+  mem(t) { const m = /^(-?\w+)\((.+)\)$/.exec(String(t).trim()); if (!m) throw new Error(`位移要寫成 8($t1) 這種樣子：${t}`); return [ENC.num(m[1]), m[2]]; },
+  // 每一欄：[名稱, 位元數, 值, 說明]
+  parse(asm, pc) {
+    const t = asm.trim().replace(/\s+/g, ' '), sp = t.indexOf(' '), op = (sp < 0 ? t : t.slice(0, sp)).toLowerCase(), args = sp < 0 ? [] : t.slice(sp + 1).split(',').map(x => x.trim());
+    const rv = !/\$/.test(t) && op !== 'j';  // 有 $ 是 MIPS；j 沒有暫存器，也當 MIPS
+    const need = k => { if (args.length !== k) throw new Error(`${op} 要 ${k} 個運算元`); };
+    const imm = (v, w, sg = true) => { if (!Number.isInteger(v)) throw new Error('立即值要是整數'); const lo = sg ? -(2 ** (w - 1)) : 0, hi = sg ? 2 ** (w - 1) - 1 : 2 ** w - 1; if (v < lo || v > hi) throw new Error(`立即值 ${ENC.N(v)} 放不進 ${w} 位元（${ENC.N(lo)}～${hi}）`); return v; };
+    const R = x => ENC.reg(x, rv), nm = x => '`' + x.trim() + '`', cb = x => '`' + x.trim() + '`';
+    if (!rv) {
+      const fn = { add: 32, sub: 34, and: 36, or: 37, slt: 42 }, io = { addi: 8, lw: 35, sw: 43, beq: 4, bne: 5 };
+      if (fn[op] != null) { need(3); return { isa: 'MIPS', type: 'R', why: '三個暫存器做運算', F: [['op', 6, 0, 'R 型的 op 都是 0'], ['rs', 5, R(args[1]), nm(args[1])], ['rt', 5, R(args[2]), nm(args[2])], ['rd', 5, R(args[0]), `${nm(args[0])}（結果放這）`], ['shamt', 5, 0, '不是移位，填 0'], ['funct', 6, fn[op], `${op} 的 funct`]] }; }
+      if (op === 'sll') { need(3); const sh = imm(ENC.num(args[2]), 5, false); return { isa: 'MIPS', type: 'R', why: '移位：用 shamt 放移幾位', F: [['op', 6, 0, 'R 型的 op 都是 0'], ['rs', 5, 0, '不用，填 0'], ['rt', 5, R(args[1]), nm(args[1])], ['rd', 5, R(args[0]), `${nm(args[0])}（結果放這）`], ['shamt', 5, sh, `移 ${sh} 位`], ['funct', 6, 0, 'sll 的 funct']] }; }
+      if (op === 'lw' || op === 'sw') { need(2); const [off, b] = ENC.mem(args[1]); return { isa: 'MIPS', type: 'I', why: '有常數（位移）', F: [['op', 6, io[op], `${op} 的 op`], ['rs', 5, R(b), `${cb(b)}（基底）`], ['rt', 5, R(args[0]), `${nm(args[0])}（${op === 'lw' ? '讀到這' : '要存的值'}）`], ['immediate', 16, imm(off, 16), `位移 ${ENC.N(off)}`]] }; }
+      if (op === 'addi') { need(3); const v = imm(ENC.num(args[2]), 16); return { isa: 'MIPS', type: 'I', why: '有常數', F: [['op', 6, 8, 'addi 的 op'], ['rs', 5, R(args[1]), nm(args[1])], ['rt', 5, R(args[0]), `${nm(args[0])}（結果放這）`], ['immediate', 16, v, `常數 ${ENC.N(v)}`]] }; }
+      if (op === 'beq' || op === 'bne') { need(3); const v = imm(ENC.num(args[2]), 16); return { isa: 'MIPS', type: 'I', why: '比兩個暫存器、常數是要跳幾條指令', br: { off: v, tgt: pc + 4 + v * 4 }, F: [['op', 6, io[op], `${op} 的 op`], ['rs', 5, R(args[0]), nm(args[0])], ['rt', 5, R(args[1]), nm(args[1])], ['immediate', 16, v, `跳 ${ENC.N(v)} 條指令`]] }; }
+      if (op === 'j' || op === 'jal') {
+        need(1); const tg = ENC.num(args[0]);
+        if (!Number.isInteger(tg) || tg < 0 || tg > 0xffffffff) throw new Error('j 後面寫目標位址，例如 0x00400020');
+        if (tg % 4) throw new Error('目標位址要是 4 的倍數');
+        const hi = Math.floor((pc + 4) / 2 ** 28), thi = Math.floor(tg / 2 ** 28);
+        if (hi !== thi) throw new Error(`跳不到：PC+4 的最高 4 位元是 ${hi.toString(16)}、目標是 ${thi.toString(16)}；j 只能在同一個 256 MB 區塊裡跳`);
+        const a = (tg / 4) % 2 ** 26;
+        return { isa: 'MIPS', type: 'J', why: '只放一個位址', jp: { tg, a, hi }, F: [['op', 6, op === 'j' ? 2 : 3, `${op} 的 op`], ['address', 26, a, `目標 ÷ 4 = ${ENC.hex(a, 7)}`]] };
+      }
+      throw new Error(`MIPS 這裡支援 add sub and or slt sll addi lw sw beq bne j jal；看不懂 ${op}`);
+    }
+    const r3 = { add: [0, 0], sub: [32, 0], sll: [0, 1], slt: [0, 2], or: [0, 6], and: [0, 7] };
+    if (r3[op]) { need(3); return { isa: 'RISC-V', type: 'R', why: '三個暫存器做運算', F: [['funct7', 7, r3[op][0], op === 'sub' ? 'sub 是 0100000' : '填 0'], ['rs2', 5, R(args[2]), nm(args[2])], ['rs1', 5, R(args[1]), nm(args[1])], ['funct3', 3, r3[op][1], `${op} 的 funct3`], ['rd', 5, R(args[0]), `${nm(args[0])}（結果放這）`], ['opcode', 7, 51, 'R 型運算']] }; }
+    if (op === 'addi') { need(3); const v = imm(ENC.num(args[2]), 12); return { isa: 'RISC-V', type: 'I', why: '有常數', F: [['imm[11:0]', 12, v, `常數 ${ENC.N(v)}`], ['rs1', 5, R(args[1]), nm(args[1])], ['funct3', 3, 0, 'addi'], ['rd', 5, R(args[0]), `${nm(args[0])}（結果放這）`], ['opcode', 7, 19, '有立即值的運算']] }; }
+    if (op === 'lw') { need(2); const [off, b] = ENC.mem(args[1]); return { isa: 'RISC-V', type: 'I', why: '有常數（位移）', F: [['imm[11:0]', 12, imm(off, 12), `位移 ${off}`], ['rs1', 5, R(b), `${cb(b)}（基底）`], ['funct3', 3, 2, 'lw（一個 word）'], ['rd', 5, R(args[0]), `${nm(args[0])}（讀到這）`], ['opcode', 7, 3, 'load']] }; }
+    if (op === 'sw') { need(2); const [off, b] = ENC.mem(args[1]); const v = imm(off, 12); return { isa: 'RISC-V', type: 'S', why: '沒有目的暫存器，立即值拆兩半', split: v, F: [['imm[11:5]', 7, Math.floor((((v % 4096) + 4096) % 4096) / 32), `${ENC.N(v)} 的高 7 位元`], ['rs2', 5, R(args[0]), `${nm(args[0])}（要存的值）`], ['rs1', 5, R(b), `${cb(b)}（基底）`], ['funct3', 3, 2, 'sw（一個 word）'], ['imm[4:0]', 5, (((v % 32) + 32) % 32), `${ENC.N(v)} 的低 5 位元`], ['opcode', 7, 35, 'store']] }; }
+    if (op === 'beq' || op === 'bne') {
+      need(3); const v = imm(ENC.num(args[2]), 13); if (v % 2) throw new Error('RISC-V 分支的 offset 要是偶數');
+      const u = ((v % 8192) + 8192) % 8192, b = k => Math.floor(u / 2 ** k) % 2;
+      const hiF = b(12) * 64 + Math.floor(u / 32) % 64, loF = (Math.floor(u / 2) % 16) * 2 + b(11);
+      return { isa: 'RISC-V', type: 'B', why: '比兩個暫存器、offset 以 bytes 計', br: { off: v, tgt: pc + v, rv: true }, F: [['imm[12|10:5]', 7, hiF, `offset ${ENC.N(v)} 的第 12、10～5 位`], ['rs2', 5, R(args[1]), nm(args[1])], ['rs1', 5, R(args[0]), nm(args[0])], ['funct3', 3, op === 'beq' ? 0 : 1, op], ['imm[4:1|11]', 5, loF, '第 4～1、11 位（第 0 位一定是 0，不存）'], ['opcode', 7, 99, '分支']] };
+    }
+    throw new Error(`RISC-V 這裡支援 add sub sll slt or and addi lw sw beq bne；看不懂 ${op}`);
+  },
+};
+Labs.reg({
+  id: 'encode', title: '指令編碼：一欄一欄填成 32 位元', subject: 'co', lessons: ['co-datapath'],
+  desc: '輸入一條 MIPS 或 RISC-V 指令：先判斷是哪一型，再一欄一欄填進 32 個位元。分支、跳躍另外算目標位址',
+  form: [
+    { id: 'asm', label: '指令（MIPS 用 $，RISC-V 用 x）', type: 'text', value: 'add $t0, $t1, $t2', size: 22 },
+    { id: 'pc', label: '這條指令的位址（分支、跳躍才用到）', type: 'text', value: '100', size: 12 },
+  ],
+  presets: [
+    { name: '剛剛的寫：add 指令', v: { asm: 'add $t0, $t1, $t2', pc: '100' } },
+    { name: '剛剛的寫：lw 指令', v: { asm: 'lw $t0, 8($t1)', pc: '100' } },
+    { name: 'beq 在 100、立即值 3', v: { asm: 'beq $t0, $t1, 3', pc: '100' } },
+    { name: '例題：j 在 0x00400018', v: { asm: 'j 0x00400020', pc: '0x00400018' } },
+    { name: 'RISC-V：sw 拆立即值', v: { asm: 'sw x5, 40(x6)', pc: '100' } },
+    { name: 'RISC-V：beq 在 100 跳到 116', v: { asm: 'beq x5, x6, 16', pc: '100' } },
+  ],
+  build(v) {
+    const pc = ENC.num(v.pc);
+    if (!Number.isInteger(pc) || pc < 0 || pc > 0xfffffffc || pc % 4) throw new Error('位址要是 4 的倍數（可以寫 100 或 0x00400018）');
+    const I = ENC.parse(String(v.asm), pc), F = [], asm = String(v.asm).trim().replace(/\s+/g, ' ');
+    const base = { I, asm };
+    F.push({ ...base, upto: 0, note: `\`${asm}\`：${I.why}，是 ${I.isa} 的 ${I.type} 型。${I.isa === 'MIPS' ? 'op 在最高 6 位元' : 'opcode 在最低 7 位元'}，下面從最高位元往右一欄一欄填。`, tag: `${I.type} 型` });
+    I.F.forEach(([n, w, val, d], i) => F.push({ ...base, upto: i + 1, cur: i, note: `${n}（${w} 位元）：${d}${n === 'address' ? '' : `，值 ${ENC.N(val)}`} → ${ENC.bin(val, w)}${val < 0 ? '（負數用二補數）' : ''}。`, tag: n }));
+    let word = 0; I.F.forEach(([, w, val]) => { word = word * 2 ** w + (((val % 2 ** w) + 2 ** w) % 2 ** w); });
+    let end = `32 位元：${I.F.map(([, w, val]) => ENC.bin(val, w)).join(' ')}，十六進位 ${ENC.hex(word)}。`;
+    if (I.br && !I.br.rv) end += `分支目標 = PC + 4 + 立即值 × 4 = ${pc} + 4 + ${I.br.off < 0 ? `(${ENC.N(I.br.off)})` : I.br.off} × 4 = ${I.br.tgt}（${ENC.hex(I.br.tgt)}）。`;
+    if (I.br && I.br.rv) end += `分支目標 = PC + offset = ${pc} ${I.br.off < 0 ? '−' : '+'} ${Math.abs(I.br.off)} = ${I.br.tgt}：從分支自己算，不是 PC + 4。`;
+    if (I.jp) end += `跳回去：address × 4 = ${ENC.hex(I.jp.a * 4, 7)}，前面接 PC + 4 = ${ENC.hex(pc + 4)} 的最高 4 位元 ${I.jp.hi.toString(16)}，得 ${ENC.hex(I.jp.tg)}。`;
+    if (I.split != null) end += `立即值 ${ENC.N(I.split)} 的二進位 ${ENC.bin(I.split, 12)}：高 7 位元放 funct7 的位置，低 5 位元放 rd 的位置，rs1、rs2 位置不動。`;
+    const tgt = I.br ? I.br.tgt : I.jp ? I.jp.tg : null;
+    F.push({ ...base, upto: I.F.length, word, tgt, done: true, note: end, tag: ENC.hex(word) });
+    return F;
+  },
+  render(f, st) {
+    const fs = f.I.F.map(([n, w, val, d], i) => {
+      const on = i < f.upto, c = f.done ? 'ok' : i === f.cur ? 'cur' : '';
+      return `<div class="en-f ${c}" style="flex:${w} 1 0"><span class="en-n">${n}</span><span class="en-w">${w}</span><span class="en-b">${on ? ENC.bin(val, w) : ''}</span><span class="en-v">${on ? (n === 'address' ? ENC.hex(val, 7) : ENC.N(val)) : ''}</span></div>`;
+    }).join('');
+    const out = f.done ? `<div class="rb-line"><span class="mn-h">整條指令</span> <span class="mn-t ok">${ENC.hex(f.word)}</span>${f.tgt != null ? ` <span class="mn-h">跳到</span> <span class="mn-t ok">${f.tgt}（${ENC.hex(f.tgt)}）</span>` : ''}</div>` : '';
+    st.innerHTML = `<div class="en-row">${fs}</div>${out}<p class="lm-cap">${f.done ? '綠：填好的 32 位元' : '藍：這一步填的欄'}　每格：欄名／位元數／二進位／值</p>`;
+  },
+});
+
+/* ============ 數學歸納法：推骨牌（離散：dm-logic#3） ============
+   基底＝第一張會倒；歸納步驟＝第 k 張倒了會推倒第 k+1 張。少一個，骨牌就不會全倒。 */
+const IND = {
+  N: 8,
+  C: {
+    sum: {
+      name: '1 + 2 + … + n = n(n+1)/2', L: n => n * (n + 1) / 2, R: n => n * (n + 1) / 2, ls: '1 + … + n', rs: 'n(n+1)/2', cmp: '=',
+      base: '左邊 1，右邊 1·2/2 = 1，相等 ✓。',
+      step: '假設 1 + … + k = k(k+1)/2。兩邊加 k+1：k(k+1)/2 + (k+1) = (k+1)(k+2)/2，正好是 n = k+1 的式子 ✓。這對每個 k ≥ 1 都成立。',
+      bad: () => false,
+    },
+    pow: {
+      name: '2ⁿ ≥ n + 1', L: n => 2 ** n, R: n => n + 1, ls: '2ⁿ', rs: 'n + 1', cmp: '≥',
+      base: '2¹ = 2 ≥ 1 + 1 = 2 ✓。',
+      step: '假設 2ᵏ ≥ k + 1。2ᵏ⁺¹ = 2·2ᵏ ≥ 2(k + 1) = 2k + 2 ≥ k + 2 ✓。這對每個 k ≥ 1 都成立。',
+      bad: () => false,
+    },
+    horse: {
+      name: '任何 n 匹馬都同顏色',
+      base: 'n = 1：只有 1 匹馬，當然同顏色 ✓。',
+      step: '假設任何 k 匹馬同色。k+1 匹時：拿掉最後一匹，前 k 匹同色；拿掉第一匹，後 k 匹同色；兩組有重疊的馬，所以全部同色。但 k = 1 時兩組是 {馬 1}、{馬 2}，沒有重疊 ✗：這一步只對 k ≥ 2 成立。',
+      bad: k => k === 1,
+    },
+    nob: {
+      name: 'n > n + 1', L: n => n, R: n => n + 1, ls: 'n', rs: 'n + 1', cmp: '>',
+      base: 'n = 1：1 > 2？不成立 ✗。',
+      step: '假設 k > k + 1，兩邊加 1：k + 1 > k + 2 ✓。步驟本身推得沒錯，對每個 k 都成立。',
+      bad: () => false,
+    },
+  },
+  ok(c, n) { const x = IND.C[c]; if (!x.L) return null; const l = x.L(n), r = x.R(n); return x.cmp === '=' ? l === r : x.cmp === '≥' ? l >= r : l > r; },
+};
+Labs.reg({
+  id: 'induct', title: '數學歸納法：推骨牌', subject: 'dm', lessons: ['dm-logic'],
+  desc: '基底：第一張會倒。歸納步驟：第 k 張倒了，會推倒第 k+1 張。兩個都對才會全倒；只要基底錯、或某一個 k 推不過去，後面就全部站著',
+  form: [{ id: 'c', label: '要證的式子', type: 'select', options: Object.entries(IND.C).map(([k, x]) => [k, x.name]), value: 'sum' }],
+  presets: [
+    { name: '剛剛的排序：1 + 2 + … + n', v: { c: 'sum' } },
+    { name: '例題：2ⁿ ≥ n + 1', v: { c: 'pow' } },
+    { name: '所有的馬同顏色', v: { c: 'horse' } },
+    { name: '只有步驟、沒有基底：n > n + 1', v: { c: 'nob' } },
+  ],
+  build(v) {
+    const c = IND.C[v.c] ? v.c : 'sum', X = IND.C[c], N = IND.N, F = [];
+    const baseOk = c !== 'nob', links = Array.from({ length: N - 1 }, (_, i) => !X.bad(i + 1));
+    const base = { c, N, links };
+    F.push({ ...base, fell: 0, note: `要證：對所有 n ≥ 1，${X.name}。把 n = 1、2、3、… 想成一排骨牌，第 n 張倒下＝第 n 個式子成立。`, tag: '開始' });
+    F.push({ ...base, fell: 0, baseShow: true, baseOk, note: `基底（第一張會不會倒）：${X.base}`, tag: baseOk ? '基底 ✓' : '基底 ✗' });
+    F.push({ ...base, fell: 0, baseShow: true, baseOk, linkShow: true, note: `歸納步驟（第 k 張會不會推倒第 k+1 張）：${X.step}`, tag: links.every(Boolean) ? '步驟 ✓' : '步驟有洞' });
+    let fell = 0;
+    if (baseOk) {
+      fell = 1;
+      F.push({ ...base, fell, cur: 0, baseShow: true, baseOk, linkShow: true, note: '推第一張：基底成立，第 1 張倒了。', tag: '第 1 張' });
+      while (fell < N && links[fell - 1]) { fell++; F.push({ ...base, fell, cur: fell - 1, baseShow: true, baseOk, linkShow: true, note: `第 ${fell - 1} 張倒了，步驟保證它推倒第 ${fell} 張。${X.L ? `對照 n = ${fell}：左邊 ${X.L(fell)}、右邊 ${X.R(fell)}。` : ''}`, tag: `第 ${fell} 張` }); }
+    }
+    const end = !baseOk ? `每一步都推得過去，但第一張根本不會倒，所以一張都不倒：${X.name} 對任何 n 都不成立。歸納法一定要有基底。`
+      : fell === N ? `基底 ＋ 步驟都成立：骨牌一張推一張，全部倒下。所以對所有 n ≥ 1，${X.name} 都成立。`
+        : `第 ${fell} 張推不倒第 ${fell + 1} 張（紅色）：後面雖然每一步都對，但沒有人推它們，全部站著。所以這個「證明」是錯的。`;
+    F.push({ ...base, fell, baseShow: true, baseOk, linkShow: true, done: true, note: end, tag: fell === N ? '全倒' : `只倒 ${fell} 張` });
+    return F;
+  },
+  render(f, st) {
+    const X = IND.C[f.c], N = f.N, gap = 36, x0 = 22, yb = 112, w = 12, h = 56;
+    let s = LP.mk('indA');
+    for (let i = 0; i < N; i++) {
+      const x = x0 + i * gap, down = i < f.fell, cls = down ? (i === f.cur && !f.done ? 'on' : 'ok') : f.done ? 'rb-x' : '';
+      s += `<rect class="id-d ${cls}" x="${x}" y="${yb - h}" width="${w}" height="${h}" rx="2"${down ? ` transform="rotate(58 ${x + w} ${yb})"` : ''}/>`;
+      s += LM.text(x + w / 2, yb + 22, i + 1, 'lm-lab');
+      if (f.linkShow && i < N - 1) {
+        const ok = f.links[i], k = ok ? 'rl' : 'bad';
+        s += `<line class="lm-ln id-lk ${k}" x1="${x + w + 4}" y1="${yb - h - 8}" x2="${x + gap - 4}" y2="${yb - h - 8}" ${LP.me('indA', k)}/>`;
+        if (!ok) s += LM.text(x + w / 2 + gap / 2, yb - h - 16, '✗', 'id-x');
+      }
+    }
+    if (f.baseShow) { const k = f.baseOk ? 'rl' : 'bad'; s += `<line class="lm-ln id-lk ${k}" x1="2" y1="${yb - h / 2}" x2="${x0 - 4}" y2="${yb - h / 2}" ${LP.me('indA', k)}/>`; if (!f.baseOk) s += LM.text(12, yb - h / 2 - 8, '✗', 'id-x'); }
+    let h2 = LM.W(340, 142, s, 'id-w');
+    if (X.L && f.done) {
+      const rows = [...Array(N).keys()].map(i => i + 1);
+      h2 += `<div class="sb-tbl sb-fu">${htmlTable([[X.ls, ...rows.map(X.L)], [X.rs, ...rows.map(X.R)]], { head: ['n', ...rows], cls: (i, j) => (j ? (IND.ok(f.c, j) ? 'ok' : 'flt') : '') })}</div>`;
+    }
+    const l1 = f.baseShow ? `箭頭：綠＝推得過去　紅＝推不過去（最左邊是基底${f.linkShow ? '，上面是歸納步驟' : ''}）` : '第 n 張骨牌＝第 n 個式子';
+    const l2 = [f.fell && !f.done ? '藍：剛倒下' : '', f.fell ? '綠：倒下了' : '', f.done && f.fell < N ? '淡：沒倒' : '', X.L && f.done ? ((a, b) => (a && b ? '表：綠＝成立　紅＝不成立' : a ? '表：綠＝成立' : '表：紅＝不成立'))([...Array(N).keys()].some(i => IND.ok(f.c, i + 1)), [...Array(N).keys()].some(i => !IND.ok(f.c, i + 1))) : ''].filter(Boolean).join('　');
+    st.innerHTML = h2 + `<p class="lm-cap">${l1}${l2 ? '<br>' + l2 : ''}</p>`;
+  },
+});

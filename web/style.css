@@ -2761,3 +2761,21 @@ svg.lm.pw-w .pw-waf { fill: var(--surface-2); stroke: var(--ink-2); stroke-width
 svg.lm.pw-w .pw-die { fill: color-mix(in srgb, var(--ink-2) 22%, var(--surface)); stroke: var(--surface); stroke-width: .5; }
 svg.lm.pw-w .pw-die.bad { fill: color-mix(in srgb, var(--bad) 55%, var(--surface)); }
 svg.lm.pw-w .pw-def { fill: var(--bad); stroke: var(--surface); stroke-width: .4; }
+/* 指令編碼：一格一欄，寬度跟位元數成正比；藍＝這一步填的欄，綠＝全部填好 */
+.en-row { display: flex; gap: 2px; margin: 8px 0 6px; }
+.en-f { display: flex; flex-direction: column; align-items: center; gap: 2px; min-width: 0; padding: 4px 1px; border: 1px solid var(--line); border-radius: 4px; background: var(--surface); }
+.en-f.cur { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 12%, var(--surface)); }
+.en-f.ok { border-color: var(--good); background: color-mix(in srgb, var(--good) 10%, var(--surface)); }
+.en-n { font: 600 10px/1.15 var(--f-mono); text-align: center; word-break: break-all; }
+.en-w { font-size: 10px; color: var(--ink-2); }
+.en-b { font: 11px/1.2 var(--f-mono); letter-spacing: -.3px; text-align: center; word-break: break-all; min-height: 1.2em; }
+.en-v { font: 600 12px var(--f-mono); min-height: 1.3em; text-align: center; word-break: break-all; }
+/* 歸納法骨牌：藍＝剛倒下、綠＝已倒下、淡＝沒倒；箭頭綠＝推得過去、紅＝推不過去 */
+svg.lm.id-w .id-d { fill: color-mix(in srgb, var(--ink-2) 30%, var(--surface)); stroke: var(--ink-2); stroke-width: 1; }
+svg.lm.id-w .id-d.on { fill: var(--accent); stroke: var(--accent); }
+svg.lm.id-w .id-d.ok { fill: var(--good); stroke: var(--good); }
+svg.lm.id-w .id-d.rb-x { opacity: .45; stroke-dasharray: 3 2; }
+svg.lm.id-w .id-lk { stroke-width: 2; }
+svg.lm.id-w .id-lk.rl { stroke: var(--good); }
+svg.lm.id-w .id-lk.bad { stroke: var(--bad); stroke-dasharray: 4 3; }
+svg.lm.id-w .id-x { fill: var(--bad); font-weight: 700; }
