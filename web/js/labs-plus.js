@@ -5337,3 +5337,252 @@ Labs.reg({
     st.innerHTML = h + `<p class="lm-cap">${lg}</p>`;
   },
 });
+
+/* ============ 變數變換與減一遞迴：一層一層攤開看（演算法：al-recurrence#4） ============
+   √n 型：n = 2^m，開根號＝位數 m 除以 2，所以跟 S(m) 的遞迴樹一模一樣。
+   減一型：每層只少 1，要 n 層；兩個 T(n−1) 時每層個數翻倍。 */
+const VSB = {
+  sup: n => String(n).split('').map(d => '⁰¹²³⁴⁵⁶⁷⁸⁹'[d]).join(''),
+  RECS: [
+    ['r2', 'T(n) = 2T(√n) + lg n'],
+    ['r1', 'T(n) = T(√n) + 1'],
+    ['d1', 'T(n) = T(n−1) + n'],
+    ['d2', 'T(n) = 2T(n−1) + 1'],
+  ],
+  // 每一層：size 字串、m（√ 型才有）、個數、每個花多少
+  levels(rec, k, n) {
+    const L = [];
+    if (rec === 'r2' || rec === 'r1') {
+      const a = rec === 'r2' ? 2 : 1;
+      for (let i = 0, m = k; ; i++, m /= 2) {
+        const leaf = m === 1, cnt = a ** i, each = leaf ? 1 : rec === 'r2' ? m : 1;
+        L.push({ size: m === 1 ? '2' : `2${VSB.sup(m)} = ${(2 ** m).toLocaleString('en-US')}`, m, cnt, each, leaf });
+        if (leaf) break;
+      }
+    } else {
+      const a = rec === 'd2' ? 2 : 1;
+      for (let i = 0; i < n; i++) {
+        const s = n - i, leaf = s === 1, cnt = a ** i, each = rec === 'd1' ? s : 1;
+        L.push({ size: String(s), cnt, each, leaf });
+      }
+    }
+    return L;
+  },
+};
+Labs.reg({
+  id: 'varsub', title: '變數變換與減一遞迴：一層一層攤開看', subject: 'al', lessons: ['al-recurrence'],
+  desc: 'T(√n) 型：令 m = lg n，每層開根號＝位數減半，跟 S(m) 的遞迴樹一模一樣，只要 lg lg n 層。T(n−1) 型：要 n 層，兩個 T(n−1) 每層翻倍',
+  form: [
+    { id: 'rec', label: '', type: 'select', options: VSB.RECS, value: 'r2' },
+    { id: 'k', label: '√n 型：n = 2 的幾次方', type: 'select', options: [['4', '2⁴'], ['8', '2⁸'], ['16', '2¹⁶']], value: '16' },
+    { id: 'n', label: 'n−1 型：n', type: 'number', value: 6, size: 3 },
+  ],
+  presets: [
+    { name: 'T(n) = 2T(√n) + lg n', v: { rec: 'r2', k: '16', n: 6 } },
+    { name: 'T(n) = T(√n) + 1', v: { rec: 'r1', k: '16', n: 6 } },
+    { name: 'T(n) = T(n−1) + n', v: { rec: 'd1', k: '16', n: 8 } },
+    { name: '剛剛的選擇：T(n) = 2T(n−1) + 1', v: { rec: 'd2', k: '16', n: 6 } },
+  ],
+  build(v) {
+    const rec = VSB.RECS.some(r => r[0] === v.rec) ? v.rec : 'r2', sq = rec[0] === 'r';
+    const k = [4, 8, 16].includes(+v.k) ? +v.k : 16, n = Math.floor(+v.n);
+    if (!sq && !(n >= 2 && n <= 10)) throw new Error('n 用 2～10');
+    const name = VSB.RECS.find(r => r[0] === rec)[1], L = VSB.levels(rec, k, n), F = [];
+    const base = { rec, sq, k, n, L };
+    const total = L.reduce((s, l) => s + l.cnt * l.each, 0);
+    if (sq) {
+      const sm = rec === 'r2' ? 'S(m) = 2S(m/2) + m' : 'S(m) = S(m/2) + 1';
+      F.push({ ...base, upto: 0, note: `${name}，n = 2${VSB.sup(k)}。令 m = lg n = ${k}：√n = 2${VSB.sup(k / 2)}，位數 m 變成 m/2。所以這棵遞迴樹就是 ${sm} 的樹。基底：n = 2（m = 1）花 1。`, tag: sm });
+    } else {
+      F.push({ ...base, upto: 0, note: `${name}，n = ${n}，T(1) = 1。沒有「切一半」，子問題每次只少 1：直接一層一層展開。`, tag: `n = ${n}` });
+    }
+    L.forEach((l, i) => {
+      let s;
+      if (sq) {
+        s = l.leaf
+          ? `第 ${i} 層：大小 2，m = 1，到底了。${l.cnt} 個基底，每個花 1，這層 ${l.cnt}。`
+          : `第 ${i} 層：大小 ${l.size}，位數 m = ${l.m}${i ? `（上一層的一半）` : ''}。${l.cnt} 個子問題，每個花 ${rec === 'r2' ? `lg ${(2 ** l.m).toLocaleString('en-US')} = ${l.m}` : '1'}，這層共 ${l.cnt * l.each}。`;
+      } else {
+        s = l.leaf
+          ? `第 ${i} 層：大小 1，到底了。${l.cnt} 個，每個花 1，這層 ${l.cnt}。`
+          : `第 ${i} 層：大小 ${l.size}。${l.cnt} 個子問題，每個花 ${l.each}，這層 ${l.cnt * l.each}${rec === 'd2' && i ? `（上一層的 2 倍）` : ''}。`;
+      }
+      F.push({ ...base, upto: i + 1, note: s, tag: `第 ${i} 層` });
+    });
+    const depth = L.length - 1;
+    let end;
+    if (rec === 'r2') end = `共 ${L.length} 層、每層都是 ${k}：總共 ${total} = m·lg m + m。換回 n：Θ(lg n · lg lg n)。對照 T(n/2) 要切 ${k} 次才到底，√n 只要 lg m = ${depth} 次。`;
+    else if (rec === 'r1') end = `每層花 1，共 ${L.length} 層：總共 ${total}。開根號 ${depth} 次就到底（${depth} = lg m = lg lg n），所以 Θ(lg lg n)。`;
+    else if (rec === 'd1') end = `共 ${n} 層，花費 ${L.map(l => l.each).join(' + ')} = ${total} = n(n+1)/2：Θ(n²)。`;
+    else end = `共 ${n} 層，每層翻倍：1 + 2 + … + 2${VSB.sup(n - 1)} = ${total} = 2${VSB.sup(n)} − 1：Θ(2ⁿ)。n 每多 1，總花費就多一倍。`;
+    F.push({ ...base, upto: L.length, total, done: true, note: end, tag: `總共 ${total}` });
+    return F;
+  },
+  render(f, st) {
+    const rows = f.L.slice(0, f.upto).map((l, i) => (f.sq ? [i, l.size, l.m, l.cnt, l.each, l.cnt * l.each] : [i, l.size, l.cnt, l.each, l.cnt * l.each]));
+    if (f.done) rows.push(f.sq ? ['', '', '', '', '總共', f.total] : ['', '', '', '總共', f.total]);
+    const last = rows.length - 1, mc = f.sq ? 2 : -1;
+    const cls = (i, j) => (f.done && i === last && j === rows[0].length - 1 ? 'ok' : !f.done && i === f.upto - 1 ? 'cur' : '');
+    const head = f.sq ? ['層', '大小 n', 'm = lg n', '幾個', '每個花', '這層'] : ['層', '大小', '幾個', '每個花', '這層'];
+    st.innerHTML = `<div class="sb-tbl vs-t${mc > 0 ? ' vs-sq' : ''}">${rows.length ? htmlTable(rows, { head, cls }) : htmlTable([], { head })}</div>`
+      + `<p class="lm-cap">${f.done ? '綠：總花費' : '藍：剛展開的這一層'}</p>`;
+  },
+});
+
+/* ============ 偽多項式：Subset-sum 的 n·W 表（演算法：al-np#3） ============
+   表有 (n+1)·(W+1) 格，看起來是多項式；但 W 寫成二進位只有 lg W 個位元，
+   W 每多 1 個位元，表就寬一倍。這就是「弱 NP-complete」。 */
+const PSP = {
+  big: x => (x < 1e6 ? x.toLocaleString('en-US') : `${(x / 10 ** Math.floor(Math.log10(x))).toFixed(1)}×10${String(Math.floor(Math.log10(x))).split('').map(d => '⁰¹²³⁴⁵⁶⁷⁸⁹'[d]).join('')}`),
+  run(a, W) {
+    const R = [Array.from({ length: W + 1 }, (_, s) => s === 0)];
+    a.forEach((x, i) => { const p = R[i]; R.push(p.map((ok, s) => ok || (s >= x && p[s - x]))); });
+    let pick = null;
+    if (R[a.length][W]) { pick = []; for (let i = a.length, s = W; i > 0; i--) if (!R[i - 1][s]) { pick.unshift(i - 1); s -= a[i - 1]; } }
+    return { R, pick };
+  },
+};
+Labs.reg({
+  id: 'pseudo', title: '偽多項式：Subset-sum 的 n·W 表', subject: 'al', lessons: ['al-np'],
+  desc: '用 DP 判斷能不能挑幾個數湊出 W：表有 (n+1)·(W+1) 格。看起來是多項式，但 W 只要 lg W 個位元就寫得下，W 多 1 個位元表就寬一倍',
+  form: [
+    { id: 'a', label: '數字（空白隔開，1～15）', type: 'text', value: '3 5 7 2', size: 14 },
+    { id: 'W', label: '目標 W（1～15）', type: 'number', value: 12, size: 3 },
+  ],
+  presets: [
+    { name: '湊得到：3 5 7 2，W = 12', v: { a: '3 5 7 2', W: 12 } },
+    { name: '湊不到：4 6 8，W = 11', v: { a: '4 6 8', W: 11 } },
+  ],
+  build(v) {
+    const a = String(v.a).trim().split(/[\s,，]+/).filter(Boolean).map(Number), W = Math.floor(+v.W);
+    if (!a.length || a.length > 6 || a.some(x => !Number.isInteger(x) || x < 1 || x > 15)) throw new Error('數字：1～6 個整數，每個 1～15');
+    if (!(W >= 1 && W <= 15)) throw new Error('W 用 1～15（表才放得下）');
+    const n = a.length, { R, pick } = PSP.run(a, W), F = [], cells = (n + 1) * (W + 1);
+    const base = { a, W, R };
+    F.push({ ...base, upto: 1, note: `數字 ${a.join('、')}，能不能挑幾個加起來剛好 ${W}？表的第 i 列第 s 欄：用前 i 個數能不能湊出 s。第 0 列：什麼都不挑，只湊得出 0。`, tag: '第 0 列' });
+    a.forEach((x, i) => {
+      const nw = R[i + 1].map((ok, s) => ok && !R[i][s]).reduce((l, b, s) => (b ? [...l, s] : l), []);
+      F.push({ ...base, upto: i + 2, cur: i + 1, note: `第 ${i + 1} 列加入 ${x}：上一列湊得出的，這列照抄；上一列的 s 湊得出，這列的 s + ${x} 也湊得出。${nw.length ? `新增 ${nw.join('、')}（藍）。` : '沒有新增。'}`, tag: `加入 ${x}` });
+    });
+    const ok = R[n][W];
+    F.push({ ...base, upto: n + 1, ans: true, note: ok ? `最後一列第 ${W} 欄是 ✓：湊得到，挑 ${pick.map(i => a[i]).join(' + ')} = ${W}。整張表 ${n + 1} × ${W + 1} = ${cells} 格，每格 O(1)：O(nW)。` : `最後一列第 ${W} 欄是空的：湊不到。整張表 ${n + 1} × ${W + 1} = ${cells} 格，每格 O(1)：O(nW)。`, tag: ok ? '湊得到' : '湊不到' });
+    const bits = [4, 8, 16, 32].map(b => ({ b, Wm: 2 ** b - 1, len: (n + 1) * b, cells: (n + 1) * 2 ** b }));
+    F.push({ ...base, upto: n + 1, ans: true, bits, done: true, note: `O(nW) 不算多項式：輸入的長度是位元數。W 寫成二進位只要 lg W 個位元，位數多 1，W 就大一倍，表也寬一倍。下表：位數每多 1，格數就翻倍；位數從 16 變 32，輸入只長一倍，格數卻多了 65,536 倍。所以 Subset-sum、0/1 背包是「弱」NPC；TSP 這種「強」NPC 連這種解法都沒有。`, tag: '位數 vs 格數' });
+    return F;
+  },
+  render(f, st) {
+    const W = f.W, last = f.a.length;
+    const rows = f.R.slice(0, f.upto).map((r, i) => [i ? `+${f.a[i - 1]}` : '{ }', ...r.map(b => (b ? '✓' : ''))]);
+    const cls = (i, j) => {
+      if (!j) return '';
+      const s = j - 1, on = f.R[i][s];
+      if (f.ans && i === last && s === W) return on ? 'ok' : 'flt';
+      if (i === f.cur && on && !f.R[i - 1][s]) return 'cur';
+      return on ? 'ps-on' : '';
+    };
+    let h = `<div class="sb-tbl ps-t">${htmlTable(rows, { head: ['', ...Array.from({ length: W + 1 }, (_, s) => s)], cls })}</div>`;
+    if (f.bits) h += `<div class="sb-tbl sb-fu">${htmlTable(f.bits.map(x => [`${x.b} 位元`, PSP.big(x.Wm), `${x.len} 位元`, PSP.big(x.cells)]), { head: ['W 的位數', 'W 最大', '輸入長度', '表的格數'], cls: (i, j) => (j === 3 && i === f.bits.length - 1 ? 'flt' : '') })}</div>`;
+    const lg = [f.cur ? '藍：這列新湊出的' : '', f.ans ? (f.R[last][W] ? '綠：湊得到' : '紅：湊不到') : '', f.bits ? '紅：格數爆掉' : ''].filter(Boolean);
+    st.innerHTML = h + `<p class="lm-cap">${['✓：湊得出這個和', ...lg].join('　')}</p>`;
+  },
+});
+
+/* ============ 功耗與晶粒成本（計組：co-perf#4） ============
+   功耗：P ∝ 核心數 · C · V² · f，一個因素一個因素乘上去。
+   成本：同一片晶圓、同一批缺陷，晶粒面積加倍：切得少、又更容易被缺陷打中。 */
+const PWR = {
+  f: x => (Math.abs(x - Math.round(x)) < 1e-9 ? String(Math.round(x)) : x.toFixed(3).replace(/0+$/, '')),
+  // 晶圓：直徑 300 mm；缺陷位置固定（同一批缺陷），比較才公平
+  defects(k) {
+    let s = 12345; const r = () => ((s = (s * 1103515245 + 12345) % 2147483648) / 2147483648), D = [];
+    for (let i = 0; i < k; i++) { const rr = 150 * Math.sqrt(r()), th = 2 * Math.PI * r(); D.push([rr * Math.cos(th), rr * Math.sin(th)]); }
+    return D;
+  },
+  wafer(A, D) {
+    const d = Math.sqrt(A), N = Math.ceil(150 / d) + 1, dies = [];
+    for (let i = -N; i < N; i++) for (let j = -N; j < N; j++) {
+      const x0 = i * d, y0 = j * d, x1 = x0 + d, y1 = y0 + d;
+      if ([[x0, y0], [x1, y0], [x0, y1], [x1, y1]].every(([x, y]) => x * x + y * y <= 150 * 150)) {
+        dies.push({ x0, y0, d, bad: D.some(([x, y]) => x >= x0 && x < x1 && y >= y0 && y < y1) });
+      }
+    }
+    const good = dies.filter(z => !z.bad).length;
+    return { A, d, dies, good, yld: good / dies.length };
+  },
+  svgWafer(w, cx, D, show) {
+    const k = 78 / 150, cy = 86;
+    let b = `<circle class="pw-waf" cx="${cx}" cy="${cy}" r="78"/>`;
+    w.dies.forEach(z => { b += `<rect class="pw-die${show >= 2 && z.bad ? ' bad' : ''}" x="${(cx + z.x0 * k).toFixed(1)}" y="${(cy + z.y0 * k).toFixed(1)}" width="${(z.d * k).toFixed(1)}" height="${(z.d * k).toFixed(1)}"/>`; });
+    if (show >= 2) D.forEach(([x, y]) => { b += `<circle class="pw-def" cx="${(cx + x * k).toFixed(1)}" cy="${(cy + y * k).toFixed(1)}" r="1.6"/>`; });
+    return b + LM.text(cx, 178, `${w.A} mm²`, 'lm-lab');
+  },
+};
+Labs.reg({
+  id: 'power', title: '功耗與晶粒成本', subject: 'co', lessons: ['co-perf'],
+  desc: '動態功耗 ∝ 核心數·C·V²·f：一個因素一個因素乘上去，電壓是平方。晶粒面積加倍：一片晶圓切得更少、又更容易碰到缺陷，成本超過兩倍',
+  form: [
+    { id: 'mode', label: '', type: 'select', options: [['pw', '功耗'], ['cost', '晶粒成本']], value: 'pw' },
+    { id: 'C', label: '電容 C ×', type: 'number', value: 1, size: 4 },
+    { id: 'V', label: '電壓 V ×', type: 'number', value: 0.85, size: 4 },
+    { id: 'f', label: '時脈 f ×', type: 'number', value: 0.85, size: 4 },
+    { id: 'n', label: '核心數', type: 'select', options: [['1', '1'], ['2', '2'], ['4', '4']], value: '1' },
+    { id: 'A', label: '晶粒成本：面積（mm²）', type: 'select', options: [['100', '100'], ['200', '200'], ['400', '400']], value: '200' },
+  ],
+  presets: [
+    { name: '剛剛的寫：電壓、時脈都降 15%', v: { mode: 'pw', C: 1, V: 0.85, f: 0.85, n: '1', A: '200' } },
+    { name: '時脈拉高 1.5 倍、電壓也跟著拉', v: { mode: 'pw', C: 1, V: 1.5, f: 1.5, n: '1', A: '200' } },
+    { name: '兩顆核心、時脈不變', v: { mode: 'pw', C: 1, V: 1, f: 1, n: '2', A: '200' } },
+    { name: '剛剛的選擇：晶粒面積變兩倍', v: { mode: 'cost', C: 1, V: 1, f: 1, n: '1', A: '200' } },
+  ],
+  build(v) {
+    const F = [];
+    if (v.mode === 'cost') {
+      const A = [100, 200, 400].includes(+v.A) ? +v.A : 200, D = PWR.defects(40), w1 = PWR.wafer(A, D), w2 = PWR.wafer(2 * A, D);
+      const base = { mode: 'cost', w1, w2, D }, c1 = 5000 / w1.good, c2 = 5000 / w2.good;
+      F.push({ ...base, show: 1, note: `同一片 300 mm 晶圓，晶粒 ${A} mm² 對 ${2 * A} mm²。只算完整落在圓裡的：左邊切出 ${w1.dies.length} 顆，右邊 ${w2.dies.length} 顆。面積兩倍，顆數${w2.dies.length * 2 < w1.dies.length ? '比一半還少' : '大約一半'}（邊緣浪費得更多）。`, tag: '每片幾顆' });
+      F.push({ ...base, show: 2, note: `晶圓上有 ${D.length} 個缺陷（紅點），碰到缺陷的晶粒就壞掉。左邊壞 ${w1.dies.length - w1.good} 顆，良率 ${(w1.yld * 100).toFixed(0)}%；右邊壞 ${w2.dies.length - w2.good} 顆，良率 ${(w2.yld * 100).toFixed(0)}%。晶粒越大，越容易被打中。`, tag: '良率' });
+      F.push({ ...base, show: 3, c1, c2, done: true, note: `一片晶圓 $5,000，成本 = 晶圓成本 ÷ 好的顆數：左邊 $${c1.toFixed(1)}，右邊 $${c2.toFixed(1)}，是 ${(c2 / c1).toFixed(1)} 倍。顆數變少、良率又下降，兩個效果相乘，超過兩倍。`, tag: `${(c2 / c1).toFixed(1)} 倍` });
+      return F;
+    }
+    const C = +v.C, V = +v.V, f = +v.f, n = [1, 2, 4].includes(+v.n) ? +v.n : 1;
+    for (const [x, nm] of [[C, 'C'], [V, 'V'], [f, 'f']]) if (!(x > 0 && x <= 3)) throw new Error(`${nm} 的倍數用 0～3`);
+    const steps = [['原本', 1, '']];
+    let p = 1;
+    if (C !== 1) { p *= C; steps.push([`C × ${PWR.f(C)}`, p, `電容是 ${PWR.f(C)} 倍：功耗也是 ${PWR.f(C)} 倍。`]); }
+    if (V !== 1) { p *= V * V; steps.push([`V² × ${PWR.f(V)}²`, p, `電壓是 ${PWR.f(V)} 倍，但功耗看 V²：乘上 ${PWR.f(V)}² = ${PWR.f(V * V)}。`]); }
+    if (f !== 1) { p *= f; steps.push([`f × ${PWR.f(f)}`, p, `時脈是 ${PWR.f(f)} 倍：功耗也乘 ${PWR.f(f)}。`]); }
+    if (n !== 1) { p *= n; steps.push([`${n} 顆核心`, p, `${n} 顆核心一起跑：功耗乘 ${n}。`]); }
+    const base = { mode: 'pw', steps };
+    F.push({ ...base, upto: 1, note: `動態功耗 P ∝ 核心數 · C · V² · f。從原本的 1 開始，一個因素一個因素乘上去。`, tag: 'P = 1' });
+    steps.slice(1).forEach((s, i) => F.push({ ...base, upto: i + 2, note: `${s[2]}現在是原本的 ${PWR.f(s[1])} 倍。`, tag: `× ${PWR.f(s[1] / steps[i][1])}` }));
+    const perf = f * n, pp = p / perf;
+    const end = `功耗是原本的 ${PWR.f(p)} 倍${p < 1 ? `，省了 ${((1 - p) * 100).toFixed(0)}%` : ''}。效能${n > 1 ? `最多是 ${PWR.f(perf)} 倍（程式要能平行，${n} 顆核心都有事做）` : `大約跟時脈一樣是 ${PWR.f(perf)} 倍`}，每份效能要花的功耗是 ${PWR.f(pp)} 倍。`
+      + (V > 1 && f > 1 && n === 1 ? '提高時脈要跟著拉電壓，功耗是三次方成長——這就是功耗牆。' : n > 1 && V === 1 && f === 1 ? '功耗跟效能一起線性成長：所以業界改放多核。' : V < 1 ? '電壓降一點，功耗降很多：平方的威力。' : '');
+    F.push({ ...base, upto: steps.length, p, perf, done: true, note: end, tag: `P × ${PWR.f(p)}` });
+    return F;
+  },
+  render(f, st) {
+    if (f.mode === 'cost') {
+      const b = PWR.svgWafer(f.w1, 88, f.D, f.show) + PWR.svgWafer(f.w2, 252, f.D, f.show);
+      let h = LM.W(340, 190, b, 'pw-w');
+      if (f.show >= 2) {
+        const rows = [f.w1, f.w2].map((w, i) => [`${w.A} mm²`, w.dies.length, w.good, `${(w.yld * 100).toFixed(0)}%`, f.c1 ? `$${(i ? f.c2 : f.c1).toFixed(1)}` : '']);
+        h += `<div class="sb-tbl sb-fu">${htmlTable(rows, { head: ['晶粒', '每片', '好的', '良率', '每顆成本'], cls: (i, j) => (f.done && j === 4 ? (i ? 'flt' : 'ok') : '') })}</div>`;
+      }
+      st.innerHTML = h + `<p class="lm-cap">${['灰：完整的晶粒', f.show >= 2 ? '紅：被缺陷打中的' : '', f.done ? '綠：每顆比較便宜' : ''].filter(Boolean).join('　')}</p>`;
+      return;
+    }
+    const S = f.steps.slice(0, f.upto), mx = Math.max(1, ...f.steps.map(s => s[1]));
+    const last = f.upto - 1;
+    const rows = S.map((s, i) => {
+      const c = i === last ? (f.done ? (s[1] <= 1 ? 'ok' : 'bad') : 'cur') : '';
+      return `<div class="pw-row"><span class="pw-l">${s[0]}</span><span class="pw-bar ${c}"><i style="width:${(s[1] / mx * 100).toFixed(1)}%"></i></span><span class="pw-v">${PWR.f(s[1])}</span></div>`;
+    }).join('');
+    const one = `<span class="pw-one" style="left:${(1 / mx * 100).toFixed(1)}%"></span>`;
+    const pp = f.done ? f.p / f.perf : 0;
+    const tb = f.done ? `<div class="sb-tbl sb-fu">${htmlTable([[PWR.f(f.p), PWR.f(f.perf), PWR.f(pp)]], { head: ['功耗 ×', '效能 ×（最多）', '每份效能的功耗 ×'], cls: (i, j) => (j === 2 ? (pp <= 1 + 1e-9 ? 'ok' : 'flt') : '') })}</div>` : '';
+    const lg = f.done ? [f.p <= 1 ? '綠：比原本省電' : '紅：比原本耗電', pp <= 1 + 1e-9 ? '綠：每份效能沒有更耗電' : '紅：每份效能更耗電'] : ['藍：剛乘上去的這一步'];
+    st.innerHTML = `<div class="pw-g"><div class="pw-hd"><span></span><span class="pw-ax">${one}功耗（原本 = 1）</span><span></span></div>${rows}</div>` + tb
+      + `<p class="lm-cap">${[...new Set(lg)].join('　')}　虛線：原本的 1</p>`;
+  },
+});

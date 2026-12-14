@@ -2739,3 +2739,25 @@ svg.lm .lm-t.ss-lab { font: 600 13px var(--f-mono); }
 .th-g .lab-tbl td.sl-e { color: var(--ink-2); opacity: .55; border-style: dashed; }
 .th-g .lab-tbl td.th-w { color: var(--warn); font-weight: 700; }
 .th-g .lab-tbl th, .th-g .lab-tbl td { min-width: 1.6em; padding: 5px 3px; }
+/* 變數變換：m 欄加粗，讓「每層除以 2」一眼看出來 */
+.vs-sq .lab-tbl td:nth-child(3) { font-weight: 700; }
+/* 偽多項式：表很寬，格子縮小 */
+.ps-t .lab-tbl th, .ps-t .lab-tbl td { min-width: 0; padding: 4px 2px; font-size: 12px; }
+.ps-t .lab-tbl td:first-child { white-space: nowrap; color: var(--ink-2); }
+/* 功耗長條：藍＝剛乘上的這一步，綠／紅＝最後比原本省／耗，直線＝原本的 1 */
+.pw-g { display: grid; gap: 6px; margin: 4px 0 8px; }
+.pw-row, .pw-hd { display: grid; grid-template-columns: 6.5em 1fr 3.4em; align-items: center; gap: 8px; font-size: .9rem; }
+.pw-l { font-family: var(--f-mono); font-size: .82rem; white-space: nowrap; }
+.pw-v { font-family: var(--f-mono); text-align: right; font-variant-numeric: tabular-nums; }
+.pw-bar { position: relative; height: 14px; background: var(--surface-2); border: 1px solid var(--line); border-radius: 4px; overflow: hidden; }
+.pw-bar i { display: block; height: 100%; background: color-mix(in srgb, var(--ink-2) 40%, var(--surface)); }
+.pw-bar.cur i { background: var(--accent); }
+.pw-bar.ok i { background: var(--good); }
+.pw-bar.bad i { background: var(--bad); }
+.pw-ax { position: relative; font-size: .78rem; color: var(--ink-2); height: 1.2em; }
+.pw-one { position: absolute; top: 0; bottom: -200px; border-left: 1.5px dashed var(--ink); pointer-events: none; }
+.pw-g { position: relative; overflow: hidden; }
+svg.lm.pw-w .pw-waf { fill: var(--surface-2); stroke: var(--ink-2); stroke-width: 1.2; }
+svg.lm.pw-w .pw-die { fill: color-mix(in srgb, var(--ink-2) 22%, var(--surface)); stroke: var(--surface); stroke-width: .5; }
+svg.lm.pw-w .pw-die.bad { fill: color-mix(in srgb, var(--bad) 55%, var(--surface)); }
+svg.lm.pw-w .pw-def { fill: var(--bad); stroke: var(--surface); stroke-width: .4; }
