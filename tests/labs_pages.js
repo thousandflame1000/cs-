@@ -20,7 +20,9 @@ const { chromium } = require('playwright');
       const lab = Labs.get(id); if (lab.custom) return [];
       const d0 = {}; lab.form.forEach(f => d0[f.id] = f.value); const out = [];
       for (const p of [{ name: '預設', v: {} }, ...(lab.presets || [])]) {
-        try { const F = lab.build(Object.assign({}, d0, p.v)); const st = document.createElement('div'); F.forEach(f => lab.render(f, st)); if (!F.length) out.push(`「${p.name}」沒有任何一格`); }
+        try { const F = lab.build(Object.assign({}, d0, p.v)); const st = document.createElement('div'); let wide = 0; F.forEach(f => { lab.render(f, st); st.querySelectorAll('svg[width]').forEach(s => { wide = Math.max(wide, +s.getAttribute('width') || 0); }); });
+          // 手機上知識點裡的實驗只有約 324 寬，SVG 會等比例縮小；超過 440 就縮到 0.74 倍以下，字會小到看不清楚
+          if (wide > 440) out.push(`「${p.name}」畫面寬 ${wide}，手機上會縮到 ${(324 / wide).toFixed(2)} 倍`); if (!F.length) out.push(`「${p.name}」沒有任何一格`); }
         catch (e) { out.push(`「${p.name}」：${e.message}`); }
       }
       return out;

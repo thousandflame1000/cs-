@@ -30,7 +30,7 @@ Labs.reg({
     return F;
   },
   render(f, st) {
-    const N = f.a.length, w = 58, W = N * w + 20;
+    const N = f.a.length, w = Math.max(42, Math.min(58, Math.floor(320 / N))), W = N * w + 20;
     const inPath = k => f.path && f.path.includes(k);
     let svg = `<div class="svgwrap"><svg viewBox="0 0 ${W} 110" width="${W}" height="110" class="arr">`;
     f.a.forEach((x, k) => {
@@ -80,10 +80,10 @@ Labs.reg({
     const pos = { a: [150, 140], b: [330, 140], c: [240, 300], ab: [240, 115], ac: [175, 235], bc: [305, 235], abc: [240, 195] };
     const circ = (cx, cy, nm, col, on) => `<circle cx="${cx}" cy="${cy}" r="120" style="fill:${col};fill-opacity:${on ? 0.28 : 0.08};stroke:${col};stroke-width:${on ? 4 : 2}"/><text x="${cx + (nm === 'A' ? -110 : nm === 'B' ? 110 : 0)}" y="${cy + (nm === 'C' ? 140 : -95)}" style="font-size:20px;font-weight:700;fill:${col}">${nm}</text>`;
     const on = s => f.on && (f.on.includes(s) || f.on === 'ABC*');
-    let svg = `<div class="svgwrap"><svg viewBox="0 0 480 460" width="480" height="460">` + circ(180, 170, 'A', 'var(--s-ds)', on('A')) + circ(300, 170, 'B', 'var(--s-al)', on('B')) + circ(240, 275, 'C', 'var(--s-co)', on('C'));
+    let svg = `<div class="svgwrap"><svg viewBox="50 30 380 400" width="380" height="400">` + circ(180, 170, 'A', 'var(--s-ds)', on('A')) + circ(300, 170, 'B', 'var(--s-al)', on('B')) + circ(240, 275, 'C', 'var(--s-co)', on('C'));
     for (const [k, [x, y]] of Object.entries(pos)) {
       const c = f.cnt[k]; const col = c === 1 ? 'var(--good)' : c === 0 ? 'var(--ink-2)' : 'var(--bad)';
-      svg += `<text x="${x}" y="${y}" style="font-size:18px;font-weight:700">${f.R[k]}</text><text x="${x}" y="${y + 20}" style="font-size:12px;fill:${col}">算了 ${c} 次</text>`;
+      svg += `<text x="${x}" y="${y}" style="font-size:18px;font-weight:700">${f.R[k]}</text><text x="${x}" y="${y + 20}" style="font-size:14px;fill:${col}">算了 ${c} 次</text>`;
     }
     st.innerHTML = svg + '</svg></div>';
   },
@@ -155,9 +155,9 @@ Labs.reg({
     ];
   },
   render(f, st) {
-    const W = 560, levels = Array.from({ length: f.H + 1 }, (_, i) => f.D.filter(d => f.lv[d] === i));
+    const W = 340, levels = Array.from({ length: f.H + 1 }, (_, i) => f.D.filter(d => f.lv[d] === i));   // 寬 340：手機卡片放得下
     const Hh = (f.H + 1) * 80 + 30; const P = {};
-    levels.forEach((ds, i) => ds.forEach((d, j) => { P[d] = [W / 2 + (j - (ds.length - 1) / 2) * Math.min(90, (W - 60) / ds.length), Hh - 40 - i * 80]; }));
+    levels.forEach((ds, i) => ds.forEach((d, j) => { P[d] = [W / 2 + (j - (ds.length - 1) / 2) * Math.min(90, (W - 40) / ds.length), Hh - 40 - i * 80]; }));
     const on = (arr, d) => arr && arr.includes(d);
     let g = f.edges.map(([a, b]) => { const hlE = f.hl && on(f.hl, a) && on(f.hl, b) && f.hl.indexOf(b) === f.hl.indexOf(a) + 1; return `<line x1="${P[a][0]}" y1="${P[a][1]}" x2="${P[b][0]}" y2="${P[b][1]}" style="stroke:${hlE ? 'var(--accent)' : 'var(--ink-2)'};stroke-width:${hlE ? 4 : 1.4};opacity:${f.edges.length > 40 ? 0.45 : 0.9}"/>`; }).join('');
     for (const d of f.D) g += `<g class="gnode ${on(f.hl, d) ? 'cur' : ''}"><circle cx="${P[d][0]}" cy="${P[d][1]}" r="19" style="${on(f.hl2, d) ? 'fill:var(--hl)' : ''}"/><text x="${P[d][0]}" y="${P[d][1] + 5}">${d}</text></g>`;

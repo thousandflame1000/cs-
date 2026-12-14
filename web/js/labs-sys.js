@@ -186,9 +186,10 @@ function parseProcs(txt) {
   return txt.split(/\n|;/).map(s => s.trim()).filter(Boolean).map((l, i) => { const p = l.split(/[\s,]+/); if (p.length < 3) throw new Error('每行：名稱 到達 burst [優先權]'); return { n: p[0], at: +p[1], bt: +p[2], pr: p[3] != null ? +p[3] : 0 }; });
 }
 function ganttSvg(segs, upto) {
-  const end = Math.max(...segs.map(s => s.e)); const sc = Math.min(28, 640 / Math.max(end, 1)); const W = end * sc + 30;
+  const end = Math.max(...segs.map(s => s.e)); const sc = Math.min(28, Math.max(9, 300 / Math.max(end, 1))); const W = end * sc + 30;   // 整張盡量不超過手機卡片寬；太窄的段不寫名字、太擠的刻度跳過
   const names = [...new Set(segs.map(s => s.p))].filter(x => x !== 'idle');
-  return `<div class="svgwrap"><svg class="gantt" viewBox="0 0 ${W} 70" width="${W}" height="70">${segs.slice(0, upto).map(s => `<g class="seg ${s.p === 'idle' ? 'idle' : 'p' + (names.indexOf(s.p) % 6)}"><rect x="${10 + s.s * sc}" y="8" width="${(s.e - s.s) * sc}" height="30"/><text x="${10 + (s.s + s.e) / 2 * sc}" y="28">${s.p === 'idle' ? '' : s.p}</text><text class="tick" x="${10 + s.s * sc}" y="56">${s.s}</text></g>`).join('')}${upto ? `<text class="tick" x="${10 + segs[upto - 1].e * sc}" y="56">${segs[upto - 1].e}</text>` : ''}</svg></div>`;
+  let last = -99; const tk = (t, force) => { const x = 10 + t * sc; if (!force && x - last < 18) return ''; last = x; return `<text class="tick" x="${x}" y="56">${t}</text>`; };
+  return `<div class="svgwrap"><svg class="gantt" viewBox="0 0 ${W} 70" width="${W}" height="70">${segs.slice(0, upto).map(s => `<g class="seg ${s.p === 'idle' ? 'idle' : 'p' + (names.indexOf(s.p) % 6)}"><rect x="${10 + s.s * sc}" y="8" width="${(s.e - s.s) * sc}" height="30"/><text x="${10 + (s.s + s.e) / 2 * sc}" y="28">${s.p === 'idle' || (s.e - s.s) * sc < 20 ? '' : s.p}</text>${tk(s.s)}</g>`).join('')}${upto ? tk(segs[upto - 1].e, true) : ''}</svg></div>`;
 }
 Labs.reg({
   id: 'cpu', title: 'CPU 排程（甘特圖）', subject: 'os', lessons: ['os-sched'], desc: 'FCFS、SJF、SRTF、RR、優先權（可搶先／不可搶先），自動算等待、周轉、回應時間',
@@ -239,7 +240,7 @@ Labs.reg({
     return r.path.map((p, k) => ({ r, k, max: +v.max, note: k === 0 ? `磁頭從 ${p} 開始` : `${r.path[k - 1]} → ${p}，移動 ${Math.abs(p - r.path[k - 1])}` + (k === r.path.length - 1 ? `。總移動 **${r.total}**${r.jump ? `（不計回程跳躍則為 ${r.totalNoJump}；題目沒說清楚時兩種都寫並註明）` : ''}` : '') }));
   },
   render(f, st) {
-    const W = 600, H = Math.max(160, f.r.path.length * 26 + 30); const X = c => 20 + c / f.max * (W - 40); const Y = k => 20 + k * 26;
+    const W = 340, H = Math.max(160, f.r.path.length * 26 + 30); const X = c => 20 + c / f.max * (W - 40); const Y = k => 20 + k * 26;
     let d = ''; for (let k = 0; k <= f.k; k++) d += (k ? 'L' : 'M') + X(f.r.path[k]) + ',' + Y(k);
     st.innerHTML = `<div class="svgwrap"><svg class="disk" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}"><line class="axis" x1="20" y1="10" x2="${W - 20}" y2="10"/>${[0, f.max].map(c => `<text class="tick" x="${X(c)}" y="8">${c}</text>`).join('')}<path d="${d}" class="trail"/>${f.r.path.slice(0, f.k + 1).map((c, k) => `<g class="dpt ${k === f.k ? 'cur' : ''}"><circle cx="${X(c)}" cy="${Y(k)}" r="5"/><text x="${X(c) + 8}" y="${Y(k) + 4}">${c}</text></g>`).join('')}</svg></div>`;
   },

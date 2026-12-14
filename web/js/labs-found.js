@@ -6,15 +6,16 @@
 const LF = {
   /* 一排格子：cls(i) 回傳 'on'（現在看）／'on mid'（答案）／'off'（丟掉）；opt.idx 顯示索引、opt.lab(i) 顯示下面的標籤 */
   cells(a, cls, opt = {}) {
-    const w = opt.w || 52, H = opt.lab ? 96 : opt.idx ? 76 : 60;
+    // 沒指定寬度就看格子數：最寬 52、最窄 34；總寬超過 380 才平均折成幾列（手機卡片約 324 寬，380 縮到 0.85 倍字還清楚）
+    const n = Math.max(1, a.length), w = opt.w || Math.max(34, Math.min(52, Math.floor(310 / n))), rows = Math.ceil((n * w + 20) / 380), per = Math.ceil(n / rows), RH = opt.lab ? 96 : opt.idx ? 76 : 60;
     let s = '';
     a.forEach((x, i) => {
-      const X = 10 + i * w, c = X + (w - 6) / 2;
-      s += `<g class="lm-cell ${cls(i)}"><rect x="${X}" y="10" width="${w - 6}" height="40" rx="6"/><text class="v" x="${c}" y="37" style="font-size:16px">${x}</text></g>`;
-      if (opt.idx) s += LM.text(c, 68, i, 'am');
-      const L = opt.lab && opt.lab(i); if (L) s += LM.text(c, 90, L, '');
+      const X = 10 + (i % per) * w, Y = Math.floor(i / per) * RH, c = X + (w - 6) / 2;
+      s += `<g class="lm-cell ${cls(i)}"><rect x="${X}" y="${Y + 10}" width="${w - 6}" height="40" rx="6"/><text class="v" x="${c}" y="${Y + 37}" style="font-size:16px">${x}</text></g>`;
+      if (opt.idx) s += LM.text(c, Y + 68, i, 'am');
+      const L = opt.lab && opt.lab(i); if (L) s += LM.text(c, Y + 90, L, '');
     });
-    return LM.W(a.length * w + 20, H, s);
+    return LM.W(Math.min(n, per) * w + 20, rows * RH, s);
   },
   /* 一列位元：hl(i, ch) 回傳 class */
   bits(lab, s, hl = () => '') {
@@ -361,7 +362,7 @@ Labs.reg({
     return F;
   },
   render(f, st) {
-    const mx = Math.max(...f.A.map(a => a.e)), sx = Math.min(30, 560 / mx), W = mx * sx + 60, H = f.A.length * 26 + 34, on = new Set(f.pick.map(a => a.i));
+    const mx = Math.max(...f.A.map(a => a.e)), sx = Math.min(30, 270 / mx), W = mx * sx + 60, H = f.A.length * 26 + 34, on = new Set(f.pick.map(a => a.i));
     let s = '';
     for (let t = 0; t <= mx; t += mx > 20 ? 5 : 2) s += LM.line(40 + t * sx, 8, 40 + t * sx, H - 18, 'grid') + LM.text(40 + t * sx, H - 4, t, 'am');
     f.A.forEach((a, k) => {
@@ -397,7 +398,10 @@ Labs.reg({
   },
   render(f, st) {
     let h = `<div class="lf-row"><span class="lf-lab">貪婪</span><span class="lf-stk">${f.g.map(c => `<span class="lm-bit${f.gd ? '' : ' on m'}">${c}</span>`).join('') || '<span class="muted small">（還沒開始）</span>'}</span></div>`;
-    if (f.M.length) h += htmlTable([f.M.map((_, a) => a), f.M], { head: null, cls: (i, j) => (j === f.cur ? (f.end ? 'ok' : 'cur') : '') + (i === 0 ? ' kk' : '') }) + '<p class="lm-cap">上：金額 a　下：M[a]＝最少幾枚</p>';
+    if (f.M.length) {   // 一列 10 格，金額多就折成幾段（每段兩列：金額、M），手機上才放得下
+      const P = 10, rows = []; for (let s = 0; s < f.M.length; s += P) { const ix = f.M.slice(s, s + P).map((_, k) => s + k); rows.push(ix.map(a => a), ix.map(a => f.M[a])); }
+      h += htmlTable(rows, { head: null, cls: (i, j) => ((Math.floor(i / 2) * P + j) === f.cur ? (f.end ? 'ok' : 'cur') : '') + (i % 2 === 0 ? ' kk' : '') }) + '<p class="lm-cap">淺色列：金額 a　下面那列：M[a]＝最少幾枚</p>';
+    }
     st.innerHTML = h;
   },
 });

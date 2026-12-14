@@ -71,6 +71,23 @@ const Labs = {
   },
 };
 
+/* 手機上畫面比卡片寬：寬不到 1.7 倍就整張等比例縮到剛好（字最小約原本 0.6 倍，還看得清楚），再寬才留左右捲動 */
+function fitLab(stage) {
+  const W = stage.clientWidth; if (!W) return;
+  stage.querySelectorAll('.svgwrap > svg[viewBox]').forEach(svg => {
+    const w = +svg.getAttribute('width'), h = +svg.getAttribute('height');
+    if (!w || !h || w <= W || W / w < 0.6) { svg.style.width = svg.style.height = ''; return; }
+    svg.style.width = W + 'px'; svg.style.height = (h * W / w).toFixed(1) + 'px';
+  });
+  // 表格放不下時會左右捲：每一步都把「現在這一格」捲到中間，不用自己去找
+  stage.querySelectorAll('.tbl').forEach(t => {
+    if (t.scrollWidth <= t.clientWidth + 2) return;
+    const c = t.querySelector('td.cur, th .curh, td.kk.cur'); if (!c) return;
+    const r = c.getBoundingClientRect(), R = t.getBoundingClientRect();
+    t.scrollLeft = Math.max(0, t.scrollLeft + r.left - R.left - (t.clientWidth - r.width) / 2);
+  });
+}
+
 function makePlayer(ctrl, note, stage, frames, render) {
   let i = 0, timer = null, speed = 900;
   const pc = ctrl.closest('[data-quiet]') ? 'btn sm lab-play' : 'btn sm primary lab-play';
@@ -79,7 +96,7 @@ function makePlayer(ctrl, note, stage, frames, render) {
   const show = () => {
     const f = frames[i];
     note.innerHTML = f.note ? md(f.note) : '';
-    render(f, stage);
+    render(f, stage); fitLab(stage);
     $('.stepc', ctrl).textContent = `步驟 ${i + 1} / ${frames.length}`;
   };
   const stop = () => { clearInterval(timer); timer = null; const b = $('[data-a="play"]', ctrl); if (b) b.innerHTML = ICON('play') + ' 播放'; };
@@ -110,10 +127,22 @@ function matrix(s) { return String(s).trim().split(/\n|;/).map(r => r.trim()).fi
 /* ---------- SVG helpers ---------- */
 function svgTree(root, opt = {}) {
   if (!root) return '<p class="muted">（空樹）</p>';
+  if (opt.horiz) {   // 橫著長：深度往右、葉子往下排。滿二元樹（例如 fork）葉子一多，直的會太寬，橫的在手機上往下捲就好
+    let leaf = 0, maxD = 0; const nodes = [];
+    (function walk(n, d) { n._d = d; maxD = Math.max(maxD, d); const ch = [n.l, n.r].filter(Boolean); if (!ch.length) n._y = leaf++; else { ch.forEach(c => walk(c, d + 1)); n._y = ch.reduce((a, c) => a + c._y, 0) / ch.length; } nodes.push(n); })(root, 0);
+    const sx = Math.min(72, Math.floor(250 / Math.max(1, maxD))), sy = 34, top = opt.heads ? 24 : 6, W = maxD * sx + 60, H = top + leaf * sy + 4;
+    const X = n => 28 + n._d * sx, Y = n => top + 18 + n._y * sy, hl = new Set(opt.hl || []);
+    let e = '', v = '';
+    if (opt.heads) for (let d = 0; d <= maxD; d++) e += `<text class="sub" x="${28 + d * sx}" y="14">${opt.heads(d)}</text>`;
+    for (const n of nodes) for (const c of [n.l, n.r]) if (c) e += `<path class="edge" fill="none" d="M${X(n)},${Y(n)} C${X(n) + sx / 2},${Y(n)} ${X(c) - sx / 2},${Y(c)} ${X(c)},${Y(c)}"/>`;
+    for (const n of nodes) v += `<g class="node ${hl.has(n.k) ? 'hl' : ''}"><circle cx="${X(n)}" cy="${Y(n)}" r="15"/><text x="${X(n)}" y="${Y(n) + 5}">${n.k}</text></g>`;
+    return `<div class="svgwrap"><svg viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" class="tree" role="img" aria-label="樹">${e}${v}</svg></div>`;
+  }
   const nodes = []; let idx = 0, maxD = 0;
   (function walk(n, d) { if (!n) return; walk(n.l, d + 1); n._x = idx++; n._d = d; maxD = Math.max(maxD, d); nodes.push(n); walk(n.r, d + 1); })(root, 0);
-  const W = Math.max(320, idx * 46 + 20), H = (maxD + 1) * 62 + 20;
-  const X = n => 30 + n._x * 46, Y = n => 28 + n._d * 62;
+  // 中序相鄰的兩點一定不同層，所以水平間距可以縮到 24 也不會疊在一起；節點多時縮，手機上才不會整張縮到字看不清楚
+  const sx = Math.max(24, Math.min(46, Math.floor(300 / idx))), W = Math.max(320, idx * sx + 40), H = (maxD + 1) * 62 + 20;
+  const X = n => 30 + n._x * sx, Y = n => 28 + n._d * 62;
   const hl = new Set(opt.hl || []), hl2 = new Set(opt.hl2 || []);
   let e = '', v = '';
   for (const n of nodes) for (const c of [n.l, n.r]) if (c) e += `<line x1="${X(n)}" y1="${Y(n)}" x2="${X(c)}" y2="${Y(c)}" class="edge"/>`;
@@ -123,13 +152,14 @@ function svgTree(root, opt = {}) {
   }
   return `<div class="svgwrap"><svg viewBox="0 0 ${W} ${H + (opt.sub ? 14 : 0)}" width="${W}" height="${H + (opt.sub ? 14 : 0)}" class="tree" role="img" aria-label="樹">${e}${v}</svg></div>`;
 }
+/* 格子太多就變窄（最窄 28），超過 370 才平均折成幾列，手機上字才不會被縮小 */
 function svgArray(arr, opt = {}) {
-  const w = 40, W = arr.length * w + 10;
-  const cls = k => (opt.cls && opt.cls(k)) || '';
-  return `<div class="svgwrap"><svg viewBox="0 0 ${W} 58" width="${W}" height="58" class="arr">${arr.map((x, k) => `<g class="cell ${cls(k)}"><rect x="${5 + k * w}" y="6" width="${w - 2}" height="32" rx="4"/><text x="${5 + k * w + (w - 2) / 2}" y="27">${x == null ? '' : x}</text><text class="idx" x="${5 + k * w + (w - 2) / 2}" y="52">${(opt.base ?? 0) + k}</text></g>`).join('')}</svg></div>`;
+  const n = Math.max(1, arr.length), w = Math.max(28, Math.min(40, Math.floor(320 / n))), rows = Math.ceil(n * w / 370), per = Math.ceil(n / rows), W = Math.min(n, per) * w + 10, H = rows * 58;
+  const cls = k => (opt.cls && opt.cls(k)) || '', X = k => 5 + (k % per) * w, Y = k => Math.floor(k / per) * 58;
+  return `<div class="svgwrap"><svg viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" class="arr">${arr.map((x, k) => `<g class="cell ${cls(k)}"><rect x="${X(k)}" y="${Y(k) + 6}" width="${w - 2}" height="32" rx="4"/><text x="${X(k) + (w - 2) / 2}" y="${Y(k) + 27}">${x == null ? '' : x}</text><text class="idx" x="${X(k) + (w - 2) / 2}" y="${Y(k) + 52}">${(opt.base ?? 0) + k}</text></g>`).join('')}</svg></div>`;
 }
 function svgBars(arr, opt = {}) {
-  const n = arr.length, w = Math.max(14, Math.min(40, Math.floor(640 / n))), W = n * w + 10, max = Math.max(...arr, 1), H = 180;
+  const n = arr.length, w = Math.max(12, Math.min(40, Math.floor(320 / n))), W = n * w + 10, max = Math.max(...arr, 1), H = 180;
   return `<div class="svgwrap"><svg viewBox="0 0 ${W} ${H + 24}" width="${W}" height="${H + 24}" class="bars">${arr.map((x, k) => { const bh = Math.max(3, x / max * H); return `<g class="bar ${(opt.cls && opt.cls(k)) || ''}"><rect x="${5 + k * w}" y="${H - bh}" width="${w - 3}" height="${bh}" rx="2"/><text x="${5 + k * w + (w - 3) / 2}" y="${H + 16}">${x}</text></g>`; }).join('')}</svg></div>`;
 }
 function htmlTable(rows, opt = {}) {
@@ -440,8 +470,8 @@ Labs.reg({
     f.p.forEach((q, i) => q === i ? roots.push(i) : kids[q].push(i));
     let x = 0; const pos = {}; let maxD = 0;
     const lay = (u, d) => { maxD = Math.max(maxD, d); if (!kids[u].length) { pos[u] = [x++, d]; return pos[u][0]; } const xs = kids[u].map(c => lay(c, d + 1)); pos[u] = [(Math.min(...xs) + Math.max(...xs)) / 2, d]; return pos[u][0]; };
-    roots.forEach(r => { lay(r, 0); x += 0.6; });
-    const W = x * 46 + 30, H = (maxD + 1) * 60 + 30; const X = u => 26 + pos[u][0] * 46, Y = u => 26 + pos[u][1] * 60;
+    roots.forEach(r => { lay(r, 0); x += 0.35; });
+    const sx = Math.max(26, Math.min(46, 280 / Math.max(1, x))), W = x * sx + 40, H = (maxD + 1) * 60 + 30; const X = u => 26 + pos[u][0] * sx, Y = u => 26 + pos[u][1] * 60;
     let e = '', v2 = '';
     f.p.forEach((q, i) => { if (q !== i) e += `<line class="edge" x1="${X(i)}" y1="${Y(i)}" x2="${X(q)}" y2="${Y(q)}"/>`; });
     for (let i = 0; i < n; i++) v2 += `<g class="node ${f.hl.includes(i) ? 'hl' : ''}"><circle cx="${X(i)}" cy="${Y(i)}" r="16"/><text x="${X(i)}" y="${Y(i) + 5}">${i}</text>${f.p[i] === i ? `<text class="sub" x="${X(i)}" y="${Y(i) - 22}">r${f.rk[i]}</text>` : ''}</g>`;
@@ -549,6 +579,8 @@ const GraphSim = {
     const P = {}; const n = G.V.length;
     const preset = GraphSim.presetPos[G.V.join('')];
     G.V.forEach((v, i) => { P[v] = preset && preset[v] ? preset[v] : [260 + 190 * Math.cos(2 * Math.PI * i / n - Math.PI / 2), 210 + 170 * Math.sin(2 * Math.PI * i / n - Math.PI / 2)]; });
+    // 座標原本是 560×420 的畫布；縮成 0.62 倍（約 356 寬），點和字維持原大小，手機上就不會整張縮小到看不清楚
+    for (const v of G.V) P[v] = [P[v][0] * 0.62 + 6, P[v][1] * 0.62 + 16];
     return P;
   },
   presetPos: {
@@ -573,7 +605,7 @@ const GraphSim = {
     }
     let v = '';
     for (const x of G.V) { const [cx, cy] = P[x]; v += `<g class="gnode ${f.vs[x] || ''}"><circle cx="${cx}" cy="${cy}" r="19"/><text x="${cx}" y="${cy + 5}">${x}</text>${f.lab[x] != null ? `<text class="glab" x="${cx}" y="${cy - 26}">${f.lab[x]}</text>` : ''}</g>`; }
-    st.innerHTML = `<div class="svgwrap"><svg class="graph" viewBox="0 0 560 420" width="560" height="420"><defs>${['', 'tree', 'cand', 'dim', 'back', 'fwd', 'cross'].map(c => `<marker id="arr${c ? '-' + c : ''}" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" class="ah ${c}"/></marker>`).join('')}</defs>${e}${v}</svg></div>
+    st.innerHTML = `<div class="svgwrap"><svg class="graph" viewBox="0 0 356 284" width="356" height="284"><defs>${['', 'tree', 'cand', 'dim', 'back', 'fwd', 'cross'].map(c => `<marker id="arr${c ? '-' + c : ''}" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" class="ah ${c}"/></marker>`).join('')}</defs>${e}${v}</svg></div>
       ${f.q ? `<p class="muted small">佇列：[ ${f.q.join(', ')} ]</p>` : ''}<p class="legend small"><span class="lg tree">樹邊／採用</span><span class="lg cand">候選</span><span class="lg back">後向邊／負環</span><span class="lg fwd">前向</span><span class="lg cross">交叉</span></p>`;
   },
 };

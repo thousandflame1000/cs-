@@ -229,8 +229,8 @@ Labs.reg({
     return F;
   },
   render(f, st) {
-    const W = 560, x0 = 20, w = W - 40, ser = (1 - f.p) * w, par = f.p / (f.s === Infinity ? 1e9 : f.s) * w;
-    const g = `<rect class="lm-seg ser" x="${x0}" y="20" width="${ser}" height="40" rx="4"/><rect class="lm-seg par" x="${x0 + ser}" y="20" width="${Math.max(par, 1)}" height="40" rx="4"/>` + LM.text(x0 + ser / 2, 85, '不能加速 ' + LM.fmt((1 - f.p) * 100, 0) + '%', 'co') + `<rect class="lm-ghost" x="${x0}" y="20" width="${w}" height="40" rx="4"/>`;
+    const W = 340, x0 = 20, w = W - 40, ser = (1 - f.p) * w, par = f.p / (f.s === Infinity ? 1e9 : f.s) * w;
+    const g = `<rect class="lm-seg ser" x="${x0}" y="20" width="${ser}" height="40" rx="4"/><rect class="lm-seg par" x="${x0 + ser}" y="20" width="${Math.max(par, 1)}" height="40" rx="4"/>` + LM.text(Math.max(x0 + ser / 2, 70), 85, '不能加速 ' + LM.fmt((1 - f.p) * 100, 0) + '%', 'co') + `<rect class="lm-ghost" x="${x0}" y="20" width="${w}" height="40" rx="4"/>`;
     st.innerHTML = LM.W(W, 100, g) + `<p class="lm-cap">加速比 <b>${(1 / f.t).toFixed(2)}</b>　上限 <b>${f.p < 1 ? (1 / (1 - f.p)).toFixed(2) : '∞'}</b></p>`;
   },
 });
@@ -275,7 +275,7 @@ Labs.reg({
     return F;
   },
   render(f, st) {
-    const W = 600, sc = 520 / f.single; let g = '', y = 14;
+    const tot = Math.max(f.single, ...f.names.map(n => ((f.need && f.need[n]) || []).filter(Boolean).length * f.clk)), W = 340, sc = 280 / tot; let g = '', y = 14;   // 寬 340：手機卡片放得下；最長那列剛好畫滿
     f.names.forEach((n, i) => {
       g += LM.text(8, y + 20, n, '', 'start'); let x = 48;
       if (f.mode === 's') { g += `<rect class="lm-seg ser" x="${x}" y="${y}" width="${f.single * sc}" height="28" rx="4"/>`; }
@@ -363,7 +363,7 @@ Labs.reg({
     F.push(Object.assign({}, F[F.length - 1], { note: `${n} 次 fork() → 2^${n} = ${2 ** n} 個行程（印 ${2 ** n} 次）。`, end: true }));
     return F;
   },
-  render(f, st) { st.innerHTML = svgTree(f.root, { hl: f.hl }) + `<p class="lm-cap">左：自己繼續　右：新生的子行程　現在 <b>${f.cnt}</b> 個</p>`; },
+  render(f, st) { st.innerHTML = svgTree(f.root, { hl: f.hl, horiz: true, heads: d => d ? `第 ${d} 次` : '開始' }) + `<p class="lm-cap">每往右一欄＝再呼叫一次 fork()　往上：自己繼續　往下：新生的子行程　藍：這次新生的　現在 <b>${f.cnt}</b> 個</p>`; },
 });
 
 /* ============ 競爭條件（OS：os-sync） ============ */

@@ -328,8 +328,9 @@ Labs.reg({
     return F;
   },
   render(f, st) {
-    const N = { new: [60, 46, 'new'], ready: [200, 46, 'ready'], running: [350, 46, 'running'], terminated: [496, 46, 'terminated'], waiting: [275, 166, 'waiting'] }, bw = 104, bh = 58;
-    const E = [['new', 'ready', 'M112 46 L148 46'], ['ready', 'running', 'M252 40 L298 40'], ['running', 'ready', 'M298 56 L252 56'], ['running', 'terminated', 'M402 46 L444 46'], ['running', 'waiting', 'M340 75 L300 137'], ['waiting', 'ready', 'M250 137 L210 75']];
+    // 340 寬：上排 new → ready ⇄ running，下排 waiting、terminated（手機卡片放得下，不用縮）
+    const N = { new: [50, 42, 'new'], ready: [166, 42, 'ready'], running: [286, 42, 'running'], terminated: [286, 172, 'terminated'], waiting: [130, 172, 'waiting'] }, bw = 96, bh = 56;
+    const E = [['new', 'ready', 'M99 42 L116 42'], ['ready', 'running', 'M215 34 L236 34'], ['running', 'ready', 'M236 52 L215 52'], ['running', 'terminated', 'M286 71 L286 142'], ['running', 'waiting', 'M262 71 L170 142'], ['waiting', 'ready', 'M132 143 L150 72']];
     const mv = f.mv || [];
     let s = LP.mk('psA');
     E.forEach(([a, b, d]) => { const on = mv[0] === a && mv[1] === b; s += `<path d="${d}" class="lm-ln${on ? ' ps-on' : ''}" ${LP.me('psA', on ? 'ps-on' : '')} style="fill:none"/>`; });
@@ -337,7 +338,7 @@ Labs.reg({
       const [x, y, nm] = N[k], who = k === 'ready' ? f.ready : Object.keys(f.st).filter(p => f.st[p] === k), hit = mv[1] === k;
       s += `<g class="lm-cell ${hit ? 'on' : ''}"><rect x="${x - bw / 2}" y="${y - bh / 2}" width="${bw}" height="${bh}" rx="8"/></g>` + LM.text(x, y - 8, nm, 'am') + LM.text(x, y + 16, who.length ? who.join(k === 'ready' ? ' ← ' : ' ') : '·', hit ? 'cur' : '');
     }
-    st.innerHTML = LM.W(560, 206, s, 'pstate') + `<p class="lm-cap">藍：這一步移動的行程和箭頭　ready 由左到右排隊${f.bad ? '　<b class="bad-t">這一步不合法</b>' : ''}</p>`;
+    st.innerHTML = LM.W(340, 206, s, 'pstate') + `<p class="lm-cap">藍：這一步移動的行程和箭頭　ready 由左到右排隊${f.bad ? '　<b class="bad-t">這一步不合法</b>' : ''}</p>`;
   },
 });
 
@@ -382,9 +383,12 @@ Labs.reg({
 /* ============ 資源配置圖：化簡看誰卡死（OS：os-deadlock#2） ============ */
 Labs.reg({
   id: 'rag', title: '資源配置圖：能跑完的先跑完', subject: 'os', lessons: ['os-deadlock'],
-  desc: 'P → R 是請求、R → P 是分配。找一個請求都拿得到的行程，讓它跑完、放掉資源；重複到沒得選，剩下的就是死結',
-  form: [{ id: 'res', label: '資源和實例數', value: 'R1=1 R2=1', wide: true }, { id: 'e', label: '邊（P1>R2 是請求，R1>P1 是分配）', value: 'R1>P1 P1>R2 R2>P2 P2>R1', wide: true }],
-  presets: [{ name: '單一實例的環', v: { res: 'R1=1 R2=1', e: 'R1>P1 P1>R2 R2>P2 P2>R1' } }, { name: '有環卻沒死結', v: { res: 'R1=2 R2=2', e: 'P1>R1 R1>P2 R1>P3 P3>R2 R2>P1 R2>P4' } }, { name: '多實例也會死結', v: { res: 'R1=1 R2=2 R3=1', e: 'P1>R1 R1>P2 P2>R3 R3>P3 P3>R2 R2>P1 R2>P2' } }],
+  desc: 'P → R 是請求、R → P 是分配。找一個請求都拿得到的行程，讓它跑完、放掉資源；重複到沒得選，剩下的就是死結。填了終止成本，就一次終止一個成本最小的，再重新偵測',
+  form: [{ id: 'res', label: '資源和實例數', value: 'R1=1 R2=1', wide: true }, { id: 'e', label: '邊（P1>R2 是請求，R1>P1 是分配）', value: 'R1>P1 P1>R2 R2>P2 P2>R1', wide: true },
+    { id: 'cost', label: '終止成本（選填，如 P1=120 P2=5；填了就會復原）', value: '', wide: true }],
+  presets: [{ name: '單一實例的環', v: { res: 'R1=1 R2=1', e: 'R1>P1 P1>R2 R2>P2 P2>R1', cost: '' } }, { name: '有環卻沒死結', v: { res: 'R1=2 R2=2', e: 'P1>R1 R1>P2 R1>P3 P3>R2 R2>P1 R2>P4', cost: '' } }, { name: '多實例也會死結', v: { res: 'R1=1 R2=2 R3=1', e: 'P1>R1 R1>P2 P2>R3 R3>P3 P3>R2 R2>P1 R2>P2', cost: '' } },
+    { name: '復原：終止成本最小的（例題）', v: { res: 'R1=1 R2=1 R3=1', e: 'R1>P1 P1>R2 R2>P2 P2>R3 R3>P3 P3>R1', cost: 'P1=120 P2=5 P3=30' } },
+    { name: '復原：兩個環，終止一個要重新偵測', v: { res: 'R1=1 R2=1 R3=1 R4=1', e: 'R1>P1 P1>R2 R2>P2 P2>R1 R3>P3 P3>R4 R4>P4 P4>R3', cost: 'P1=10 P2=50 P3=40 P4=20' } }],
   build(v) {
     const R = {}, ro = [];
     String(v.res).trim().split(/[\s,，]+/).filter(Boolean).forEach(x => { const m = x.match(/^(R\d+)=(\d)$/i); if (!m) throw new Error('資源寫成 R1=2（實例數 1 到 9）'); R[m[1].toUpperCase()] = +m[2]; ro.push(m[1].toUpperCase()); });
@@ -397,33 +401,42 @@ Labs.reg({
     });
     if (po.length > 5) throw new Error('行程最多 5 個'); po.sort((a, b) => +a.slice(1) - +b.slice(1));
     for (const r of ro) if (alloc.filter(e => e[1] === r).length > R[r]) throw new Error(`${r} 只有 ${R[r]} 個實例，分配不了那麼多`);
-    const done = new Set(), avail = r => R[r] - alloc.filter(e => e[1] === r && !done.has(e[0])).length, F = [];
-    const snap = (note, ex = {}) => F.push(Object.assign({ R, ro, po, req, alloc, done: new Set(done), av: Object.fromEntries(ro.map(r => [r, avail(r)])), note }, ex));
+    const cost = {}; String(v.cost || '').trim().split(/[\s,，]+/).filter(Boolean).forEach(x => { const m = x.toUpperCase().match(/^(P\d+)=(\d+(?:\.\d+)?)$/); if (!m) throw new Error('終止成本寫成 P1=120'); cost[m[1]] = +m[2]; });
+    const done = new Set(), killed = new Set(), avail = r => R[r] - alloc.filter(e => e[1] === r && !done.has(e[0])).length, F = [];
+    const snap = (note, ex = {}) => F.push(Object.assign({ R, ro, po, req, alloc, cost, done: new Set(done), killed: new Set(killed), av: Object.fromEntries(ro.map(r => [r, avail(r)])), note }, ex));
     snap(`現在可用：${ro.map(r => `${r} 剩 ${avail(r)} 個`).join('、')}。找一個「要的東西都拿得到」的行程。`);
-    for (;;) {
+    const reduce = () => { for (;;) {
       const p = po.find(p => !done.has(p) && ro.every(r => req.filter(e => e[0] === p && e[1] === r).length <= avail(r)));
       if (!p) break;
       const need = req.filter(e => e[0] === p).map(e => e[1]);
       snap(`${p} ${need.length ? `要 ${need.join('、')}，拿得到` : '沒有在等任何資源'}：讓它跑完。`, { cur: p });
       done.add(p);
       snap(`${p} 跑完，放掉手上的資源。可用：${ro.map(r => `${r} 剩 ${avail(r)}`).join('、')}。`, { cur: p, rel: true });
+    } return po.filter(p => !done.has(p)); };
+    let dl = reduce();
+    while (dl.length && Object.keys(cost).length) {
+      const vic = dl.reduce((a, b) => (cost[b] ?? Infinity) < (cost[a] ?? Infinity) ? b : a), held = alloc.filter(e => e[0] === vic).map(e => e[1]);
+      snap(`偵測到死結：${dl.join('、')}。終止成本 ${dl.map(p => `${p} ${cost[p] ?? '?'}`).join('、')} → 選最小的 ${vic} 當犧牲者。`, { dl: new Set(dl), vic });
+      killed.add(vic); done.add(vic);
+      snap(`終止 ${vic}，它手上的 ${held.length ? held.join('、') : '資源（沒有）'} 放出來。每終止一個，都要重新偵測一次：`, { cur: vic, rel: true });
+      dl = reduce();
     }
-    const dl = po.filter(p => !done.has(p));
+    if (killed.size) { snap(dl.length ? `還有 ${dl.join('、')} 卡住，但沒填它們的成本。` : `終止 ${[...killed].join('、')} 之後，其他行程都跑得完：死結解開。${killed.size > 1 ? '終止一個還不夠，所以偵測跑了 ' + (killed.size + 1) + ' 次。' : ''}`, { end: true, dl: new Set(dl) }); return F; }
     if (dl.length) snap(dl.map(p => { const lack = ro.filter(r => req.filter(e => e[0] === p && e[1] === r).length > avail(r)); return `${p} 要 ${lack.join('、')}，但 ${lack.map(r => `${r} 剩 ${avail(r)}`).join('、')}`; }).join('；') + '。沒有人能先跑完。', { stuck: true });
     snap(dl.length ? `${dl.join('、')} 互相等，誰都拿不到：死結。` : '每個行程都跑得完：沒有死結。', { end: true, dl: new Set(dl) });
     return F;
   },
   render(f, st) {
-    const W = 560, Y1 = 44, Y2 = 176, px = i => W / (f.po.length + 1) * (i + 1), rx = i => W / (f.ro.length + 1) * (i + 1);
+    const W = 350, Y1 = 44, Y2 = 176, px = i => W / (f.po.length + 1) * (i + 1), rx = i => W / (f.ro.length + 1) * (i + 1);
     const P = Object.fromEntries(f.po.map((p, i) => [p, px(i)])), RX = Object.fromEntries(f.ro.map((r, i) => [r, rx(i)]));
     let s = LP.mk('ragA');
     const edge = (x1, y1, x2, y2, off, cls) => { const dx = x2 - x1, dy = y2 - y1, L = Math.hypot(dx, dy), ux = dx / L, uy = dy / L, ox = -uy * off, oy = ux * off; return `<line class="lm-ln ${cls}" x1="${x1 + ux * 24 + ox}" y1="${y1 + uy * 24 + oy}" x2="${x2 - ux * 26 + ox}" y2="${y2 - uy * 26 + oy}" ${LP.me('ragA', cls)}/>`; };
     const live = p => !f.done.has(p);
     f.req.filter(e => live(e[0])).forEach(([p, r]) => { s += edge(P[p], Y1, RX[r], Y2, f.alloc.some(a => a[0] === p && a[1] === r) ? 5 : 0, 'rq'); });
     const seen = {}; f.alloc.filter(e => live(e[0]) || (f.rel && e[0] === f.cur)).forEach(([p, r]) => { const k = p + r; seen[k] = (seen[k] || 0) + 1; s += edge(RX[r], Y2, P[p], Y1, (f.req.some(q => q[0] === p && q[1] === r) ? 5 : 0) + (seen[k] - 1) * 8, f.rel && p === f.cur ? 'rl' : ''); });
-    f.po.forEach(p => { const c = f.dl && f.dl.has(p) ? 'bad' : p === f.cur ? (f.rel ? 'on mid' : 'on') : f.done.has(p) ? 'off' : ''; s += `<g class="lm-cell ${c}"><circle cx="${P[p]}" cy="${Y1}" r="22"/></g>` + LM.text(P[p], Y1 + 5, p, ''); });
-    f.ro.forEach(r => { const x = RX[r], n = f.R[r]; s += `<g class="lm-cell"><rect x="${x - 34}" y="${Y2 - 22}" width="68" height="44" rx="4"/></g>` + LM.text(x, Y2 + 40, `${r}　剩 ${f.av[r]}`, 'am'); for (let i = 0; i < n; i++) s += `<circle cx="${x - (n - 1) * 7 + i * 14}" cy="${Y2}" r="4" class="rag-dot"/>`; });
-    st.innerHTML = LM.W(W, Y2 + 50, s, 'rag') + `<p class="lm-cap">虛線：請求（P → R）　實線：分配（R → P）　方框裡的點＝實例數　藍：這一步　淡：已跑完${f.dl && f.dl.size ? '　紅：死結' : ''}</p>`;
+    f.po.forEach(p => { const k = f.killed && f.killed.has(p), c = p === f.vic ? 'on' : f.dl && f.dl.has(p) ? 'bad' : p === f.cur ? (f.rel ? 'on mid' : 'on') : f.done.has(p) ? 'off' : ''; s += `<g class="lm-cell ${c}"><circle cx="${P[p]}" cy="${Y1}" r="22"/></g>` + LM.text(P[p], Y1 + 5, p, '') + (k ? LM.text(P[p], Y1 - 28, '終止', 'am') : f.cost && f.cost[p] != null ? LM.text(P[p], Y1 - 28, '成本 ' + f.cost[p], 'am') : ''); });
+    f.ro.forEach(r => { const x = RX[r], n = f.R[r]; const bw = Math.max(48, n * 11 + 14); s += `<g class="lm-cell"><rect x="${x - bw / 2}" y="${Y2 - 22}" width="${bw}" height="44" rx="4"/></g>` + LM.text(x, Y2 + 40, `${r} 剩 ${f.av[r]}`, 'am'); for (let i = 0; i < n; i++) s += `<circle cx="${x - (n - 1) * 5.5 + i * 11}" cy="${Y2}" r="4" class="rag-dot"/>`; });
+    st.innerHTML = LM.W(W, Y2 + 50, s, 'rag') + `<p class="lm-cap">虛線：請求（P → R）　實線：分配（R → P）　方框裡的點＝實例數　藍：這一步　淡：已跑完${f.killed && f.killed.size ? '或被終止' : ''}${f.dl && f.dl.size ? '　紅：死結' : ''}</p>`;
   },
 });
 
@@ -2088,4 +2101,82 @@ Labs.reg({
     { name: '4 個人 4 個工作（例題）', v: { e: 'A-1 A-2 B-1 C-2 C-3 C-4 D-2' } }, { name: '匹配和點覆蓋（例題）', v: { e: 'a-1 a-2 b-2 c-2 c-3' } }],
   build: MT.build,
   render: MT.render,
+});
+
+/* ============ Burnside：每個對稱動作固定幾種塗法，再平均（離散：dm-nt-algebra#5） ============
+   大圖：一個動作把珠子帶到哪（箭頭），同一個循環同色（分類色，只代表「這幾顆要同色」）。
+   小圖：所有塗法；綠框＝這個動作做完完全沒變（Fix）。最後一格把轉一轉一樣的排成同一列。珠子顏色：白、黑、金、青。 */
+const BS = {
+  ops(n, flip) {
+    const G = [];
+    for (let j = 0; j < n; j++) G.push({ kind: 'rot', j, p: [...Array(n)].map((_, i) => (i + j) % n) });
+    if (flip) for (let j = 0; j < n; j++) G.push({ kind: 'ref', j, p: [...Array(n)].map((_, i) => ((j - i) % n + n) % n) });
+    G.forEach(g => { const seen = Array(n).fill(false); g.cyc = []; for (let i = 0; i < n; i++) if (!seen[i]) { const c = []; for (let x = i; !seen[x]; x = g.p[x]) { seen[x] = true; c.push(x); } g.cyc.push(c); } });
+    return G;
+  },
+  all(n, k) { const out = []; for (let m = 0; m < k ** n; m++) { const c = []; let x = m; for (let i = 0; i < n; i++) { c.unshift(x % k); x = Math.floor(x / k); } out.push(c); } return out; },
+  fixes: (g, c) => c.every((x, i) => c[g.p[i]] === x),
+  th(c, cls = '') {
+    const n = c.length, r = 12, br = 4.3, W = 2 * (r + br) + 3, m = W / 2;
+    let s = `<circle class="bs-ring" cx="${m}" cy="${m}" r="${r}"/>`;
+    c.forEach((x, i) => { const a = -Math.PI / 2 + 2 * Math.PI * i / n; s += `<circle class="bs-b bs-c${x}" cx="${(m + r * Math.cos(a)).toFixed(1)}" cy="${(m + r * Math.sin(a)).toFixed(1)}" r="${br}"/>`; });
+    return `<span class="bs-cell ${cls}"><svg viewBox="0 0 ${W} ${W}" width="${W}" height="${W}">${s}</svg></span>`;
+  },
+  big(n, g) {
+    const W = 220, m = W / 2, R = 72, pos = i => { const a = -Math.PI / 2 + 2 * Math.PI * i / n; return [m + R * Math.cos(a), m + R * Math.sin(a)]; }, f = x => x.toFixed(1);
+    const ci = Array(n).fill(0); let k = 0; g.cyc.forEach(c => { if (c.length > 1) { k++; c.forEach(i => ci[i] = (k - 1) % 5 + 1); } });
+    let s = SC.mk() + `<circle class="bs-ring" cx="${m}" cy="${m}" r="${R}"/>`;
+    if (g.kind === 'ref') { const a = -Math.PI / 2 + Math.PI * g.j / n, L = R + 26; s += `<line class="bs-ax" x1="${f(m - L * Math.cos(a))}" y1="${f(m - L * Math.sin(a))}" x2="${f(m + L * Math.cos(a))}" y2="${f(m + L * Math.sin(a))}"/>`; }
+    for (let i = 0; i < n; i++) {
+      const t = g.p[i]; if (t === i || (g.kind === 'ref' && t < i)) continue;
+      const [x1, y1] = pos(i), [x2, y2] = pos(t), L = Math.hypot(x2 - x1, y2 - y1), ux = (x2 - x1) / L, uy = (y2 - y1) / L;
+      // 旋轉：箭頭往圓心彎一點，免得和圓重疊；翻轉：對調的兩顆用一條線連起來
+      const b = g.kind === 'rot' ? 0.22 * L : 0, mx = (x1 + x2) / 2 + (m - (x1 + x2) / 2) * (b / (R + 1)), my = (y1 + y2) / 2 + (m - (y1 + y2) / 2) * (b / (R + 1));
+      const a1 = Math.atan2(my - y1, mx - x1), a2 = Math.atan2(my - y2, mx - x2);
+      s += `<path class="bs-ar cl-${ci[i]}" d="M${f(x1 + 17 * Math.cos(a1))},${f(y1 + 17 * Math.sin(a1))} Q${f(mx)},${f(my)} ${f(x2 + 19 * Math.cos(a2))},${f(y2 + 19 * Math.sin(a2))}"${g.kind === 'rot' ? ` marker-end="url(#sc-c${ci[i]})"` : ''}/>`;
+      void ux; void uy;
+    }
+    for (let i = 0; i < n; i++) { const [x, y] = pos(i); s += `<circle class="bs-n${ci[i] ? ' cl-' + ci[i] : ''}" cx="${f(x)}" cy="${f(y)}" r="14"/>` + LM.text(x, y + 5, i + 1, 'bs-t'); }
+    return LM.W(W, W, s);
+  },
+  name(g, n) {
+    if (g.kind === 'rot') return g.j ? `轉 ${g.j} 格（${LM.fmt(360 * g.j / n, 1)}°）` : '轉 0°（什麼都不做）';
+    const fx = [...Array(n).keys()].filter(i => g.p[i] === i);
+    return `翻面（鏡子${fx.length ? '穿過第 ' + fx.map(i => i + 1).join('、') + ' 顆' : '穿過兩顆珠子之間'}）`;
+  },
+  cs: g => g.cyc.filter(c => c.length > 1).map(c => c.map(i => i + 1).join(g.kind === 'rot' ? '→' : '↔')).join('、'),
+};
+Labs.reg({
+  id: 'burnside', title: 'Burnside：每個動作固定幾種，再平均', subject: 'dm', lessons: ['dm-nt-algebra'],
+  desc: '一個對稱動作把珠子分成幾個循環，同一個循環要同色，固定 k^循環數 種塗法。全部動作的 Fix 加起來除以動作數，就是真正不同的個數',
+  form: [{ id: 'n', label: '珠子數', type: 'number', value: '4', size: 3 }, { id: 'k', label: '顏色數', type: 'number', value: '2', size: 3 }, { id: 'flip', label: '翻面也算一樣', type: 'check', value: false }],
+  presets: [{ name: '4 顆、2 色（上圖）', v: { n: '4', k: '2', flip: false } }, { name: '6 顆轉 2 格（剛剛的選擇）', v: { n: '6', k: '2', flip: false } },
+    { name: '3 顆、3 色（例題）', v: { n: '3', k: '3', flip: false } }, { name: '翻面也算：4 顆、2 色', v: { n: '4', k: '2', flip: true } }, { name: '翻面也算：6 顆、2 色', v: { n: '6', k: '2', flip: true } }],
+  build(v) {
+    const n = Math.floor(+v.n), k = Math.floor(+v.k), flip = v.flip === true || v.flip === 'true';
+    if (!(n >= 2 && n <= 8)) throw new Error('珠子 2 到 8 顆'); if (!(k >= 1 && k <= 4)) throw new Error('顏色 1 到 4 種');
+    const G = BS.ops(n, flip), N = k ** n, A = N <= 81 ? BS.all(n, k) : null, F = [], fx = [];
+    F.push({ n, k, A, note: `${n} 顆珠子、${k} 種顏色：${k}^${n} = ${N} 種塗法。${flip ? '轉一轉、翻個面' : '轉一轉'}之後一樣的算同一種。一個一個動作看：做完之後完全沒變的塗法有幾種（Fix）？` + (A ? '' : '（太多了，下面不畫小圖）') });
+    G.forEach((g, gi) => {
+      const c = g.cyc.length, v2 = k ** c; fx.push(v2);
+      const base = g.kind === 'rot' && g.j === 0 ? '每一種都沒變' : `${g.kind === 'rot' ? '珠子分成' : '對調'} ${BS.cs(g)}${g.kind === 'ref' && g.cyc.some(x => x.length === 1) ? '，鏡子上的 ' + g.cyc.filter(x => x.length === 1).map(x => x[0] + 1).join('、') + ' 不動，各自一個循環' : ''}，共 ${c} 個循環，同一個循環要同色`;
+      F.push({ n, k, A, g, fix: A ? A.map(x => BS.fixes(g, x)) : null, note: `${BS.name(g, n)}：${base} → Fix = ${k}^${c} = ${v2}。` + (A ? `（綠框的 ${A.filter(x => BS.fixes(g, x)).length} 個）` : '') });
+      void gi;
+    });
+    const sum = fx.reduce((a, b) => a + b, 0), ans = sum / G.length;
+    F.push({ n, k, A, note: `全部加起來：${fx.join(' + ')} = ${sum}；除以 ${G.length} 個動作：${sum} ÷ ${G.length} = ${ans}。` });
+    if (A) {
+      const key = c => Math.min(...G.map(g => parseInt(c.map((_, i) => c[g.p[i]]).join(''), k))), orb = new Map();
+      A.forEach(c => { const kk = key(c); if (!orb.has(kk)) orb.set(kk, []); orb.get(kk).push(c); });
+      F.push({ n, k, A, orb: [...orb.values()], end: true, note: `把${flip ? '轉、翻' : '轉'}之後一樣的排成同一列：剛好 ${orb.size} 列。為什麼是平均？同一列裡每個塗法被固定的次數加起來剛好是 ${G.length}（動作數），所以 Fix 的總和 ÷ ${G.length} ＝ 列數。` });
+    } else F[F.length - 1].end = true;
+    return F;
+  },
+  render(f, st) {
+    let h = f.g ? BS.big(f.n, f.g) : '';
+    if (f.orb) h += `<div class="bs-orb">${f.orb.map((o, i) => `<div class="bs-row"><span class="bs-i">${i + 1}</span>${o.map(c => BS.th(c)).join('')}</div>`).join('')}</div>`;
+    else if (f.A) h += `<div class="bs-grid">${f.A.map((c, i) => BS.th(c, f.fix && f.fix[i] ? 'fx' : '')).join('')}</div>`;
+    const sw = ['白', '黑', '金', '青'].slice(0, f.k).map((t, i) => `<span class="bs-sw bs-c${i}"></span>${t}`).join('　');
+    st.innerHTML = h + `<p class="lm-cap">${f.g ? '大圖：箭頭＝這個動作把珠子帶去哪，同色＝同一個循環（要塗同色）　綠框：做完沒變的塗法　' : f.orb ? '一列＝轉一轉一樣的一群　' : ''}珠子顏色：${sw}</p>`;
+  },
 });

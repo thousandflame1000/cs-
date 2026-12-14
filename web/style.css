@@ -535,6 +535,8 @@ kbd { font: 600 .72rem var(--f-mono); border: 1px solid var(--line); border-bott
 .mc.m2, .lg.m2 { background: color-mix(in srgb, var(--good) 16%, var(--surface)); }
 .mc.m3, .lg.m3 { background: color-mix(in srgb, var(--good) 38%, var(--surface)); }
 .lg { display: inline-block; width: 14px; height: 14px; border-radius: 4px; border: 1px solid var(--line); margin: 0 4px 0 10px; vertical-align: -2px; background: var(--surface-2); }
+/* 圖演算法的圖例（.legend 裡的 .lg）是「色線＋文字」，不要被上面那條小方塊樣式蓋掉 */
+.legend .lg { display: inline; width: auto; height: auto; border: 0; border-radius: 0; margin: 0; background: none; vertical-align: baseline; }
 .qbars { display: flex; align-items: stretch; gap: 6px; height: 160px; padding-top: 6px; }
 .qb { flex: 1; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; gap: 4px; }
 .qb > i { display: flex; flex-direction: column; justify-content: flex-end; width: 100%; max-height: 132px; min-height: 2px; background: color-mix(in srgb, var(--accent) 22%, transparent); border-radius: 4px 4px 0 0; overflow: hidden; }
@@ -2455,3 +2457,24 @@ svg .mt-n.cur { stroke: var(--accent); stroke-width: 4; }
 svg .mt-n.ask { stroke: var(--accent); stroke-width: 3; stroke-dasharray: 4 3; }
 svg.lm .mt-t { font: 700 14px var(--f-mono); fill: var(--ink); }
 svg.lm .mt-h { font: 12px var(--f-sans, inherit); fill: var(--ink-2); }
+
+/* burnside：每個動作固定幾種塗法 */
+svg .bs-ring { fill: none; stroke: var(--line); stroke-width: 1.5; }
+svg .bs-b { stroke: var(--ink-2); stroke-width: 1.2; }
+svg .bs-c0, .bs-sw.bs-c0 { fill: var(--surface); background: var(--surface); }
+svg .bs-c1, .bs-sw.bs-c1 { fill: var(--ink); background: var(--ink); }
+svg .bs-c2, .bs-sw.bs-c2 { fill: var(--s-en); background: var(--s-en); }
+svg .bs-c3, .bs-sw.bs-c3 { fill: var(--s-ds); background: var(--s-ds); }
+.bs-sw { display: inline-block; width: 11px; height: 11px; border-radius: 50%; border: 1px solid var(--ink-2); vertical-align: -1px; margin-right: 3px; }
+svg .bs-n { fill: var(--surface); stroke: var(--ink-2); stroke-width: 1.5; }
+svg .bs-n[class*="cl-"] { fill: color-mix(in srgb, var(--cg) 45%, var(--surface)); stroke: var(--cg); stroke-width: 2.5; }
+svg .bs-ar { fill: none; stroke: var(--ink-2); stroke-width: 2.4; }
+svg .bs-ar[class*="cl-"] { stroke: var(--cg); }
+svg .bs-ax { stroke: var(--ink-2); stroke-width: 1.5; stroke-dasharray: 6 5; }
+svg.lm .bs-t { font: 700 13px var(--f-mono); fill: var(--ink); }
+.bs-grid { display: flex; flex-wrap: wrap; gap: 4px; margin: 6px 0; }
+.bs-cell { display: inline-flex; padding: 2px; border-radius: 8px; border: 2px solid transparent; }
+.bs-cell.fx { border-color: var(--good); background: color-mix(in srgb, var(--good) 14%, var(--surface)); }
+.bs-orb { display: flex; flex-direction: column; gap: 2px; margin: 6px 0; }
+.bs-row { display: flex; flex-wrap: wrap; align-items: center; gap: 2px; padding: 2px 0; border-bottom: 1px solid var(--line); }
+.bs-i { font: 600 .8rem var(--f-mono); color: var(--ink-2); width: 1.8em; text-align: right; margin-right: 6px; }
