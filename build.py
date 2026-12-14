@@ -449,7 +449,7 @@ def main():
              for f in foundations().values()]
     print('知識點：%d 個，有白話教學 %d 個' % (len(kp['nodes']), sum(1 for n in kp['nodes'].values() if n['items'])))
     shuffle_options(quiz, kp['nodes'])
-    data = dict(kp=dict(order=kp['order'], nodes=kp['nodes'], vids=kp['vids']), found=found, subjects=SUBJECTS, lessons=lessons, quiz=quiz, plan=plan, methods=methods, cards=cards, exams=exams, examFreq=freq, videos=videos, shorts=shorts, built=__import__('datetime').date.today().isoformat())
+    data = dict(kp=dict(order=kp['order'], nodes=kp['nodes'], vids=kp['vids'], gloss=kp.get('gloss', [])), found=found, subjects=SUBJECTS, lessons=lessons, quiz=quiz, plan=plan, methods=methods, cards=cards, exams=exams, examFreq=freq, videos=videos, shorts=shorts, built=__import__('datetime').date.today().isoformat())
     js = 'window.CSDATA = ' + json.dumps(data, ensure_ascii=False) + ';\n'
     io.open(C('web', 'js', 'data.js'), 'w', encoding='utf-8').write(js)
     # 自我檢查頁：跟 index.html 同一套腳本，多一個 selftest.js，不連 bridge、不動到真正的進度

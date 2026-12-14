@@ -326,6 +326,7 @@ function md(src, opt) {
   src = plainMath(src, math, msrc);
   src = src.replace(/(^|[^A-Za-z0-9\/_.:\\\-\u0000-\u0006])(\d+|[a-z])\/(\d+|[a-z])(?![A-Za-z0-9\/_.\u0000-\u0006])/g, (m, pre, a, b) => {
     if (!/\d/.test(a + b)) return m;   // w/o、a/b 這種純字母不動
+    if (a === '0' && b === '1') return m;   // 「0/1 背包」「0/1 字串」是「0 或 1」，不是分數
     math.push(TeX.render('\\frac{' + a + '}{' + b + '}', false)); return pre + '\u0000' + (math.length - 1) + '\u0000';
   });
   src = src.replace(/\u0002(\d+)\u0002/g, (m, i) => inl[+i]);

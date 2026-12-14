@@ -105,6 +105,8 @@ const Shell = (() => {
     for (const x of DATA.subjects) out.push({ t: x.name, sub: '科目', href: '#subj-' + x.id, kind: '科目', key: (x.name + ' ' + x.id).toLowerCase() });
     for (const l of DATA.lessons) if (!l.found) out.push({ t: l.title, sub: (SUBJ[l.subject] || {}).name || '', href: '#' + l.id, kind: '章節', key: (l.title + ' ' + l.id + ' ' + (l.summary || '')).toLowerCase() });
     if (typeof KP !== 'undefined') KP.ORDER.forEach((k, i) => { const n = KP.N[k]; out.push({ t: n.title, sub: `第 ${i + 1} 個知識點・${(SUBJ[n.subject] || {}).name || ''}`, href: KP.href(k), kind: '知識點', k, key: (n.title + ' ' + k + ' ' + (n.goal || '')).toLowerCase() }); });
+    /* 術語：搜「鬆弛」「TLB」直接看到一句定義，按了到教它的那一節 */
+    if (typeof KP !== 'undefined') for (const [t, k, d] of (DATA.kp && DATA.kp.gloss) || []) if (KP.N[k]) out.push({ t, sub: d || '在這一節教：' + KP.N[k].title, md: !!d, href: KP.href(k), kind: '術語', key: t.toLowerCase() });
     return (IDX = out);
   }
   const plain = t => String(t || '').replace(/\$([^$]*)\$/g, '$1').replace(/[*`]/g, '');
@@ -113,7 +115,7 @@ const Shell = (() => {
     const ws = q.split(/\s+/), res = [];
     for (const x of index()) {
       if (!ws.every(w => x.key.includes(w))) continue;
-      const tl = x.t.toLowerCase(), sc = (tl.startsWith(ws[0]) ? 0 : tl.includes(ws[0]) ? 1 : 2) * 10 + ({ 頁面: 0, 科目: 1, 章節: 2, 知識點: 3 }[x.kind] || 4);
+      const tl = x.t.toLowerCase(), sc = x.kind === '術語' && tl === q ? -1 : (tl.startsWith(ws[0]) ? 0 : tl.includes(ws[0]) ? 1 : 2) * 10 + ({ 頁面: 0, 科目: 1, 章節: 2, 知識點: 3 }[x.kind] || 4);   /* 剛好打出術語全名：定義排第一 */
       res.push([sc, x]);
     }
     return res.sort((a, b) => a[0] - b[0]).slice(0, 40).map(r => r[1]);
@@ -121,7 +123,7 @@ const Shell = (() => {
   function openSearch() {
     if ($('.sp-wrap')) { $('.sp-in').focus(); return; }
     const w = h_('div', { class: 'sp-wrap', role: 'dialog', 'aria-modal': 'true', 'aria-label': '搜尋' });
-    w.innerHTML = `<div class="sp"><div class="sp-bar">${ICON('search')}<input class="sp-in" type="search" placeholder="搜尋知識點、章節、頁面（例如：堆疊、RISC-V、錯題）" autocomplete="off" spellcheck="false" aria-label="搜尋"><button type="button" class="sp-x" aria-label="關閉">Esc</button></div><ul class="sp-list" role="listbox"></ul></div>`;
+    w.innerHTML = `<div class="sp"><div class="sp-bar">${ICON('search')}<input class="sp-in" type="search" placeholder="搜尋術語、知識點、頁面（例如：鬆弛、RISC-V、錯題）" autocomplete="off" spellcheck="false" aria-label="搜尋"><button type="button" class="sp-x" aria-label="關閉">Esc</button></div><ul class="sp-list" role="listbox"></ul></div>`;
     document.body.appendChild(w); document.body.classList.add('sp-on');
     const inp = $('.sp-in', w), list = $('.sp-list', w);
     let items = [], sel = 0;
@@ -131,12 +133,13 @@ const Shell = (() => {
       const q = inp.value;
       items = q.trim() ? find(q) : SECT.map(s => ({ t: s.t, sub: s.tabs().map(x => x[1]).join('・'), href: '#' + s.home, kind: '區塊' }));
       if (sel >= items.length) sel = 0;
-      list.innerHTML = items.length ? items.map((x, i) => `<li role="option" class="sp-i${i === sel ? ' on' : ''}" data-i="${i}" aria-selected="${i === sel}"><span class="sp-k">${x.kind}</span><span class="sp-t">${esc(plain(x.t))}${x.k && KP.learned(x.k) ? ' <small class="sp-ok">學會了</small>' : ''}</span><span class="sp-s">${esc(plain(x.sub))}</span></li>`).join('') : `<li class="sp-none">找不到「${esc(q)}」</li>`;
+      list.innerHTML = items.length ? items.map((x, i) => `<li role="option" class="sp-i${i === sel ? ' on' : ''}" data-i="${i}" aria-selected="${i === sel}"><span class="sp-k">${x.kind}</span><span class="sp-t">${esc(plain(x.t))}${x.k && KP.learned(x.k) ? ' <small class="sp-ok">學會了</small>' : ''}</span><span class="sp-s">${x.md ? mdLine(x.sub) : esc(plain(x.sub))}</span></li>`).join('') : `<li class="sp-none">找不到「${esc(q)}」</li>`;
       const on = $('.sp-i.on', list); if (on) on.scrollIntoView({ block: 'nearest' });
     };
     inp.addEventListener('input', () => { sel = 0; paint(); });
     inp.addEventListener('keydown', e => {
       if (e.isComposing) return;
+      if (['ArrowDown', 'ArrowUp', 'Enter', 'Escape'].includes(e.key)) e.stopPropagation();   /* 知識點頁的 Enter＝「繼續」：選搜尋結果時不能一起按到 */
       if (e.key === 'ArrowDown') { sel = Math.min(items.length - 1, sel + 1); paint(); e.preventDefault(); }
       else if (e.key === 'ArrowUp') { sel = Math.max(0, sel - 1); paint(); e.preventDefault(); }
       else if (e.key === 'Enter') { go(items[sel]); e.preventDefault(); }

@@ -461,10 +461,11 @@ def define_sentence(G, term, k):
             seg = t[m.start():]
             end = re.search(r'[。！？\n]', seg)
             s = _plain(seg[:end.end() if end else len(seg)])
-            rest = re.sub(r'^[（(][^）)]*[）)]', '', _plain(seg[m.end() - m.start():])).lstrip()
+            raw = re.sub(r'^[（(][^）)]*[）)]', '', re.sub(r'\*\*|`', '', seg[m.end() - m.start():]))
+            rest = raw.lstrip()
             pre = t[max(0, m.start() - 2):m.start()]
             head = not pre or re.search(r'(^|[\n。：；>\-] ?)$', pre)
-            if not (re.match(r'([ $][^。，：:\n]{0,12})?[：:]', rest) or (head and re.match(r'就是|是|＝|=', rest))):
+            if not (re.match(r'([ $][^。，：:\n]{0,12})?[：:]', raw) or (head and re.match(r'就是|是|＝|=', rest))):
                 continue
             if s.count('$') % 2 or re.search(r'[：:]$', s) or not (13 <= len(s) <= 120) or '這樣' in s:
                 continue
@@ -507,6 +508,34 @@ def prior_terms(G, pi, anc, cap=3):
     return out
 
 
+def glossary(G, pi):
+    """搜尋用的術語表：[[術語, 教它的那一節, 一句定義或 None]]
+    - 別名（英文、縮寫）抓不到自己的定義句時，借同一節裡括號提到它的那句（「**鬆弛（relax）**：…」→ relax）
+    - 同一個術語教過好幾節：有定義句的優先、再照學習順序，最多留 2 節"""
+    pos = {k: i for i, k in enumerate(pi)}
+    by = defaultdict(list)
+    for k, ts in G['tmap'].items():
+        if k.startswith('_') or k not in G['kp'] or k not in pos:
+            continue
+        defs = {t: define_sentence(G, t, k) for t in ts}
+        for t in ts:
+            if t.startswith('\\') or re.search(r'[\\^_{}=(\[]', t):
+                continue
+            d = defs[t] or next((v for u, v in defs.items() if v and u != t and re.search(r'[（(][^）)]*' + re.escape(t) + r'[^）)]*[）)]', v, re.I)), None)
+            by[t.lower()].append((d is None, pos[k], t, k, d))
+    out = []
+    for key in sorted(by):
+        seen = set()
+        for _, _, t, k, d in sorted(by[key]):
+            if k in seen:
+                continue
+            seen.add(k)
+            out.append([t, k, d])
+            if len(seen) >= 2:
+                break
+    return out
+
+
 def curriculum():
     """給 build.py：網站要用的知識點資料（DATA.kp）"""
     G = load()
@@ -526,4 +555,4 @@ def curriculum():
     for clip, v in G['vmap'].items():
         k, a, b = vref(v)
         vid[k].append(dict(clip=clip, a=a, b=b))
-    return dict(order=pi, nodes=out_nodes, qmap={qid: i['kp'] for qid, i in qa.items()}, qreq={qid: i['req'] for qid, i in qa.items()}, vmap=G['vmap'], vids=dict(vid))
+    return dict(order=pi, nodes=out_nodes, gloss=glossary(G, pi), qmap={qid: i['kp'] for qid, i in qa.items()}, qreq={qid: i['req'] for qid, i in qa.items()}, vmap=G['vmap'], vids=dict(vid))
