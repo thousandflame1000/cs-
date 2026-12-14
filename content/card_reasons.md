@@ -251,3 +251,9 @@ $A^2=0$ 表示特徵值只能是 0。如果能對角化，$A=P\cdot0\cdot P^{-1}
 
 === tf:la-sym-svd:2
 例：$\begin{bmatrix}2&-1\\-1&2\end{bmatrix}$ 的特徵值是 3 和 1，都大於 0，是正定；但它有負的元素。正定看的是特徵值，不是每個數字。
+
+=== tf:co-datapath:8
+不一樣。多週期每條指令只走自己需要的步驟：lw 5 個週期、R 型 4 個、beq 3 個。所以平均 CPI 要按指令比例加權算。
+
+=== rc:co-datapath:6
+lw 5（IF、ID、EX、MEM、WB），sw 和 R 型 4，beq 3。平均 CPI＝各類週期數 × 比例再加總。
