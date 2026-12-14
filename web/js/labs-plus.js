@@ -703,7 +703,7 @@ const CM = {
 };
 
 Labs.reg({
-  id: 'mem', title: 'C 記憶體：變數住哪、指標指誰', subject: 'f', lessons: ['f-c-array', 'f-c-pointer'],
+  id: 'mem', title: 'C 記憶體：變數住哪、指標指誰', subject: 'ds', lessons: ['f-c-array', 'f-c-pointer'],
   desc: '每個變數占一格、有一個位址；陣列是連在一起的格子；指標也是一格，裡面放的是別人的位址',
   form: [{ id: 'code', label: 'C 程式（只認 int、int*、int 陣列；一行一句，或用 ; 分開）', type: 'area', rows: 6, wide: true,
     value: 'int x = 5;\nint *p = &x;\n*p = 9;\nint a[3] = {7, 3, 9};\np = a + 1;\n*(p + 1) = 0;' }],
@@ -828,7 +828,7 @@ Labs.reg({
 
 /* ============ Σ 求和看得見：等差、等比、調和（基礎：f-sum） ============ */
 Labs.reg({
-  id: 'sum', title: 'Σ 求和：疊起來看總共多少', subject: 'f', lessons: ['f-sum'],
+  id: 'sum', title: 'Σ 求和：疊起來看總共多少', subject: 'al', lessons: ['f-sum'],
   desc: '等差：兩份樓梯拼成長方形；等比 ½：每次補剩下的一半，永遠不到 2；加倍：最後一項占一半；調和：每一組都至少 ½，所以會無限大',
   form: [{ id: 'mode', label: '哪一種', type: 'select', value: 'half', options: [['arith', '等差：1 + 2 + … + n'], ['half', '等比：1 + ½ + ¼ + …'], ['dbl', '等比：1 + 2 + 4 + …'], ['harm', '調和：1 + ½ + ⅓ + …']] }, { id: 'n', label: '加幾項（2 到 16）', type: 'number', value: '7', size: 3 }],
   presets: [{ name: '等比：一半一半', v: { mode: 'half', n: '7' } }, { name: '等差', v: { mode: 'arith', n: '6' } }, { name: '等比：一直加倍', v: { mode: 'dbl', n: '6' } }, { name: '調和', v: { mode: 'harm', n: '16' } }],
@@ -898,7 +898,7 @@ Labs.reg({
 
 /* ============ mod 時鐘：繞圈走，停在哪格就是餘數（基礎：f-mod） ============ */
 Labs.reg({
-  id: 'modclock', title: 'mod 時鐘：繞圈走，停在哪格就是餘數', subject: 'f', lessons: ['f-mod'],
+  id: 'modclock', title: 'mod 時鐘：繞圈走，停在哪格就是餘數', subject: 'dm', lessons: ['f-mod'],
   desc: 'x mod n：從 0 出發走 x 步（負數往回走），n 格繞一圈；停下來的格子就是餘數，永遠在 0 到 n − 1',
   form: [{ id: 'n', label: '幾格（n，2 到 24）', type: 'number', value: '12', size: 3 }, { id: 'xs', label: '要放的數（可以是負數）', value: '15 27 -3', size: 24 }],
   presets: [{ name: '時鐘', v: { n: '12', xs: '15 27 -3' } }, { name: '負數', v: { n: '5', xs: '-3 -7 8 13' } }, { name: '雜湊 7 格（對答案）', v: { n: '7', xs: '15 22 40 8' } }],
@@ -939,7 +939,7 @@ Labs.reg({
 /* ============ 擲骰子：期望值就是做很多次的平均（基礎：f-prob） ============
    用固定種子的亂數，所以每次重播看到的都一樣；換種子就換一批。 */
 Labs.reg({
-  id: 'dice', title: '擲骰子：做很多次，平均會停在期望值', subject: 'f', lessons: ['f-prob'],
+  id: 'dice', title: '擲骰子：做很多次，平均會停在期望值', subject: 'al', lessons: ['f-prob'],
   desc: '期望值＝做很多次的平均。前幾次會亂跳，次數越多越靠近 3.5；每次成功機率 p，平均要試 1/p 次',
   form: [{ id: 'mode', label: '做什麼', type: 'select', value: 'avg', options: [['avg', '一直擲，看平均點數'], ['six', '丟到 6 為止，看要幾次']] }, { id: 'seed', label: '亂數種子（換一個數就換一批）', type: 'number', value: '2024', size: 6 }],
   presets: [{ name: '擲骰子取平均', v: { mode: 'avg', seed: '2024' } }, { name: '丟到 6 為止', v: { mode: 'six', seed: '2024' } }, { name: '換一批', v: { mode: 'avg', seed: '29' } }],
@@ -994,7 +994,7 @@ Labs.reg({
 /* ============ 矩陣乘法：左邊的列 × 上面的行（基礎：f-vec） ============
    排法：B 放在答案的正上方、A 放在答案的左邊，第 i 列、第 j 行剛好對齊答案的 (i, j)。 */
 Labs.reg({
-  id: 'matmul', title: '矩陣乘法：左邊的列和上面的行做內積', subject: 'f', lessons: ['f-vec'],
+  id: 'matmul', title: '矩陣乘法：左邊的列和上面的行做內積', subject: 'la', lessons: ['f-vec'],
   desc: '答案的第 i 列第 j 行 ＝ A 的第 i 列和 B 的第 j 行做內積。m × n 乘 n × p，中間要一樣，答案 m × p',
   form: [{ id: 'a', label: 'A（列用 ; 分開）', value: '1 2; 3 4', size: 16 }, { id: 'b', label: 'B（列用 ; 分開）', value: '5; 6', size: 16 }],
   presets: [{ name: '矩陣乘向量', v: { a: '1 2; 3 4', b: '5; 6' } }, { name: '剛剛的填空', v: { a: '1 0; 2 1', b: '3 1; 0 2' } }, { name: '換順序（對答案）', v: { a: '1 2; 0 1', b: '1 0; 3 1' } }, { name: '不能乘', v: { a: '1 2 3; 4 5 6', b: '1 2 3; 4 5 6' } }],
@@ -1098,7 +1098,7 @@ Labs.reg({
 
 /* ============ 存取時間放大 10 億倍：1 奈秒 → 1 秒（基礎：f-os） ============ */
 Labs.reg({
-  id: 'latency', title: '快慢差多少：1 奈秒放大成 1 秒', subject: 'f', lessons: ['f-os'],
+  id: 'latency', title: '快慢差多少：1 奈秒放大成 1 秒', subject: 'os', lessons: ['f-os'],
   desc: '暫存器、記憶體、SSD、硬碟一次存取的時間差好幾個數量級；把 1 奈秒當 1 秒，就看得出差多少',
   form: [{ id: 'a', label: '左邊：哪一層 幾次', value: '暫存器 100', size: 12 }, { id: 'b', label: '右邊：哪一層 幾次', value: '記憶體 1', size: 12 }],
   presets: [{ name: '例題（對答案）', v: { a: '記憶體 1000', b: '硬碟 1' } }, { name: 'SSD 和硬碟', v: { a: 'SSD 10', b: '硬碟 1' } }, { name: '暫存器和記憶體', v: { a: '暫存器 100', b: '記憶體 1' } }],

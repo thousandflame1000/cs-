@@ -939,8 +939,12 @@ function viewLabs() {
 function viewLab(id) {
   const lab = Labs.get(id);
   if (!lab) { viewLabs(); return; }
-  main().innerHTML = `<header class="page-head" style="--sc:var(--s-${lab.subject})"><div class="eyebrow subj-eb"><a href="#lab">動畫實驗室</a>｜${esc(SUBJ[lab.subject].name)}</div><h1>${esc(lab.title)}</h1><p class="lede">${esc(lab.desc)}</p></header><div id="labHost"></div>
-  ${lab.lessons ? `<p class="muted">相關章節：${lab.lessons.map(chapterChip).join(' ')}</p>` : ''}`;
+  // 放了這個實驗的知識點（照學習順序）：從總覽進來的人可以回到它被教的地方
+  const G = DATA.kp || {}, used = (G.order || []).filter(k => ((G.nodes || {})[k]?.items || []).some(x => x.t === 'lab' && x.id === id));
+  const chips = (lab.lessons || []).map(chapterChip).filter(Boolean);
+  main().innerHTML = `<header class="page-head" style="--sc:var(--s-${lab.subject})"><div class="eyebrow subj-eb"><a href="#lab">動畫實驗室</a>｜${esc((SUBJ[lab.subject] || {}).name || '')}</div><h1>${esc(lab.title)}</h1><p class="lede">${esc(lab.desc)}</p></header><div id="labHost"></div>
+  ${used.length ? `<p class="muted">用在這些知識點：${used.map(k => `<a class="chip" href="#k/${encodeURIComponent(k)}">${esc(G.nodes[k].title || k)}</a>`).join(' ')}</p>` : ''}
+  ${chips.length ? `<p class="muted">相關章節：${chips.join(' ')}</p>` : ''}`;
   Labs.mount(id, $('#labHost'), '', true);
   const L = S.day(); if (!L.labs.includes(id)) { L.labs.push(id); S.save(); }
 }

@@ -76,10 +76,17 @@ def main():
     info['H6_缺項統計'] = dict(miss)
     # @玩 引用的實驗室要真的存在（web/js/labs*.js 裡的 id）
     labids, LF, LP = set(), {}, {}   # 實驗室 id → 表單欄位、預設名稱
+    bsrc = io.open(cu.C('build.py'), encoding='utf-8').read()
+    subj = set(re.findall(r"dict\(id='(\w+)'|\{'id': '(\w+)'|\"id\": \"(\w+)\"", bsrc[bsrc.index('SUBJECTS = ['):bsrc.index('SUBJECTS = [') + 20000].split('\n]')[0]))
+    subj = {x for t in subj for x in t if x}
     for fn in os.listdir(cu.C('web', 'js')):
         if fn.startswith('labs') and fn.endswith('.js'):
             src = io.open(cu.C('web', 'js', fn), encoding='utf-8').read()
             labids |= set(re.findall(r"^\s*id: '([\w-]+)', title:", src, flags=re.M))
+            # 實驗室總覽按 DATA.subjects 分組：subject 不在清單裡的實驗，總覽看不到、也沒有科目顏色
+            for lid, sb in re.findall(r"^\s*id: '([\w-]+)', title: '[^']*', subject: '(\w+)'", src, flags=re.M):
+                if subj and sb not in subj:
+                    V['H6'].append(f'實驗室 {lid} 的 subject「{sb}」不在科目清單（{"、".join(sorted(subj))}）')
             for m in re.finditer(r"^\s*id: '([\w-]+)', title:", src, flags=re.M):
                 nx = src.find('Labs.reg(', m.end()); seg = src[m.end(): nx if nx > 0 else len(src)]
                 fm = re.search(r"form: \[(.*?)\],\s*\n?\s*(presets|build|custom|render)", seg, re.S)

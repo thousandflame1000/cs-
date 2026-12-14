@@ -2318,3 +2318,4 @@ svg.lm .lm-cell.miss circle { fill: none; stroke: var(--bad); stroke-dasharray: 
 /* 存取時間（latency） */
 svg.lm.latency .lt-n { font: 700 13px var(--f-body); fill: var(--ink); }
 svg.lm.latency .lt-h { font: 600 12px var(--f-body); fill: var(--ink-2); }
+.lab-form textarea { font: 13.5px/1.5 var(--f-mono); tab-size: 4; }   /* 程式碼、邊的清單：等寬才對得齊 */

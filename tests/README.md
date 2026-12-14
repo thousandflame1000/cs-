@@ -30,6 +30,7 @@ cd ../tests && for t in selftest katex_errors raw_math mobile_overflow secquiz_p
 | lesson_video_play.js | 教材頁以影片＋互動為主：有新版影片就播 mp4、影片下面是自動播放的「動手玩」、正文不重複實驗室入口；沒有新影片的章仍用即時畫面 | `video:true`、`route` 為 看影片 → 動手玩 → …、`dupEmbeds:0`、`lab mounted: true form folded: true` |
 | ui_shell.js | 介面規格 U1–U7、U9（課程規格.md）：4 個主入口、兩下到每一頁、搜尋、目前頁標示、上課頁只展開目前這一步、考試筆記抽屜、「下一步」不蓋內容。**要用 `python3 server.py --port 8765 --no-browser` 跑（要有學生進度）**，`PORT=8765` | `合計違規 0` |
 | stars_merge.js | 星等／默寫搬家與多裝置合併 | `[2, true, 1, '{"ds-sort":3,"al-dp":1}', 5]` |
+| labs_pages.js | 每個互動實驗：總覽列得出（subject 在科目清單裡）、單頁 `#lab-<id>` 不出錯、至少一個知識點放了它、每個預設都能 build 和 render | `實驗 N 個，問題 0 個` |
 
 `PORT` 環境變數可以改伺服器埠號。
 
