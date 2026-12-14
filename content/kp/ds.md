@@ -1264,16 +1264,16 @@ mins: 40
 goal: 會手動做 Lomuto partition；知道最壞 $\Theta(n^2)$ 的成因；會用「兩個元素被比較的機率」算期望比較次數
 ---
 > [!先記住]
-> **快速排序**：挑一個基準（pivot），**partition** 成「≤ pivot｜pivot｜> pivot」，pivot 就到了最後的位置，兩邊再各自遞迴。切得平均時 $\Theta(n\lg n)$；每次都切到最邊邊（例如已經排好、又拿最後一個當 pivot）就是 $\Theta(n^2)$。隨機挑 pivot，期望 $O(n\lg n)$。
+> **快速排序**：挑一個基準（pivot），**partition** 成「≤ pivot｜pivot｜> pivot」，pivot 就到了最後的位置，兩邊再各自遞迴。切得平均是 $\Theta(n\lg n)$，每次切到最邊邊是 $\Theta(n^2)$。
 
 ```fig
 array
 row 開始: 2 8 7 1 3 5 6 4*
 row partition 後: 2 1 3 4* 7 5 6 8
-cap: 拿最後一個 4 當 pivot：partition 後左段都 ≤ 4、右段都 > 4，4 已經在排好後的位置；左右兩段再各自遞迴
+cap: 最後一個 4 當 pivot：左段都 ≤ 4、右段都 > 4，4 已經到排好後的位置
 ```
 
-**Partition**（Lomuto 版，CLRS 用的）：以最後一個元素當 pivot $x$，由左往右掃，維持「左段都 $\le x$、中段都 $>x$」，掃完把 pivot 換到兩段中間。
+**Partition**（Lomuto 版，CLRS 用的）：最後一個當 pivot $x$，由左往右掃，維持「左段 $\le x$、中段 $>x$」，掃完把 pivot 換到中間。
 
 ```
 x = A[r]; i = p - 1;

@@ -267,7 +267,7 @@ async function walkKP(pg, k, wide, firstWrong) {
     const order = await pg.evaluate(() => KP.ORDER);
     const from = w === 390 ? FROM : 0;
     if (from) await pg.evaluate(f => { const y = D.add(D.today(), -3); KP.ORDER.slice(0, f).forEach(k => { (S.st.kp = S.st.kp || {})[k] = { done: y, stage: 'done', att: [], res: {}, i: 999 }; }); S.save(); }, from);
-    for (let i = from; i < Math.min(n, order.length); i++) {
+    for (let i = from; i < Math.min(from + n, order.length); i++) {   // 從第 from+1 個開始，走 n 個
       const ok = await walkKP(pg, order[i], wide, i % 3 === 0);
       if (!ok) break;
     }
@@ -293,6 +293,7 @@ async function walkKP(pg, k, wide, firstWrong) {
       if (a3.first !== 'blurt') bad('A3', `隔天第一件事是 ${a3.first}，不是回想`);
       if (!same) bad('H11', `回想的點 ${a3.rec.length} 個 ≠ 昨天學會的 ${a3.done.length} 個`);
       // 回想的題目只能出自昨天學會的點
+      if (!a3.done.length) { bad('A3', '這一天沒有學會任何知識點，回想沒東西可出（往上看 A2／H 開頭的違規：走查卡在哪）'); A.A3 = false; await pg.close(); continue; }
       await pg.evaluate(() => { blurtDialog(); }); await wait(pg, 300);
       await pg.click('.modal [data-ok]'); await wait(pg, 400);
       const rq = await pg.evaluate(() => (Practice.sess ? Practice.sess.ids : []).map(id => (QBANK.get(id) || {}).kp));

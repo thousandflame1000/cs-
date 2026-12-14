@@ -4161,3 +4161,77 @@ Labs.reg({
       + `<p class="lm-cap">藍：這一拍　紅：出事　劃掉：清掉　綠：處理程式</p>`;
   },
 });
+
+/* ============ 內積與夾角（線代：la-ortho#1） ============ */
+const DT = {
+  vec(s) {
+    const a = String(s).trim().replace(/[()]/g, '').split(/[\s,，]+/).filter(Boolean).map(Number);
+    if (a.length !== 2 || a.some(x => !Number.isFinite(x))) throw new Error('向量寫成 2,1');
+    if (a.every(x => x === 0)) throw new Error('不要零向量');
+    if (a.some(x => Math.abs(x) > 9)) throw new Error('分量在 −9～9 之間');
+    return a;
+  },
+  f: x => (Math.abs(x) < 1e-9 ? '0' : LM.fmt(x, 2)).replace('-', '−'),
+  v: a => `(${a.map(x => DT.f(x)).join(', ')})`,
+};
+Labs.reg({
+  id: 'dot', title: '內積：同方向多少、垂直就是 0', subject: 'la', lessons: ['la-ortho'],
+  desc: 'u·v = |u||v|cosθ：v 在 u 方向的影子長，再乘 |u|。銳角是正、垂直是 0、鈍角是負；影子不會比 v 長，這就是 Cauchy–Schwarz',
+  form: [{ id: 'u', label: 'u', value: '2,1', size: 6 }, { id: 'v', label: 'v', value: '-1,2', size: 6 }],
+  presets: [
+    { name: '圖上的：垂直', v: { u: '2,1', v: '-1,2' } },
+    { name: '銳角', v: { u: '3,1', v: '1,2' } },
+    { name: '鈍角', v: { u: '2,1', v: '-2,1' } },
+    { name: '平行：等號成立', v: { u: '1,2', v: '2,4' } },
+  ],
+  build(v) {
+    const u = DT.vec(v.u), v0 = DT.vec(v.v), f = DT.f, F = [];
+    const dot = (a, b) => a[0] * b[0] + a[1] * b[1], len = a => Math.hypot(a[0], a[1]);
+    const lu = len(u), lv = len(v0), d = dot(u, v0), c = Math.max(-1, Math.min(1, d / (lu * lv))), th = Math.acos(c) * 180 / Math.PI;
+    const lim = Math.ceil(Math.max(lu, lv) * 1.15), base = { u, lu, lv, lim };
+    const pf = x => (x < 0 ? `(${f(x)})` : f(x));
+    const sign = (x, cc) => (Math.abs(x) < 1e-9 ? '是 0：垂直' : Math.abs(Math.abs(cc) - 1) < 1e-9 ? (x > 0 ? '是正的：同方向' : '是負的：反方向') : x > 0 ? '是正的：銳角' : '是負的：鈍角');
+    const kind = (x, k) => (k === 0 ? '同方向' : k === 6 ? '反方向' : Math.abs(x) < 1e-9 ? '垂直' : x > 0 ? '銳角，正的' : '鈍角，負的');
+    F.push({ ...base, v: v0, show: 0, tag: '開始', note: `u = ${DT.v(u)}，v = ${DT.v(v0)}。先照公式算，再把 v 轉一圈看內積怎麼變。` });
+    F.push({ ...base, v: v0, show: 1, tag: `u·v = ${f(d)}`, note: `內積：對應的分量相乘再加起來。u·v = ${pf(u[0])}×${pf(v0[0])} + ${pf(u[1])}×${pf(v0[1])} = ${f(d)}。` });
+    F.push({ ...base, v: v0, show: 2, tag: '長度', note: `長度：|u| = √(${pf(u[0])}² + ${pf(u[1])}²) = ${f(lu)}，|v| = √(${pf(v0[0])}² + ${pf(v0[1])}²) = ${f(lv)}。` });
+    F.push({ ...base, v: v0, show: 3, tag: `θ ≈ ${f(th)}°`, note: `夾角：cosθ = u·v ÷ (|u||v|) = ${f(d)} ÷ ${f(lu * lv)} = ${f(c)}，θ ≈ ${f(th)}°。內積${sign(d, c)}。` });
+    const sh = d / lu, eq = Math.abs(Math.abs(c) - 1) < 1e-9;
+    F.push({ ...base, v: v0, show: 4, tag: `影子 ${f(sh)}`, note: `影子：v 在 u 方向的影子（藍色粗線）長 u·v ÷ |u| = ${f(sh)}${sh < -1e-9 ? '，負號表示落在 u 的反方向' : ''}。影子不會比 v 長：|${f(sh)}| ≤ ${f(lv)}，兩邊乘 |u| 就是 Cauchy–Schwarz：|u·v| ≤ |u||v|${eq ? '。這裡剛好相等：u、v 平行' : ''}。` });
+    const a0 = Math.atan2(u[1], u[0]);
+    for (let k = 0; k <= 6; k++) {
+      const a = a0 + k * Math.PI / 6, vv = [lv * Math.cos(a), lv * Math.sin(a)], cc = Math.cos(k * Math.PI / 6), dd = lu * lv * cc;
+      F.push({ ...base, v: vv, show: 4, turn: k * 30, tag: `${k * 30}°：${f(dd)}`,
+        note: `v 長度不變，轉到跟 u 夾 ${k * 30}°：u·v = |u||v|cos${k * 30}° = ${f(dd)}，${kind(dd, k)}。${k === 0 ? '同方向最大，等於 |u||v|。' : k === 6 ? '反方向最小，等於 −|u||v|。' : ''}` });
+    }
+    F.push({ ...base, v: v0, show: 4, done: true, tag: `u·v = ${f(d)}`, note: `內積就是「影子長 × |u|」：夾角小於 90° 是正，剛好 90° 是 0（正交），大於 90° 是負；最大是 |u||v|、最小是 −|u||v|。` });
+    return F;
+  },
+  render(f, st) {
+    const S = 260, P = 18, sc = (S - 2 * P) / (2 * f.lim), X = x => P + (x + f.lim) * sc, Y = y => P + (f.lim - y) * sc;
+    let b = '<defs>' + ['u', 'v'].map(k => `<marker id="dt-${k}" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" class="dt-m${k}"/></marker>`).join('') + '</defs>';
+    if (f.lim <= 8) for (let i = -f.lim; i <= f.lim; i++) b += `<line class="dt-g" x1="${X(i)}" y1="${Y(-f.lim)}" x2="${X(i)}" y2="${Y(f.lim)}"/><line class="dt-g" x1="${X(-f.lim)}" y1="${Y(i)}" x2="${X(f.lim)}" y2="${Y(i)}"/>`;
+    b += `<line class="dt-ax" x1="${X(-f.lim)}" y1="${Y(0)}" x2="${X(f.lim)}" y2="${Y(0)}"/><line class="dt-ax" x1="${X(0)}" y1="${Y(-f.lim)}" x2="${X(0)}" y2="${Y(f.lim)}"/>`;
+    const u = f.u, v = f.v, t = (u[0] * v[0] + u[1] * v[1]) / (f.lu * f.lu), p = [u[0] * t, u[1] * t];
+    if (f.show >= 4) {
+      const k = f.lim * 1.5 / f.lu;
+      b += `<line class="dt-ln" x1="${X(-u[0] * k)}" y1="${Y(-u[1] * k)}" x2="${X(u[0] * k)}" y2="${Y(u[1] * k)}"/>`;
+      b += `<line class="dt-drop" x1="${X(v[0])}" y1="${Y(v[1])}" x2="${X(p[0])}" y2="${Y(p[1])}"/>`;
+      b += `<line class="dt-sh" x1="${X(0)}" y1="${Y(0)}" x2="${X(p[0])}" y2="${Y(p[1])}"/>`;
+    }
+    if (f.show >= 3) {
+      const r = 22, a1 = Math.atan2(u[1], u[0]), a2 = Math.atan2(v[1], v[0]);
+      let da = a2 - a1; while (da > Math.PI) da -= 2 * Math.PI; while (da < -Math.PI) da += 2 * Math.PI;
+      const ex = X(0) + r * Math.cos(a1 + da), ey = Y(0) - r * Math.sin(a1 + da);
+      if (Math.abs(da) > 1e-6) b += `<path class="dt-arc" d="M${X(0) + r * Math.cos(a1)},${Y(0) - r * Math.sin(a1)} A${r},${r} 0 0 ${da > 0 ? 0 : 1} ${ex},${ey}"/>`;
+    }
+    b += `<line class="dt-u" x1="${X(0)}" y1="${Y(0)}" x2="${X(u[0])}" y2="${Y(u[1])}" marker-end="url(#dt-u)"/>`;
+    b += `<line class="dt-v" x1="${X(0)}" y1="${Y(0)}" x2="${X(v[0])}" y2="${Y(v[1])}" marker-end="url(#dt-v)"/>`;
+    const lab = (a, s, cls) => { const L = Math.hypot(a[0], a[1]) || 1; return LM.text(X(a[0]) + a[0] / L * 13, Y(a[1]) - a[1] / L * 13 + 4, s, cls); };
+    b += lab(u, 'u', 'dt-tu') + lab(v, 'v', 'dt-tv');
+    const d = u[0] * v[0] + u[1] * v[1];
+    st.innerHTML = LM.W(S, S, b, 'dt')
+      + `<p class="lm-cap">u·v = <b>${DT.f(d)}</b>　|u||v| = <b>${DT.f(f.lu * f.lv)}</b>${f.turn != null ? `　夾角 <b>${f.turn}°</b>` : ''}</p>`
+      + `<p class="lm-cap">黑：u　藍：v　藍粗線：v 在 u 方向的影子</p>`;
+  },
+});
