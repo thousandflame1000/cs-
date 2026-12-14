@@ -1523,3 +1523,120 @@ Labs.reg({
     st.innerHTML = LM.W(Math.max(200, Wd), 44 + maxD * dy, e + s) + `<p class="lm-cap">兩圈：字的結尾　藍：走過的路　藍虛線：新長的　綠：查到　紅：走不下去</p>`;
   },
 });
+
+/* ============ 圖著色（離散：dm-graph#5） ============
+   著色的顏色本身就是內容：第 1～5 色用青、粉、金、紫、橘（刻意避開藍綠紅，那三個留給「現在／答案／錯」），點裡也寫色號。藍框＝現在塗的點。 */
+const CG = {
+  g: {
+    path3: { nm: '路徑 a–b–c', V: ['a', 'b', 'c'], P: [[0, .5], [1, .5], [2, .5]], E: 'a-b b-c', f: ['樹：k(k−1)^(n−1)', k => k * (k - 1) ** 2] },
+    tri: { nm: '三角形 K₃', V: ['1', '2', '3'], P: [[0, 1], [1, 1], [.5, .13]], E: '1-2 2-3 3-1', f: ['K₃：k(k−1)(k−2)', k => k * (k - 1) * (k - 2)] },
+    sq: { nm: '正方形 C₄', V: ['a', 'b', 'c', 'd'], P: [[0, 0], [1, 0], [1, 1], [0, 1]], E: 'a-b b-c c-d d-a', f: ['環：(k−1)⁴ + (k−1)', k => (k - 1) ** 4 + (k - 1)] },
+    c5: { nm: '五邊形 C₅', V: ['1', '2', '3', '4', '5'], P: [[.5, 0], [1, .36], [.81, .95], [.19, .95], [0, .36]], E: '1-2 2-3 3-4 4-5 5-1', f: ['環：(k−1)⁵ − (k−1)', k => (k - 1) ** 5 - (k - 1)] },
+    k4: { nm: 'K₄（畫成平面）', V: ['1', '2', '3', '4'], P: [[.5, 0], [0, .9], [1, .9], [.5, .6]], E: '1-2 1-3 2-3 1-4 2-4 3-4', f: ['K₄：k(k−1)(k−2)(k−3)', k => k * (k - 1) * (k - 2) * (k - 3)] },
+    crown: { nm: '二分圖（皇冠）', V: ['a1', 'b1', 'a2', 'b2', 'a3', 'b3'], P: [[0, 0], [0, 1], [1, 0], [1, 1], [2, 0], [2, 1]], E: 'a1-b2 a1-b3 a2-b1 a2-b3 a3-b1 a3-b2' },
+    wheel: { nm: '輪子（中心＋五邊形）', V: ['0', '1', '2', '3', '4', '5'], P: [[.5, .5], [.5, 0], [1, .36], [.81, .95], [.19, .95], [0, .36]], E: '0-1 0-2 0-3 0-4 0-5 1-2 2-3 3-4 4-5 5-1' },
+  },
+  get(id) { const G = CG.g[id]; if (!G) throw new Error('沒有這個圖'); const n = G.V.length, ix = Object.fromEntries(G.V.map((v, i) => [v, i])), E = G.E.split(' ').map(e => e.split('-').map(v => ix[v])), A = G.V.map(() => []); E.forEach(([u, v]) => { A[u].push(v); A[v].push(u); }); return Object.assign({}, G, { n, E, A, ix }); },
+  all(G, k) { const out = [], c = Array(G.n).fill(0); (function go(i) { if (i === G.n) { out.push(c.slice()); return; } for (let x = 1; x <= k; x++) if (G.A[i].every(j => j > i || c[j] !== x)) { c[i] = x; go(i + 1); } c[i] = 0; })(0); return out; },
+  chi(G) { for (let k = 1; k <= G.n; k++) { let ok = false; const c = Array(G.n).fill(0); (function go(i) { if (ok) return; if (i === G.n) { ok = true; return; } for (let x = 1; x <= k && !ok; x++) if (G.A[i].every(j => j > i || c[j] !== x)) { c[i] = x; go(i + 1); } })(0); if (ok) return k; } return G.n; },
+  omega(G) { let b = 1; for (let m = 1; m < 1 << G.n; m++) { const S = [...Array(G.n).keys()].filter(i => m >> i & 1); if (S.length > b && S.every((u, i) => S.slice(i + 1).every(v => G.A[u].includes(v)))) b = S.length; } return b; },
+  svg(G, col, opt = {}) {
+    const s = opt.s || 110, r = opt.r || 16, xs = G.P.map(p => p[0]), W = (Math.max(...xs)) * s + 2 * r + 8, H = Math.max(...G.P.map(p => p[1])) * s + 2 * r + 8, X = i => r + 4 + G.P[i][0] * s, Y = i => r + 4 + G.P[i][1] * s;
+    let e = G.E.map(([u, v]) => LM.line(X(u), Y(u), X(v), Y(v), 'cg-e')).join('');
+    G.V.forEach((v, i) => { const c = col[i]; e += `<circle class="cg-n${c ? ' cl-' + c : ''}${i === opt.cur ? ' cur' : ''}${opt.nb && opt.nb.includes(i) ? ' nb' : ''}" cx="${X(i)}" cy="${Y(i)}" r="${r}"/>` + (opt.tiny ? '' : LM.text(X(i), Y(i) + 5, c ? c : v, 'cg-t')) + (opt.tiny || !c ? '' : LM.text(X(i) + r + 2, Y(i) - r + 6, v, 'cg-v', 'start')); });
+    return opt.tiny ? `<svg class="lm cg-th" viewBox="0 0 ${W} ${H}" width="${W * .42}" height="${H * .42}">${e}</svg>` : LM.W(W + 14, H, e);
+  },
+};
+Labs.reg({
+  id: 'color', title: '圖著色：相鄰不同色，最少幾色、有幾種塗法', subject: 'dm', lessons: ['dm-graph'],
+  desc: '貪婪著色：照順序，每個點塗鄰居沒用過的最小色號，最多用 Δ+1 色，但不一定最少。數塗法：把所有 k 色著色列出來，個數就是色多項式 P(G, k)',
+  form: [{ id: 'mode', label: '做什麼', type: 'select', value: 'greedy', options: [['greedy', '貪婪著色（照順序塗）'], ['count', '列出所有 k 色塗法']] },
+    { id: 'g', label: '圖', type: 'select', value: 'tri', options: Object.entries(CG.g).map(([k, g]) => [k, g.nm]) }, { id: 'k', label: '幾種顏色（列塗法用）', type: 'number', value: '3', size: 3 }],
+  presets: [{ name: '三角形要 3 色', v: { mode: 'greedy', g: 'tri' } }, { name: '正方形 2 色就夠', v: { mode: 'greedy', g: 'sq' } }, { name: 'K₄ 是平面圖（剛剛的選擇）', v: { mode: 'greedy', g: 'k4' } },
+    { name: '順序不好：二分圖用了 3 色', v: { mode: 'greedy', g: 'crown' } }, { name: '路徑 4 色（對答案）', v: { mode: 'count', g: 'path3', k: '4' } },
+    { name: 'K₃ 代 k=3（剛剛的寫題）', v: { mode: 'count', g: 'tri', k: '3' } }, { name: '正方形 3 色（例題）', v: { mode: 'count', g: 'sq', k: '3' } }],
+  build(v) {
+    const G = CG.get(v.g), F = [];
+    if (v.mode === 'count') {
+      const k = Math.floor(+v.k); if (!(k >= 1 && k <= 5)) throw new Error('顏色 1 到 5 種');
+      const all = CG.all(G, k), by = c => all.filter(x => x[0] === c);
+      F.push({ mode: 'count', G, k, list: [], note: `用 ${k} 種顏色塗 ${G.nm}，相鄰不同色，有幾種塗法？一種一種列出來數。先看 ${G.V[0]} 塗哪一色。` });
+      let acc = [];
+      for (let c = 1; c <= k; c++) { const L = by(c); acc = acc.concat(L); F.push({ mode: 'count', G, k, list: acc.slice(), last: L.length, note: `${G.V[0]} 塗第 ${c} 色：${L.length} 種。` + (c === 2 ? `每一色都一樣多（換個顏色名字而已），所以總數 = ${k} × ${L.length}。` : '') }); }
+      F.push({ mode: 'count', G, k, list: all, end: true, note: `共 ${all.length} 種。` + (G.f ? `公式 ${G.f[0]}，代 k = ${k}：${G.f[1](k)}。${G.f[1](k) === all.length ? '一樣。' : ''}` : '') + (all.length === 0 ? `${k} 色不夠：色數比 ${k} 大。` : '') });
+      return F;
+    }
+    const col = Array(G.n).fill(0), Δ = Math.max(...G.A.map(a => a.length)), ω = CG.omega(G), χ = CG.chi(G);
+    F.push({ mode: 'greedy', G, col: col.slice(), note: `照 ${G.V.join('、')} 的順序塗：每個點看鄰居用過哪些色號，挑沒用過的最小號。最大度數 Δ = ${Δ}，所以最多 Δ + 1 = ${Δ + 1} 色。` });
+    for (let i = 0; i < G.n; i++) {
+      const used = [...new Set(G.A[i].map(j => col[j]).filter(Boolean))].sort((a, b) => a - b); let c = 1; while (used.includes(c)) c++; col[i] = c;
+      F.push({ mode: 'greedy', G, col: col.slice(), cur: i, nb: G.A[i], note: `${G.V[i]}：鄰居 ${G.A[i].map(j => G.V[j]).join('、')}` + (used.length ? ` 已經用了第 ${used.join('、')} 色` : ' 都還沒塗') + ` → 塗第 ${c} 色。` });
+    }
+    const m = Math.max(...col);
+    F.push({ mode: 'greedy', G, col: col.slice(), end: true, note: `用了 ${m} 色。下界：最大的兩兩相連的一群有 ${ω} 個點，至少 ${ω} 色；上界 Δ + 1 = ${Δ + 1}。` + (m === χ ? `色數 χ = ${χ}。` : `但其實 χ = ${χ}：貪婪的結果看順序，順序不好就會多用。`) + (v.g === 'k4' ? 'K₄ 畫得平（沒有交叉），卻要 4 色：平面圖不一定 3 色夠，4 色一定夠。' : v.g === 'tri' || v.g === 'c5' ? '奇數環不能 2 色。' : v.g === 'sq' ? '偶數環是二分圖，2 色就夠。' : '') });
+    return F;
+  },
+  render(f, st) {
+    const G = f.G;
+    if (f.mode === 'count') {
+      const MAX = 60, L = f.list.slice(0, MAX), lastFrom = f.last != null ? f.list.length - f.last : -1;
+      const th = L.map((c, i) => `<span class="cg-cell${i >= lastFrom && lastFrom >= 0 ? ' new' : ''}">${CG.svg(G, c, { tiny: true, s: 60, r: 10 })}</span>`).join('');
+      st.innerHTML = `<div class="cg-big">${CG.svg(G, Array(G.n).fill(0))}</div><p class="wp-op">共 <b>${f.list.length}</b> 種${f.list.length > MAX ? `（只畫前 ${MAX} 個）` : ''}</p><div class="cg-grid">${th}</div><p class="lm-cap">色號 1～${f.k}：${[...Array(f.k)].map((_, i) => `<span class="cg-sw cl-${i + 1}"></span>${i + 1}`).join('　')}　藍框：這一步新加的</p>`;
+      return;
+    }
+    st.innerHTML = CG.svg(G, f.col, { cur: f.cur, nb: f.nb }) + `<p class="lm-cap">點裡的數字＝色號（旁邊小字是點的名字）　藍框：現在塗的點　藍虛線：它的鄰居</p>`;
+  },
+});
+
+/* ============ 二項式係數：Pascal 三角形和「挑括號」（離散：dm-counting#2） ============
+   tri：一列一列長出來；藍＝上面那兩個、綠＝它們加起來的那格。pick：(x+y)^n 的每一項＝每個括號挑 x 或 y；綠＝剛好挑 k 個 x 的。 */
+const PSC = { sup: n => String(n).split('').map(d => '⁰¹²³⁴⁵⁶⁷⁸⁹'[d]).join(''), term: (a, b) => (a ? 'x' + (a > 1 ? PSC.sup(a) : '') : '') + (b ? 'y' + (b > 1 ? PSC.sup(b) : '') : '') || '1' };
+Labs.reg({
+  id: 'pascal', title: '二項式係數：上面兩個相加、n 個括號挑 k 個', subject: 'dm', lessons: ['dm-counting'],
+  desc: 'C(n, k) = C(n−1, k−1) + C(n−1, k)：看小明有沒有被選。(x+y)^n 展開時 x^k y^(n−k) 的係數＝n 個括號裡挑 k 個拿 x 的方法數',
+  form: [{ id: 'mode', label: '看什麼', type: 'select', value: 'pick', options: [['pick', '(x+y)^n：每個括號挑 x 或 y'], ['tri', 'Pascal 三角形一列一列長']] },
+    { id: 'n', label: 'n', type: 'number', value: '3', size: 3 }, { id: 'k', label: 'k', type: 'number', value: '2', size: 3 }],
+  presets: [{ name: '(x+y)³ 的 x²y', v: { mode: 'pick', n: '3', k: '2' } }, { name: 'x²y³ 的係數（對答案）', v: { mode: 'pick', n: '5', k: '2' } },
+    { name: '三角形：6 = 3 + 3（上圖）', v: { mode: 'tri', n: '4', k: '2' } }, { name: '三角形：C(7, 3)（剛剛的選擇）', v: { mode: 'tri', n: '7', k: '3' } }],
+  build(v) {
+    const n = Math.floor(+v.n), k = Math.floor(+v.k), F = [];
+    const C = [[1]]; for (let r = 1; r <= Math.max(n, 1); r++) { C.push([]); for (let j = 0; j <= r; j++) C[r].push((C[r - 1][j - 1] || 0) + (C[r - 1][j] || 0)); }
+    if (v.mode === 'tri') {
+      if (!(n >= 1 && n <= 9)) throw new Error('n 從 1 到 9'); if (!(k >= 0 && k <= n)) throw new Error(`k 從 0 到 ${n}`);
+      for (let r = 0; r <= n; r++) F.push({ mode: 'tri', C, rows: r, note: r === 0 ? '最上面一列是 C(0, 0) = 1。每一列頭尾都是 1，中間每格＝左上＋右上。' : `第 ${r} 列：${C[r].join('、')}。` });
+      const inner = k > 0 && k < n;
+      F.push({ mode: 'tri', C, rows: n, t: [n, k], note: inner ? `C(${n}, ${k}) = C(${n - 1}, ${k - 1}) + C(${n - 1}, ${k}) = ${C[n - 1][k - 1]} + ${C[n - 1][k]} = ${C[n][k]}。白話：${n} 人選 ${k} 個，小明被選（剩 ${n - 1} 人選 ${k - 1} 個）＋小明沒被選（剩 ${n - 1} 人選 ${k} 個）。` : `C(${n}, ${k}) 在邊上，就是 1：只有一種選法。` });
+      F.push({ mode: 'tri', C, rows: n, sums: true, end: true, note: `每一列加起來：${C.slice(0, n + 1).map(r => r.reduce((a, b) => a + b, 0)).join('、')}，剛好是 2 的次方。第 ${n} 列的和 = ${n} 個東西所有子集合的個數 = 2${PSC.sup(n)} = ${2 ** n}。` });
+      return F;
+    }
+    if (!(n >= 1 && n <= 5)) throw new Error('n 從 1 到 5（2^n 種挑法要畫得下）'); if (!(k >= 0 && k <= n)) throw new Error(`k 從 0 到 ${n}`);
+    const all = []; for (let m = (1 << n) - 1; m >= 0; m--) { let s = ''; for (let i = n - 1; i >= 0; i--) s += m >> i & 1 ? 'x' : 'y'; all.push(s); }
+    const cx = s => [...s].filter(c => c === 'x').length; all.sort((a, b) => cx(b) - cx(a) || (a < b ? -1 : 1));
+    F.push({ mode: 'pick', n, k, all, show: 0, note: `(x+y)${PSC.sup(n)} = ${Array(n).fill('(x+y)').join('')}。乘開時，每個括號挑 x 或 y 其中一個，乘起來就是一項。` });
+    F.push({ mode: 'pick', n, k, all, show: 1, note: `每個括號 2 種挑法，${n} 個括號共 2${PSC.sup(n)} = ${2 ** n} 種挑法，每一種是一項。照挑了幾個 x 排好。` });
+    F.push({ mode: 'pick', n, k, all, show: 2, note: `挑到剛好 ${k} 個 x（其他 ${n - k} 個是 y）的，乘起來都是 ${PSC.term(k, n - k)}。有 ${C[n][k]} 種（綠）＝從 ${n} 個括號裡挑 ${k} 個拿 x：C(${n}, ${k}) = ${C[n][k]}。這就是係數。` });
+    F.push({ mode: 'pick', n, k, all, show: 3, end: true, note: `每一組的個數：${C[n].join('、')}，就是 Pascal 三角形第 ${n} 列；全部加起來 = 2${PSC.sup(n)} = ${2 ** n}。` });
+    return F;
+  },
+  render(f, st) {
+    if (f.mode === 'tri') {
+      const N = f.C.length - 1, R = f.rows, w = Math.min(40, Math.floor(262 / (N + 1))), W = (N + 1) * w + 78, H = (R + 1) * 34 + 8, cx = (N + 1) * w / 2 + 10;
+      let s = '';
+      for (let r = 0; r <= R; r++) f.C[r].forEach((x, j) => {
+        const X = cx + (j - r / 2) * w, Y = 6 + r * 34, t = f.t, par = t && r === t[0] - 1 && (j === t[1] - 1 || j === t[1]), me = t && r === t[0] && j === t[1];
+        const c = me ? 'on mid' : par ? 'on' : r === R && !t && !f.sums && R > 0 ? 'rd' : '';
+        s += `<g class="lm-cell ${c}"><rect x="${X - w / 2 + 2}" y="${Y}" width="${w - 4}" height="28" rx="6"/></g>` + LM.text(X, Y + 19, x, 'ps-v');
+        if (f.sums && j === r) s += LM.text((N + 1) * w + 30, Y + 19, '= ' + (2 ** r), 'ps-s', 'start');
+      });
+      st.innerHTML = LM.W(W, H, s) + `<p class="lm-cap">${f.t ? '藍：上面那兩格　綠：加起來的那格' : f.sums ? '右邊：這一列的和' : '藍虛線：這一步新長的一列（每格＝左上＋右上）'}</p>`;
+      return;
+    }
+    const cx = s => [...s].filter(c => c === 'x').length;
+    if (!f.show) { st.innerHTML = `<p class="wp-op ps-br">${Array(f.n).fill('(x+y)').join('')}</p>`; return; }
+    const groups = []; for (let m = f.n; m >= 0; m--) groups.push(f.all.filter(s => cx(s) === m));
+    st.innerHTML = `<p class="wp-op ps-br">${Array(f.n).fill('(x+y)').join('')}</p>` + groups.map(g => {
+      const m = cx(g[0]), hit = f.show >= 2 && m === f.k, dim = f.show === 2 && m !== f.k;
+      return `<div class="ps-row${dim ? ' dim' : ''}"><span class="ps-lab">${PSC.term(m, f.n - m)}</span><span class="ps-chips">${g.map(s => `<span class="ps-c${hit ? ' ok' : ''}">${[...s].map(c => c === 'x' ? '<b>x</b>' : '<i>y</i>').join('')}</span>`).join('')}</span>${f.show >= 3 || hit ? `<span class="ps-n">${g.length}</span>` : ''}</div>`;
+    }).join('') + `<p class="lm-cap">每一格＝一種挑法（第 i 個字母＝第 i 個括號挑的）　綠：剛好 ${f.k} 個 x</p>`;
+  },
+});

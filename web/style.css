@@ -2361,3 +2361,30 @@ svg.lm .tr-e.on { stroke: var(--accent); stroke-width: 2.5; }
 svg.lm .tr-e.good { stroke: var(--good); stroke-width: 2.5; }
 svg.lm .tr-ring { fill: none; stroke: var(--ink); stroke-width: 1.5; }
 svg.lm .tr-t { font: 700 14px var(--f-mono); text-anchor: middle; fill: var(--ink); }
+/* color：著色的色號（刻意避開藍＝現在、綠＝答案、紅＝錯） */
+.cl-1 { --cg: var(--s-ds); } .cl-2 { --cg: var(--s-la); } .cl-3 { --cg: var(--s-en); } .cl-4 { --cg: var(--s-os); } .cl-5 { --cg: var(--s-co); }
+svg.lm .cg-e { stroke: var(--ink-2); stroke-width: 2; }
+svg .cg-n { fill: var(--surface); stroke: var(--ink-2); stroke-width: 1.5; }
+svg .cg-n[class*="cl-"] { fill: color-mix(in srgb, var(--cg) 55%, var(--surface)); stroke: var(--cg); stroke-width: 2; }
+svg .cg-n.cur { stroke: var(--accent); stroke-width: 4; }
+svg .cg-n.nb { stroke: var(--accent); stroke-dasharray: 4 3; stroke-width: 2.5; }
+svg.lm .cg-t { font: 700 15px var(--f-mono); text-anchor: middle; fill: var(--ink); }
+svg.lm .cg-v { font: 600 11px var(--f-mono); fill: var(--ink-2); }
+.cg-big { display: flex; justify-content: center; }
+.cg-grid { display: flex; flex-wrap: wrap; gap: 4px; justify-content: center; margin: 4px 0; }
+.cg-cell { border: 1px solid var(--line); border-radius: 6px; padding: 2px; background: var(--surface); line-height: 0; }
+.cg-cell.new { border-color: var(--accent); }
+.cg-th .cg-e { stroke: var(--ink-2); stroke-width: 3; }
+.cg-sw { display: inline-block; width: 11px; height: 11px; border-radius: 50%; background: var(--cg); vertical-align: -1px; margin-right: 3px; }
+/* pascal */
+svg.lm .ps-v { font: 700 14px var(--f-mono); text-anchor: middle; fill: var(--ink); }
+svg.lm .ps-s { font: 600 13px var(--f-mono); fill: var(--ink-2); }
+.ps-br { letter-spacing: .02em; }
+.ps-row { display: flex; align-items: center; gap: 8px; margin: 4px 0; }
+.ps-row.dim { opacity: .35; }
+.ps-lab { flex: 0 0 4.2em; text-align: right; font: 600 .82rem var(--f-mono); color: var(--ink-2); }
+.ps-chips { display: flex; flex-wrap: wrap; gap: 4px; flex: 1; }
+.ps-c { font: .9rem var(--f-mono); padding: 1px 6px; border: 1px solid var(--line); border-radius: 6px; background: var(--surface); }
+.ps-c b { color: var(--ink); } .ps-c i { font-style: normal; color: var(--ink-2); }
+.ps-c.ok { border-color: var(--good); background: color-mix(in srgb, var(--good) 16%, var(--surface)); }
+.ps-n { font: 700 .95rem var(--f-mono); min-width: 1.6em; text-align: right; }

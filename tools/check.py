@@ -98,9 +98,17 @@ def main():
         ids = [x['id'] + ' ' + json.dumps(x.get('p'), sort_keys=True, ensure_ascii=False) for x in ((G['kp'].get(k) or {}).get('items') or []) if x['t'] == 'lab']
         for d in sorted({i for i in ids if ids.count(i) > 1}):
             V['H6'].append(f'{k}：@玩 {d.split(" ")[0]} 用同一組參數放了 {ids.count(d)} 次（多半是重複插入）')
-        for x in ((G['kp'].get(k) or {}).get('items') or []):
+        its = (G['kp'].get(k) or {}).get('items') or []
+        for xi, x in enumerate(its):
             if x['t'] != 'lab':
                 continue
+            # 說明寫「剛剛的選擇／填空／寫題」，那一型的題目要真的在實驗前面（放到題目前面＝先劇透答案）
+            for w in re.findall(r'剛剛的(選擇|填空|寫題|排序)', x['task']):
+                t = {'選擇': 'mc', '填空': 'fill', '寫題': 'write', '排序': 'order'}[w]
+                if not any(y['t'] == t for y in its[:xi]):
+                    V['H6'].append(f'{k}：@玩 {x["id"]} 的說明說「剛剛的{w}」，但這個實驗前面沒有{w}題（實驗放在題目前面會先劇透）')
+            if '對答案' in x['task'] and not any(y['t'] in ('mc', 'fill', 'write', 'order') for y in its[:xi]):
+                V['H6'].append(f'{k}：@玩 {x["id"]} 的說明叫學生「對答案」，但前面沒有任何題目')
             # 網頁用 kv.split('=') 讀參數：值裡的 = 會被截掉，要寫成 %3D
             for kv in x['p'].split():
                 if kv.count('=') > 1:
