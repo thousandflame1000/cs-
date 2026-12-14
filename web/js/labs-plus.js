@@ -990,3 +990,43 @@ Labs.reg({
     st.innerHTML = chips + LM.W(W, gy + gh + 22, s, 'dice') + `<p class="lm-cap">長條：${six ? '擲了幾次才中（1 到 13+）的輪數' : '每一面（1 到 6 點）出現幾次'}，藍＝這一次　折線：到目前的平均（橫軸 1、10、100、1000 次）　虛線：期望值 ${EV}</p>`;
   },
 });
+
+/* ============ 矩陣乘法：左邊的列 × 上面的行（基礎：f-vec） ============
+   排法：B 放在答案的正上方、A 放在答案的左邊，第 i 列、第 j 行剛好對齊答案的 (i, j)。 */
+Labs.reg({
+  id: 'matmul', title: '矩陣乘法：左邊的列和上面的行做內積', subject: 'f', lessons: ['f-vec'],
+  desc: '答案的第 i 列第 j 行 ＝ A 的第 i 列和 B 的第 j 行做內積。m × n 乘 n × p，中間要一樣，答案 m × p',
+  form: [{ id: 'a', label: 'A（列用 ; 分開）', value: '1 2; 3 4', size: 16 }, { id: 'b', label: 'B（列用 ; 分開）', value: '5; 6', size: 16 }],
+  presets: [{ name: '矩陣乘向量', v: { a: '1 2; 3 4', b: '5; 6' } }, { name: '剛剛的填空', v: { a: '1 0; 2 1', b: '3 1; 0 2' } }, { name: '換順序（對答案）', v: { a: '1 2; 0 1', b: '1 0; 3 1' } }, { name: '不能乘', v: { a: '1 2 3; 4 5 6', b: '1 2 3; 4 5 6' } }],
+  build(v) {
+    const M = (t, nm) => { const R = String(t).trim().split(/\s*;\s*/).filter(Boolean).map(r => nums(r)); if (!R.length || R.length > 4 || R.some(r => r.length !== R[0].length) || R[0].length > 4 || !R[0].length) throw new Error(`${nm} 每一列要一樣長，最多 4 × 4`); return R; };
+    const A = M(v.a, 'A'), B = M(v.b, 'B'), m = A.length, n = A[0].length, n2 = B.length, p = B[0].length, F = [], N = LP.n;
+    const mul = (X, Y) => X.map(r => Y[0].map((_, j) => r.reduce((s, x, k) => s + x * Y[k][j], 0)));
+    const sh = `(${m} × ${n})(${n2} × ${p})`;
+    if (n !== n2) { F.push({ A, B, C: null, bad: true, note: `A 是 ${m} × ${n}、B 是 ${n2} × ${p}：${sh} 中間 ${n} 和 ${n2} 不一樣，A 的一列有 ${n} 個數、B 的一行有 ${n2} 個數，配不起來，不能乘。` }); return F; }
+    const C = mul(A, B), done = [];
+    F.push({ A, B, C, done: [], note: `${sh}：中間都是 ${n}，可以乘；答案是外面兩個 ${m} × ${p}。` });
+    for (let i = 0; i < m; i++) for (let j = 0; j < p; j++) {
+      const terms = A[i].map((x, k) => `${N(x)} × ${N(B[k][j])}`).join(' + ');
+      F.push({ A, B, C, done: done.slice(), ci: i, cj: j, note: `第 ${i + 1} 列第 ${j + 1} 行：A 的第 ${i + 1} 列 (${A[i].map(N).join(', ')}) 和 B 的第 ${j + 1} 行 (${B.map(r => N(r[j])).join(', ')}) 做內積：${terms} = ${N(C[i][j])}。` });
+      done.push([i, j]);
+    }
+    let tail;
+    if (p !== m) tail = `反過來 BA 是 (${n2} × ${p})(${m} × ${n})，中間 ${p} 和 ${m} 不一樣，根本不能乘。`;
+    else { const D = mul(B, A), same = JSON.stringify(D) === JSON.stringify(C); tail = `反過來算 BA：${D.map(r => `(${r.map(N).join(', ')})`).join('、')}${D.length === C.length && D[0].length === C[0].length ? (same ? '，這次剛好一樣。' : '，跟 AB 不一樣：矩陣乘法不能交換。') : `，大小都不一樣（${D.length} × ${D[0].length}）。`}`; }
+    F.push({ A, B, C, done, end: true, note: `AB = ${p === 1 ? `(${C.map(r => N(r[0])).join(', ')})（直著寫的向量）` : `${C.map(r => `(${r.map(N).join(', ')})`).join('、')}（一列一列寫）`}。${tail}` });
+    return F;
+  },
+  render(f, st) {
+    const c = 36, A = f.A, B = f.B, m = A.length, n = A[0].length, n2 = B.length, p = B[0].length, gap = 22;
+    const ax = 26, by = 22, cx = ax + n * c + gap, cy = by + n2 * c + gap, W = cx + p * c + 14, H = cy + m * c + 12, N = LP.n;
+    const cell = (x, y, t, cls) => `<g class="lm-cell ${cls}"><rect x="${x + 2}" y="${y + 2}" width="${c - 4}" height="${c - 4}" rx="4"/></g>` + LM.text(x + c / 2, y + c / 2 + 5, t, 'mm-v');
+    let s = '';
+    A.forEach((r, i) => r.forEach((x, k) => s += cell(ax + k * c, cy + i * c, N(x), f.bad ? 'bad' : i === f.ci ? 'on' : '')));
+    B.forEach((r, k) => r.forEach((x, j) => s += cell(cx + j * c, by + k * c, N(x), f.bad ? 'bad' : j === f.cj ? 'on' : '')));
+    if (f.C) f.C.forEach((r, i) => r.forEach((x, j) => { const cur = i === f.ci && j === f.cj, dn = f.end || f.done.some(([a, b]) => a === i && b === j); s += cell(cx + j * c, cy + i * c, cur || dn ? N(x) : '', cur ? 'on' : dn ? 'on mid' : 'mm-empty'); }));
+    s += LM.text(ax - 8, cy + m * c / 2 + 5, 'A', 'mm-n', 'end') + LM.text(cx + p * c / 2, by - 8, 'B', 'mm-n') + LM.text(ax + n * c / 2, cy - 8, `${m} × ${n}`, 'am') + LM.text(cx - 8, by + n2 * c / 2 + 5, `${n2} × ${p}`, 'am', 'end');
+    if (f.ci != null) s += LM.line(ax + n * c + 2, cy + (f.ci + 0.5) * c, cx - 2, cy + (f.ci + 0.5) * c, 'mm-g') + LM.line(cx + (f.cj + 0.5) * c, by + n2 * c + 2, cx + (f.cj + 0.5) * c, cy - 2, 'mm-g');
+    st.innerHTML = LM.W(W, H, s, 'matmul') + `<p class="lm-cap">左下 A、上面 B、右下答案 AB　藍：這一格用到的列和行　綠：算好的格子${f.bad ? '　紅：大小對不上' : ''}</p>`;
+  },
+});

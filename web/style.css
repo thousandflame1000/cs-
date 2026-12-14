@@ -2303,3 +2303,8 @@ svg.lm.dice .lm-ln.dc-ev { stroke: var(--good); stroke-width: 1.6; stroke-dashar
 svg.lm.dice .dc-evt { font: 700 12px var(--f-mono); fill: var(--good); }
 svg.lm.dice .lm-ln.dc-line { fill: none; stroke: var(--accent); stroke-width: 2; opacity: 1; }
 svg.lm.dice .dc-dot { fill: var(--accent); }
+/* 矩陣乘法（matmul） */
+svg.lm.matmul .mm-v { font: 700 15px var(--f-mono); fill: var(--ink); text-anchor: middle; }
+svg.lm.matmul .mm-n { font: italic 700 18px var(--f-body); fill: var(--ink); }
+svg.lm.matmul .lm-cell.mm-empty rect { fill: none; stroke-dasharray: 3 3; }
+svg.lm.matmul .lm-ln.mm-g { stroke: var(--accent); stroke-width: 1.6; stroke-dasharray: 3 3; opacity: .8; }
