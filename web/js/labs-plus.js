@@ -1095,3 +1095,43 @@ Labs.reg({
     st.innerHTML = LM.W(360, H + 6, s, 'func') + `<p class="lm-cap">藍：正在檢查的　紅：出問題（一個射兩支、沒射、或撞在一起）　紅虛線：沒人射到　綠：雙射</p>`;
   },
 });
+
+/* ============ 存取時間放大 10 億倍：1 奈秒 → 1 秒（基礎：f-os） ============ */
+Labs.reg({
+  id: 'latency', title: '快慢差多少：1 奈秒放大成 1 秒', subject: 'f', lessons: ['f-os'],
+  desc: '暫存器、記憶體、SSD、硬碟一次存取的時間差好幾個數量級；把 1 奈秒當 1 秒，就看得出差多少',
+  form: [{ id: 'a', label: '左邊：哪一層 幾次', value: '暫存器 100', size: 12 }, { id: 'b', label: '右邊：哪一層 幾次', value: '記憶體 1', size: 12 }],
+  presets: [{ name: '例題（對答案）', v: { a: '記憶體 1000', b: '硬碟 1' } }, { name: 'SSD 和硬碟', v: { a: 'SSD 10', b: '硬碟 1' } }, { name: '暫存器和記憶體', v: { a: '暫存器 100', b: '記憶體 1' } }],
+  build(v) {
+    const L = [['暫存器', 0.5, '不到 1 奈秒'], ['記憶體', 100, '約 100 奈秒'], ['SSD', 1e5, '約 0.1 毫秒'], ['硬碟', 1e7, '約 10 毫秒']];
+    const hum = ns => { const s = ns; return s < 1 ? '不到 1 秒' : s < 60 ? `${Math.round(s)} 秒` : s < 3600 ? `${Math.round(s / 6) / 10} 分鐘` : s < 86400 ? `${Math.round(s / 360) / 10} 小時` : s < 86400 * 60 ? `${Math.round(s / 8640) / 10} 天` : s < 86400 * 365 * 2 ? `${Math.round(s / (86400 * 3)) / 10} 個月` : `${Math.round(s / (86400 * 36.5)) / 10} 年`; };
+    const real = ns => ns < 1000 ? `${+ns.toPrecision(3)} 奈秒` : ns < 1e5 ? `${+(ns / 1e3).toPrecision(3)} 微秒` : ns < 1e9 ? `${+(ns / 1e6).toPrecision(3)} 毫秒` : `${+(ns / 1e9).toPrecision(3)} 秒`;
+    const P = t => { const m = String(t).trim().match(/^(\S+)\s+(\d+)$/); const l = m && L.find(x => x[0].toLowerCase() === m[1].toLowerCase()); if (!l) throw new Error('寫成「記憶體 1000」：哪一層（暫存器、記憶體、SSD、硬碟）＋次數'); const n = +m[2]; if (!(n >= 1 && n <= 1e9)) throw new Error('次數 1 到 10 億'); return { nm: l[0], n, ns: l[1] * n }; };
+    const a = P(v.a), b = P(v.b), F = [], base = { L };
+    F.push(Object.assign({ k: 0, note: '把時間放大 10 億倍：1 奈秒變成 1 秒。看每一層拿一次資料要多久。' }, base));
+    const how = ['伸手拿桌上的筆', '走去冰箱拿飲料再走回來', '搭車去外縣市出差一趟', '出國住上好幾個月'];
+    L.forEach(([nm, ns, txt], i) => F.push(Object.assign({ k: i + 1, note: `${nm}：${txt}，放大後${hum(ns).startsWith('不到') ? '' : '要 '}${hum(ns)}，像${how[i]}。` }, base)));
+    const r = a.ns / b.ns, cmp = r < 1 ? `左邊快 ${+(1 / r).toPrecision(3)} 倍` : r > 1 ? `右邊快 ${+r.toPrecision(3)} 倍` : '一樣快';
+    F.push(Object.assign({ k: 4, a, b, note: `比一比：${a.nm} ${a.n} 次 = ${real(a.ns)}；${b.nm} ${b.n} 次 = ${real(b.ns)}。${cmp}。` }, base));
+    F.push(Object.assign({ k: 4, a, b, end: true, note: `${r < 1 ? `${a.nm}做 ${a.n} 次還比${b.nm}做 ${b.n} 次快` : r > 1 ? `${b.nm}做 ${b.n} 次還比${a.nm}做 ${a.n} 次快` : `${a.nm}做 ${a.n} 次剛好等於${b.nm}做 ${b.n} 次`}：慢的那一層差太多，所以電腦設計拚命躲開它（快取、把常用的資料留在記憶體）。` }, base));
+    return F;
+  },
+  render(f, st) {
+    const W = 360, x0 = 108, bw = W - x0 - 12, lo = -1, hi = 8, X = ns => x0 + (Math.log10(ns) - lo) / (hi - lo) * bw, rh = 34;
+    const hum = ns => ns < 1 ? '< 1 秒' : ns < 60 ? `${Math.round(ns)} 秒` : ns < 3600 ? `${Math.round(ns / 6) / 10} 分` : ns < 86400 ? `${Math.round(ns / 360) / 10} 時` : ns < 86400 * 60 ? `${Math.round(ns / 8640) / 10} 天` : ns < 86400 * 730 ? `${Math.round(ns / 259200) / 10} 月` : `${Math.round(ns / 3153600) / 10} 年`;
+    let s = '', y = 10;
+    f.L.forEach(([nm, ns], i) => {
+      if (i >= f.k && !f.a) return;
+      const on = i === f.k - 1 && !f.a;
+      s += LM.text(x0 - 8, y + 21, nm, 'lt-n', 'end') + `<g class="lm-cell ${on ? 'on' : f.a ? 'off' : 'on mid'}"><rect x="${x0}" y="${y + 6}" width="${Math.max(3, X(ns) - x0)}" height="20" rx="3"/></g>` + LM.text(Math.min(X(ns) + 6, W - 4), y + 21, hum(ns), 'lt-h', X(ns) + 60 > W ? 'end' : 'start');
+      y += rh;
+    });
+    if (f.a) {
+      y += 8; s += LM.line(x0, y, W - 12, y, 'grid'); y += 8;
+      [f.a, f.b].forEach((q, i) => { const win = (i === 0) === (f.a.ns <= f.b.ns); s += LM.text(x0 - 8, y + 21, `${q.nm} ${q.n} 次`, 'lt-n', 'end') + `<g class="lm-cell ${win ? 'on mid' : ''}"><rect x="${x0}" y="${y + 6}" width="${Math.max(3, X(q.ns) - x0)}" height="20" rx="3"/></g>` + LM.text(Math.min(X(q.ns) + 6, W - 4), y + 21, hum(q.ns), 'lt-h', X(q.ns) + 60 > W ? 'end' : 'start'); y += rh; });
+    }
+    const ticks = [[1, '1 奈秒'], [1e3, '1 微秒'], [1e6, '1 毫秒']];
+    ticks.forEach(([t, lb]) => s += `<line x1="${X(t)}" y1="6" x2="${X(t)}" y2="${y + 2}" class="lm-ln grid"/>` + LM.text(X(t), y + 16, lb, 'am'));
+    st.innerHTML = LM.W(W, y + 24, s, 'latency') + `<p class="lm-cap">長條長度是對數刻度（每一格差 1000 倍）　右邊的字：放大 10 億倍後的時間${f.a ? '　綠：比較快的一邊' : '　藍：這一層'}</p>`;
+  },
+});

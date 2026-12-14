@@ -2315,3 +2315,6 @@ svg.lm .lm-cell.miss circle { fill: none; stroke: var(--bad); stroke-dasharray: 
 .fn-all { display: flex; flex-wrap: wrap; gap: 5px; justify-content: center; max-width: 520px; margin: 0 auto; }
 .fn-all .lm-bit.fn-c { width: auto; min-width: 34px; padding: 0 5px; font: 600 13px var(--f-mono); letter-spacing: .08em; }
 .fn-all .lm-bit.fn-off { opacity: .35; }
+/* 存取時間（latency） */
+svg.lm.latency .lt-n { font: 700 13px var(--f-body); fill: var(--ink); }
+svg.lm.latency .lt-h { font: 600 12px var(--f-body); fill: var(--ink-2); }
