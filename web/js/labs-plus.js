@@ -5082,3 +5082,123 @@ Labs.reg({
     st.innerHTML = h + `<p class="lm-cap">藍：這一步算出來的　綠：對上了（全 0／兩邊一樣）</p>`;
   },
 });
+
+/* ============ Jordan 形式：把代數重數拆成幾塊（線代：la-eigen#5） ============
+   一個特徵值：代數重數＝塊的大小總和，幾何重數＝塊數，最小多項式的次方＝最大那塊。 */
+const JDN = {
+  parts(n, max = n) { if (!n) return [[]]; const R = []; for (let k = Math.min(n, max); k >= 1; k--) JDN.parts(n - k, k).forEach(p => R.push([k, ...p])); return R; },
+  // 一個 Jordan 形式畫成格子：對角線 λ，同一塊裡正上方是 1
+  mat(p, lam) {
+    const n = p.reduce((s, x) => s + x, 0), blk = []; p.forEach((k, b) => { for (let i = 0; i < k; i++) blk.push([b, i, k]); });
+    let h = '';
+    for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) {
+      const inB = blk[i][0] === blk[j][0], v = i === j ? lam : inB && j === i + 1 ? 1 : 0;
+      h += `<i class="${inB ? 'jd-in' : ''}${v === 0 ? ' jd-z' : ''}">${v}</i>`;
+    }
+    return `<span class="jd-m" style="grid-template-columns:repeat(${n},1fr)">${h}</span>`;
+  },
+};
+Labs.reg({
+  id: 'jordan', title: 'Jordan 形式：重數決定怎麼切塊', subject: 'la', lessons: ['la-eigen'],
+  desc: '一個特徵值的所有 Jordan 區塊：大小加起來＝代數重數，塊數＝幾何重數，最大塊＝它在最小多項式的次方。先列出所有拆法，再一條條刪',
+  form: [
+    { id: 'lam', label: '特徵值 λ', type: 'number', value: 2, size: 3 },
+    { id: 'a', label: '代數重數（1 到 6）', type: 'number', value: 4, size: 3 },
+    { id: 'g', label: '幾何重數（不知道填 ?）', value: '?', size: 3 },
+    { id: 'm', label: '最小多項式的次方（不知道填 ?）', value: '2', size: 3 },
+  ],
+  presets: [
+    { name: '剛剛的寫：(x − 2)⁴、最小 (x − 2)²', v: { lam: 2, a: 4, g: '?', m: '2' } },
+    { name: '剛剛的填空：代數 5、幾何 2', v: { lam: 3, a: 5, g: '2', m: '?' } },
+    { name: '剛剛的選擇：最小 (x − 5)³', v: { lam: 5, a: 3, g: '?', m: '3' } },
+    { name: '例題：λ = 1', v: { lam: 1, a: 3, g: '?', m: '2' } },
+  ],
+  build(v) {
+    const lam = Math.round(+v.lam), a = Math.floor(+v.a), rd = x => (String(x).trim() === '?' || String(x).trim() === '' ? null : Math.floor(+x));
+    const g = rd(v.g), m = rd(v.m);
+    if (!(a >= 1 && a <= 6)) throw new Error('代數重數用 1～6');
+    if (Math.abs(lam) > 9) throw new Error('λ 用 −9～9 的整數');
+    if (g != null && !(g >= 1 && g <= a)) throw new Error(`幾何重數要在 1 到 ${a}（不知道就填 ?）`);
+    if (m != null && !(m >= 1 && m <= a)) throw new Error(`最小多項式的次方要在 1 到 ${a}（不知道就填 ?）`);
+    const P = JDN.parts(a), F = [], out = P.map(() => null), base = { P, lam, a };
+    const nm = p => p.join(' + ');
+    F.push({ ...base, out: out.slice(), note: `代數重數 ${a}：所有區塊的大小加起來是 ${a}。把 ${a} 拆成正整數相加，共 ${P.length} 種（表的第 1 欄）。`, tag: `${P.length} 種拆法` });
+    if (g != null) {
+      P.forEach((p, i) => { if (p.length !== g && !out[i]) out[i] = 'g'; });
+      F.push({ ...base, out: out.slice(), col: 1, note: `幾何重數 ${g}：每塊只有一個特徵向量，所以剛好 ${g} 塊。刪掉塊數不是 ${g} 的。`, tag: `${g} 塊` });
+    }
+    if (m != null) {
+      P.forEach((p, i) => { if (p[0] !== m && !out[i]) out[i] = 'm'; });
+      F.push({ ...base, out: out.slice(), col: 2, note: `最小多項式裡 (x − ${lam}) 的次方是 ${m}：最大那塊剛好 ${m} × ${m}。刪掉最大塊不是 ${m} 的。`, tag: `最大塊 ${m}` });
+    }
+    const left = P.filter((_, i) => !out[i]);
+    const J = p => p.map(k => `J${'₀₁₂₃₄₅₆'[k]}(${lam})`).join(' ⊕ ');
+    F.push({ ...base, out, left, done: true, tag: left.length === 1 ? '唯一' : `${left.length} 種`,
+      note: !left.length ? '沒有任何拆法同時符合：給的重數互相矛盾。' : left.length === 1 ? `只剩 ${nm(left[0])} 這一種：Jordan 形式是 ${J(left[0])}。${g == null ? `塊數 ${left[0].length} 就是幾何重數。` : ''}${m == null ? `最大塊 ${left[0][0]}，所以最小多項式是 (x − ${lam})${left[0][0] > 1 ? '⁰¹²³⁴⁵⁶'[left[0][0]] : ''}。` : ''}` : `還剩 ${left.length} 種：${left.map(J).join('，或 ')}。${g == null ? '再知道幾何重數（塊數）就能確定。' : '再知道最小多項式（最大塊）就能確定。'}` });
+    return F;
+  },
+  render(f, st) {
+    const rows = f.P.map(p => [p.join(' + '), p.length, p[0]]);
+    const cls = (i, j) => (f.out[i] ? 'rb-x' : f.left ? 'ok' : j === f.col ? 'cur' : '');
+    let h = `<div class="sb-tbl">${htmlTable(rows, { head: ['區塊大小', '塊數', '最大塊'], cls })}</div>`;
+    if (f.left && f.left.length) h += `<div class="jd-row">${f.left.slice(0, 3).map(p => `<div>${JDN.mat(p, f.lam)}<div class="mn-h">${p.join(' + ')}</div></div>`).join('')}</div>`;
+    st.innerHTML = h + `<p class="lm-cap">塊數＝幾何重數　最大塊＝最小多項式的次方<br>藍：這一步看的欄　劃線：刪掉　綠：剩下的拆法${f.left ? '；格子裡灰底是同一塊' : ''}</p>`;
+  },
+});
+
+/* ============ 子空間的三個條件（線代：la-vs#1） ============
+   在 ℝ² 上畫出集合 S，拿具體的向量檢查：0 在不在、u + v 在不在、c·u 在不在。 */
+const SSP = {
+  SETS: {
+    l0: { name: '直線 y = 2x', has: ([x, y]) => Math.abs(y - 2 * x) < 1e-9, u: [1, 2], v: [-0.5, -1], c: -1.5 },
+    l1: { name: '直線 y = 2x + 1', has: ([x, y]) => Math.abs(y - 2 * x - 1) < 1e-9, u: [0, 1], v: [1, 3], c: 2 },
+    ax: { name: 'x 軸 ∪ y 軸', has: ([x, y]) => Math.abs(x) < 1e-9 || Math.abs(y) < 1e-9, u: [1, 0], v: [0, 1], c: -2 },
+    q1: { name: '第一象限（x ≥ 0、y ≥ 0）', has: ([x, y]) => x >= -1e-9 && y >= -1e-9, u: [1, 0.5], v: [0.5, 1], c: -1 },
+    pa: { name: '拋物線 y = x²', has: ([x, y]) => Math.abs(y - x * x) < 1e-9, u: [1, 1], v: [-1, 1], c: 2 },
+  },
+  f: x => LM.fmt(x, 2).replace(/^-/, '−'),
+  v: p => `(${SSP.f(p[0])}, ${SSP.f(p[1])})`,
+};
+Labs.reg({
+  id: 'subsp', title: '子空間：三個條件一條條檢查', subject: 'la', lessons: ['la-vs'],
+  desc: '含零向量、相加還在裡面、乘上數還在裡面。拿具體的向量試，只要有一條不成立就不是子空間',
+  form: [{ id: 'set', label: '集合 S（在 ℝ² 裡）', type: 'select', options: Object.entries(SSP.SETS).map(([k, s]) => [k, s.name]), value: 'l1' }],
+  presets: [
+    { name: '剛剛的選擇：y = 2x + 1', v: { set: 'l1' } },
+    { name: '過原點：y = 2x', v: { set: 'l0' } },
+    { name: '聯集：x 軸 ∪ y 軸', v: { set: 'ax' } },
+    { name: '第一象限', v: { set: 'q1' } },
+  ],
+  build(v) {
+    const S = SSP.SETS[v.set] || SSP.SETS.l1, P = SSP.v, f = SSP.f, F = [], R = [];
+    const base = { k: v.set in SSP.SETS ? v.set : 'l1', u: S.u, v: S.v, c: S.c };
+    F.push({ ...base, step: 0, R: [], note: `S：${S.name}（${v.set === 'q1' ? '灰色區域' : '粗線'}）。檢查三件事：有零向量、加起來還在、乘上數還在。`, tag: S.name });
+    const z = S.has([0, 0]); R.push(z);
+    F.push({ ...base, step: 1, R: R.slice(), note: `① 零向量 (0, 0) ${z ? '在 S 上 ✓' : `不在 S 上 ✗：${v.set === 'l1' ? '0 ≠ 2·0 + 1' : '原點不在裡面'}`}。`, tag: z ? '① ✓' : '① ✗' });
+    const w = [S.u[0] + S.v[0], S.u[1] + S.v[1]], a = S.has(w); R.push(a);
+    F.push({ ...base, step: 2, w, R: R.slice(), note: `② 拿 S 裡的 u = ${P(S.u)}、v = ${P(S.v)}：u + v = ${P(w)}，${a ? '還在 S 上 ✓' : '跑出 S 了 ✗'}。${a ? `（這只是一個例子${v.set === 'l0' ? '；過原點的直線，任兩個相加都還在線上' : ''}。）` : ''}`, tag: a ? '② ✓' : '② ✗' });
+    const cu = [S.c * S.u[0], S.c * S.u[1]], b = S.has(cu); R.push(b);
+    F.push({ ...base, step: 3, w, cu, R: R.slice(), note: `③ 拿 u = ${P(S.u)} 乘上 c = ${f(S.c)}：c·u = ${P(cu)}，${b ? '還在 S 上 ✓' : '跑出 S 了 ✗'}。`, tag: b ? '③ ✓' : '③ ✗' });
+    const ok = R.every(Boolean), bad = ['①', '②', '③'].filter((_, i) => !R[i]);
+    F.push({ ...base, step: 3, w, cu, R, done: true, tag: ok ? '是子空間' : '不是子空間',
+      note: ok ? `三條都過：${S.name} 是子空間。要證明得對「所有」向量成立；這裡只是用例子驗證。` : `${bad.join('、')} 不成立，只要一條不成立就不是子空間。${v.set === 'l1' ? '其實第 ① 條不過，後面不用看。' : v.set === 'ax' ? '聯集通常不是子空間：兩條軸各自是子空間，合起來加法不封閉。' : v.set === 'q1' ? '乘上負數就跑到第三象限。' : ''}` });
+    return F;
+  },
+  render(f, st) {
+    const S = SSP.SETS[f.k], X = x => 30 + (x + 3) * 45, Y = y => 300 - (30 + (y + 3) * 45) + 0, sc = (x, y) => [X(x), 300 - 30 - (y + 3) * 45 + 30];
+    const px = x => 30 + (x + 3) * 45, py = y => 30 + (3 - y) * 45;
+    let s = LP.mk('ssA');
+    for (let i = -3; i <= 3; i++) { s += LM.line(px(i), py(-3), px(i), py(3), i ? 'grid' : 'axis') + LM.line(px(-3), py(i), px(3), py(i), i ? 'grid' : 'axis'); }
+    if (f.k === 'l0') s += LM.line(px(-1.5), py(-3), px(1.5), py(3), 'ss-set');
+    if (f.k === 'l1') s += LM.line(px(-2), py(-3), px(1), py(3), 'ss-set');
+    if (f.k === 'ax') s += LM.line(px(-3), py(0), px(3), py(0), 'ss-set') + LM.line(px(0), py(-3), px(0), py(3), 'ss-set');
+    if (f.k === 'q1') s += `<rect x="${px(0)}" y="${py(3)}" width="${px(3) - px(0)}" height="${py(0) - py(3)}" class="ss-area"/>`;
+    if (f.k === 'pa') { let d = ''; for (let x = -1.73; x <= 1.731; x += 0.05) d += `${d ? 'L' : 'M'}${px(x)} ${py(x * x)}`; s += `<path d="${d}" class="lm-ln ss-set" fill="none"/>`; }
+    const arrow = (p, cls, lab) => { const [x, y] = [px(p[0]), py(p[1])]; return `<line x1="${px(0)}" y1="${py(0)}" x2="${x}" y2="${y}" class="lm-ln ${cls}" ${LP.me('ssA', cls)}/>` + LM.text(x + (p[0] >= 0 ? 8 : -8), y - 6, lab, 'ss-lab', p[0] >= 0 ? 'start' : 'end'); };
+    if (f.step >= 1) s += `<circle cx="${px(0)}" cy="${py(0)}" r="6" class="ss-pt ${f.R[0] ? 'ok' : 'bad'}"/>`;
+    if (f.step === 2) s += arrow(f.u, '', 'u') + arrow(f.v, '', 'v') + arrow(f.w, f.R[1] ? 'rl' : 'bad', 'u+v');
+    if (f.step === 3) s += arrow(f.u, '', 'u') + arrow(f.cu, f.R[2] ? 'rl' : 'bad', `${SSP.f(f.c)}u`);
+    const chk = ['含 0', '加法封閉', '乘法封閉'].map((t, i) => `<span class="mn-t ${f.R[i] == null ? '' : f.R[i] ? 'ok' : 'bad'}">${'①②③'[i]} ${t}${f.R[i] == null ? '' : f.R[i] ? ' ✓' : ' ✗'}</span>`).join('');
+    st.innerHTML = LM.W(330, 330, s, 'ssp') + `<div class="rb-line">${chk}</div><p class="lm-cap">粗線／灰色區域：集合 S　綠：還在 S 裡　紅：跑出 S</p>`;
+  },
+});

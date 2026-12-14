@@ -2720,3 +2720,16 @@ svg.lm .ff-ax { stroke: var(--line); stroke-width: 1; }
 .cy-b { font-size: 28px; font-weight: 300; line-height: 1; color: var(--ink-2); }
 .cy-g { display: grid; grid-template-columns: auto auto; gap: 0 8px; padding: 0 2px; }
 .cy-g i { font-style: normal; text-align: right; font: 600 13px var(--f-mono); }
+/* Jordan：每個 Jordan 形式畫成小格子，灰底＝同一塊，0 淡色 */
+.jd-row { display: flex; flex-wrap: wrap; gap: 14px; margin-top: 10px; }
+.jd-row .mn-h { text-align: center; margin-top: 4px; }
+.jd-m { display: grid; gap: 1px; border: 1px solid var(--line); padding: 2px; border-radius: 4px; }
+.jd-m i { font: 600 12px var(--f-mono); font-style: normal; width: 20px; height: 20px; display: flex; align-items: center; justify-content: center; }
+.jd-m i.jd-in { background: var(--surface-2); }
+.jd-m i.jd-z { color: var(--ink-2); opacity: .5; }
+/* 子空間：集合 S 用粗的墨色線／淡灰區域；向量箭頭綠＝還在 S、紅＝跑出去 */
+svg.lm .lm-ln.ss-set { stroke: var(--ink); stroke-width: 4; opacity: .55; }
+svg.lm .ss-area { fill: var(--ink); opacity: .1; }
+svg.lm .lm-ln.rl { stroke: var(--good); stroke-width: 2.6; opacity: 1; }
+svg.lm .ss-pt.ok { fill: var(--good); } svg.lm .ss-pt.bad { fill: var(--bad); }
+svg.lm .lm-t.ss-lab { font: 600 13px var(--f-mono); }
