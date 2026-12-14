@@ -9733,7 +9733,7 @@ Labs.reg({
       note: `讀 a[${r.i}][${r.j}]：在${pname(r.p)}。${r.f ? `不在記憶體 → 缺頁${r.ev != null ? `，換掉第 ${r.ev} 頁` : ''}` : '已經在記憶體 → 命中'}。到現在 ${t + 1} 次存取、缺頁 ${r.faults} 次。` }));
     const tot = R[R.length - 1].faults, big = AW.run(128, v.order, k, 128 * rpp, false);
     F.push({ ...base, t: R.length - 1, R, done: true, tag: `缺頁 ${tot} / ${n * n}`,
-      note: `${n}×${n} 共 ${n * n} 次存取，缺頁 ${tot} 次${tot === pages ? '：每頁只缺一次，最少了' : tot === n * n ? '：每次都缺頁' : ''}。放大到 128×128（每頁 ${128 * rpp} 個 int、${k} 個頁框）：缺頁 ${big.toLocaleString('en-US')} 次${tot < n * n && big === 128 * 128 ? `：128×128 有 ${128 / rpp} 頁，${k} 個頁框又裝不下了` : ''}。` });
+      note: `${n}×${n} 共 ${n * n} 次存取，缺頁 ${tot} 次${tot === pages ? '：每頁只缺一次，最少了' : tot === n * n ? '：每次都缺頁' : ''}。放大到 128×128（每頁 ${128 * rpp} 個 int、${k} 個頁框）：缺頁 ${big.toLocaleString('en-US')} 次${tot < n * n && big === 128 * 128 ? `。128×128 有 ${128 / rpp} 頁，${k} 個頁框又裝不下了` : ''}。` });
     return F;
   },
   render(f, st) {
