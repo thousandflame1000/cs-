@@ -2007,3 +2007,85 @@ Labs.reg({
     st.innerHTML = LM.W(G.W, G.H + 14, `<g transform="translate(0,14)">${s}</g>`) + `<p class="lm-cap">點下面：d/low　粗線：DFS 樹邊　虛線：後向邊　藍：這一步　紅：關節點、橋（拿掉就斷）</p>`;
   },
 });
+
+/* ============ 二分圖匹配：增廣路徑、Hall 條件、König 點覆蓋（演算法 al-mst-flow#3、離散 dm-graph#6） ============
+   左邊照順序找位子；位子被佔就請佔的人換。綠＝目前的配對（答案）；藍＝這次找到的路；綠虛線＝翻轉時拿掉；紅＝違反 Hall 的那群。 */
+const MT = {
+  parse(s) {
+    const L = [], R = [], E = [], tok = String(s).trim().split(/[\s,，、]+/).filter(Boolean);
+    if (!tok.length) throw new Error('請輸入邊');
+    for (const t of tok) {
+      const m = t.match(/^([^\-–]+)[-–]([^\-–]+)$/); if (!m) throw new Error(`看不懂「${t}」：寫成 左-右，例如 a-1`);
+      if (R.includes(m[1]) || L.includes(m[2])) throw new Error(`「${t}」：同一個名字不能左右兩邊都出現`);
+      if (!L.includes(m[1])) L.push(m[1]); if (!R.includes(m[2])) R.push(m[2]);
+      const e = [L.indexOf(m[1]), R.indexOf(m[2])]; if (!E.some(x => x[0] === e[0] && x[1] === e[1])) E.push(e);
+    }
+    if (L.length > 6 || R.length > 6) throw new Error('每邊最多 6 個點');
+    const adj = L.map((_, i) => E.filter(e => e[0] === i).map(e => e[1]).sort((a, b) => a - b));
+    return { L, R, E, adj };
+  },
+  // 從 starts（沒配到的左邊點）沿「非配對邊 → 配對邊」交錯著走，走得到的點
+  reach(G, mL, mR, starts) {
+    const zl = new Set(starts), zr = new Set(), q = starts.slice();
+    while (q.length) { const x = q.shift(); for (const y of G.adj[x]) if (mL[x] !== y && !zr.has(y)) { zr.add(y); const w = mR[y]; if (w >= 0 && !zl.has(w)) { zl.add(w); q.push(w); } } }
+    return { zl, zr };
+  },
+  build(v) {
+    const G = MT.parse(v.e), { L, R, adj } = G, mL = Array(L.length).fill(-1), mR = Array(R.length).fill(-1), F = [];
+    const k = () => mL.filter(x => x >= 0).length, nm = a => a.map(([x, y]) => L[x] + '–' + R[y]).join('、');
+    const snap = (note, o = {}) => F.push(Object.assign({ G, mL: mL.slice(), mR: mR.slice(), k: k(), note }, o));
+    snap(`左邊照 ${L.join('、')} 的順序，一個一個找右邊的位子。位子空著就直接配；被別人佔了，就請佔的人改配他的其他鄰居。`);
+    for (let u = 0; u < L.length; u++) {
+      const vis = new Set(), path = [];
+      const tr = x => {
+        for (const y of adj[x]) {
+          if (vis.has(y)) continue; vis.add(y); path.push([x, y]);
+          if (mR[y] < 0) return true;
+          snap(`${L[x]} 想要 ${R[y]}，但 ${R[y]} 已經配給 ${L[mR[y]]} → 請 ${L[mR[y]]} 換一個。`, { cur: x, ask: y, path: path.slice() });
+          if (tr(mR[y])) return true;
+          path.pop();
+        }
+        if (x !== u) snap(`${L[x]} 的鄰居都問過了，換不了。`, { cur: x, path: path.slice() });
+        return false;
+      };
+      if (tr(u)) {
+        const [x, y] = path[path.length - 1];
+        if (path.length === 1) { mL[u] = y; mR[y] = u; snap(`${L[u]} 想要 ${R[y]}：空著 → 配對。現在 ${k()} 組。`, { cur: u, ask: y }); continue; }
+        const add = path, rm = path.slice(1).map(([a]) => [a, mL[a]]);
+        snap(`${L[x]} 想要 ${R[y]}：空著！找到一條路，頭 ${L[u]}、尾 ${R[y]} 都還沒配，中間配對邊和非配對邊交錯（增廣路徑）。翻轉它：${nm(add)} 加進來，${nm(rm)} 拿掉。`, { cur: x, ask: y, path: path.slice() });
+        for (const [a, b] of path) { mL[a] = b; mR[b] = a; }
+        snap(`翻轉完：拿掉 ${rm.length} 組、加進 ${add.length} 組，配對多 1 組，現在 ${k()} 組。每個人還是只配一個。`, { cur: u });
+      } else snap(`${L[u]} 找不到位子：能問的都問過了，這一輪配不到。`, { cur: u, fail: u });
+    }
+    const K = k(), un = L.map((_, i) => i).filter(i => mL[i] < 0);
+    if (un.length) {
+      const { zl, zr } = MT.reach(G, mL, mR, [un[0]]), S = [...zl].sort((a, b) => a - b), N = [...zr].sort((a, b) => a - b);
+      snap(`最大匹配 ${K} 組，${un.map(i => L[i]).join('、')} 配不到。從 ${L[un[0]]} 沿著交錯的路走得到左邊 S = {${S.map(i => L[i]).join(', ')}}，他們的鄰居 N(S) = {${N.map(i => R[i]).join(', ')}}：${N.length} < ${S.length}，違反 Hall 條件，怎麼配都不可能全部配到。`, { hS: S, hN: N });
+    } else snap(`左邊 ${L.length} 個全部配到，最大匹配 ${K} 組。任挑幾個左邊的點，鄰居都夠多（Hall 條件成立）。`, { end: 1 });
+    const { zl, zr } = MT.reach(G, mL, mR, un), cl = L.map((_, i) => i).filter(i => !zl.has(i)), cr = [...zr].sort((a, b) => a - b);
+    snap(`König：最小點覆蓋 {${[...cl.map(i => L[i]), ...cr.map(i => R[i])].join(', ')}}，${cl.length + cr.length} 個點＝最大匹配 ${K}。每條邊至少一端在裡面；不可能更少，因為 ${K} 條配對邊沒有共同端點，各要一個點蓋。` + (un.length ? '' : '全部配到時，左邊整排就是一組；答案不只一種，大小一定一樣。'), { cvL: cl, cvR: cr, end: 1 });
+    return F;
+  },
+  render(f, st) {
+    const G = f.G, n = Math.max(G.L.length, G.R.length), sy = 50, W = 300, H = 34 + (n - 1) * sy + 22, xl = 70, xr = 230;
+    const yl = i => 34 + (i + (n - G.L.length) / 2) * sy, yr = i => 34 + (i + (n - G.R.length) / 2) * sy;
+    const P = f.path || [], onP = (x, y) => P.some(p => p[0] === x && p[1] === y), rmP = (x, y) => P.slice(1).some(p => p[0] === x) && f.mL[x] === y && P.some(p => p[1] === y);
+    let s = LM.text(xl, 14, '左', 'mt-h') + LM.text(xr, 14, '右', 'mt-h');
+    G.E.forEach(([x, y]) => { const c = onP(x, y) ? 'on' : f.mL[x] === y ? (rmP(x, y) ? 'ok rm' : 'ok') : ''; s += LM.line(xl + 16, yl(x), xr - 16, yr(y), 'mt-e ' + c); });
+    const has = (a, i) => a && a.includes(i);
+    G.L.forEach((nm, i) => { const c = (has(f.hS, i) ? 'bad' : has(f.cvL, i) ? 'ok' : f.mL[i] >= 0 ? 'm' : '') + (i === f.cur ? ' cur' : '') + (i === f.fail ? ' bad' : ''); s += `<circle class="mt-n ${c}" cx="${xl}" cy="${yl(i)}" r="16"/>` + LM.text(xl, yl(i) + 5, nm, 'mt-t'); });
+    G.R.forEach((nm, i) => { const c = (has(f.hN, i) ? 'bad' : has(f.cvR, i) ? 'ok' : f.mR[i] >= 0 ? 'm' : '') + (i === f.ask ? ' ask' : ''); s += `<circle class="mt-n ${c}" cx="${xr}" cy="${yr(i)}" r="16"/>` + LM.text(xr, yr(i) + 5, nm, 'mt-t'); });
+    const cap = f.hS ? '紅：違反 Hall 的那群（左邊 S 和它們的鄰居 N(S)）　綠：配對' : f.cvL ? '綠點：點覆蓋　綠線：最大匹配' : '綠：目前的配對　藍：這次找到的路　綠虛線：翻轉時拿掉　藍框：現在問的人／位子';
+    st.innerHTML = LM.W(W, H, s) + `<div class="sc-row"><span class="wp-c${f.end ? ' ok' : ''}">配對 <b>${f.k}</b> 組</span></div><p class="lm-cap">${cap}</p>`;
+  },
+};
+Labs.reg({
+  id: 'match', title: '二分圖匹配：被佔了就請對方換', subject: 'dm', lessons: ['al-mst-flow', 'dm-graph'],
+  desc: '左邊一個一個找位子，位子被佔就沿著交錯的路請人換（增廣路徑），每找到一條就多配一組。配不完時，找得到一群人比他們會做的工作多（違反 Hall）；最後看 König：最小點覆蓋和最大匹配一樣大',
+  form: [{ id: 'e', label: '邊（左-右，空白隔開）', value: 'a-x a-y b-x c-y c-z', wide: true }],
+  presets: [{ name: '上圖：a、b、c 配 x、y、z', v: { e: 'a-x a-y b-x c-y c-z' } }, { name: '剛剛的寫題（對答案）', v: { e: '1-a 1-b 2-a 3-b 3-c' } },
+    { name: '三個人搶兩個位子', v: { e: '1-a 1-b 2-a 2-b 3-a 3-b' } }, { name: 'A、B 只會工作 1（剛剛的選擇）', v: { e: 'A-1 B-1 C-1 C-2 C-3' } },
+    { name: '4 個人 4 個工作（例題）', v: { e: 'A-1 A-2 B-1 C-2 C-3 C-4 D-2' } }, { name: '匹配和點覆蓋（例題）', v: { e: 'a-1 a-2 b-2 c-2 c-3' } }],
+  build: MT.build,
+  render: MT.render,
+});

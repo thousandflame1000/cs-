@@ -2441,3 +2441,17 @@ svg.lm .sc-l { font: 12px var(--f-mono); fill: var(--ink-2); paint-order: stroke
 .sc-row .wp-h { margin-right: 4px; }
 .wp-c.sc-c[class*="cl-"] { border-color: var(--cg); background: color-mix(in srgb, var(--cg) 22%, var(--surface)); color: var(--ink); }
 .wp-c.sc-c.on { box-shadow: 0 0 0 2px var(--accent); }
+
+/* match：二分圖匹配 */
+svg.lm .mt-e { stroke: var(--ink-2); stroke-width: 1.5; opacity: .7; }
+svg.lm .mt-e.ok { stroke: var(--good); stroke-width: 4; opacity: 1; }
+svg.lm .mt-e.ok.rm { stroke-dasharray: 6 5; }
+svg.lm .mt-e.on { stroke: var(--accent); stroke-width: 4; opacity: 1; }
+svg .mt-n { fill: var(--surface); stroke: var(--ink-2); stroke-width: 1.5; }
+svg .mt-n.m { stroke: var(--good); stroke-width: 2.5; }
+svg .mt-n.ok { fill: color-mix(in srgb, var(--good) 30%, var(--surface)); stroke: var(--good); stroke-width: 3; }
+svg .mt-n.bad { fill: color-mix(in srgb, var(--bad) 16%, var(--surface)); stroke: var(--bad); stroke-width: 3; }
+svg .mt-n.cur { stroke: var(--accent); stroke-width: 4; }
+svg .mt-n.ask { stroke: var(--accent); stroke-width: 3; stroke-dasharray: 4 3; }
+svg.lm .mt-t { font: 700 14px var(--f-mono); fill: var(--ink); }
+svg.lm .mt-h { font: 12px var(--f-sans, inherit); fill: var(--ink-2); }
