@@ -2733,3 +2733,9 @@ svg.lm .ss-area { fill: var(--ink); opacity: .1; }
 svg.lm .lm-ln.rl { stroke: var(--good); stroke-width: 2.6; opacity: 1; }
 svg.lm .ss-pt.ok { fill: var(--good); } svg.lm .ss-pt.bad { fill: var(--bad); }
 svg.lm .lm-t.ss-lab { font: 600 13px var(--f-mono); }
+/* IPC：緩衝區滿了的那一步，整排格子用橘色字（在等） */
+.lab-tbl td.ipc-w { color: var(--warn); font-weight: 700; }
+/* 執行緒對應：CPU 閒著＝淡點（沿用 .sl-e 的意思），等 I/O 那列橘字 */
+.th-g .lab-tbl td.sl-e { color: var(--ink-2); opacity: .55; border-style: dashed; }
+.th-g .lab-tbl td.th-w { color: var(--warn); font-weight: 700; }
+.th-g .lab-tbl th, .th-g .lab-tbl td { min-width: 1.6em; padding: 5px 3px; }

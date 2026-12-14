@@ -5202,3 +5202,138 @@ Labs.reg({
     st.innerHTML = LM.W(330, 330, s, 'ssp') + `<div class="rb-line">${chk}</div><p class="lm-cap">粗線／灰色區域：集合 S　綠：還在 S 裡　紅：跑出 S</p>`;
   },
 });
+
+/* ============ 行程間通訊：共享記憶體 vs 訊息傳遞（作業系統：os-process#5） ============
+   同一個環狀緩衝區（n 格最多放 n − 1 個）；差別在誰碰緩衝區、要不要系統呼叫、空／滿時誰負責等。 */
+Labs.reg({
+  id: 'ipc', title: '行程間通訊：共享記憶體 vs 訊息傳遞', subject: 'os', lessons: ['os-process'],
+  desc: '生產者放、消費者拿。共享記憶體直接讀寫、不用系統呼叫，但空／滿要自己等；訊息傳遞每次 send、receive 都進核心，阻塞的 receive 沒訊息就睡',
+  form: [
+    { id: 'mode', label: '', type: 'select', options: [['shm', '共享記憶體'], ['msg', '訊息傳遞（阻塞）'], ['nb', '訊息傳遞（非阻塞 receive）']], value: 'shm' },
+    { id: 'n', label: '緩衝區幾格（最多放 n − 1 個）', type: 'number', value: 6, size: 3 },
+    { id: 'ops', label: '依序（P＝生產者放一個，C＝消費者拿一個）', value: 'P P P C P P P P C C', size: 24 },
+  ],
+  presets: [
+    { name: '共享記憶體：放到滿', v: { mode: 'shm', n: 6, ops: 'P P P C P P P P C C' } },
+    { name: '訊息傳遞：同樣的順序', v: { mode: 'msg', n: 6, ops: 'P P P C P P P P C C' } },
+    { name: '剛剛的選擇：沒有訊息時 receive', v: { mode: 'msg', n: 6, ops: 'C P C' } },
+    { name: '非阻塞 receive', v: { mode: 'nb', n: 6, ops: 'C P C' } },
+  ],
+  build(v) {
+    const mode = ['shm', 'msg', 'nb'].includes(v.mode) ? v.mode : 'shm', n = Math.floor(+v.n), ops = String(v.ops).trim().toUpperCase().split(/[\s,，_]+/).filter(Boolean);
+    if (!(n >= 3 && n <= 8)) throw new Error('緩衝區用 3～8 格');
+    if (!ops.length || ops.length > 14 || ops.some(o => o !== 'P' && o !== 'C')) throw new Error('只用 P 和 C，最多 14 個');
+    const buf = Array(n).fill(''), F = [], shm = mode === 'shm';
+    let inP = 0, out = 0, next = 0, sys = shm ? 1 : 0, waitP = null, waitC = false;
+    const full = () => (inP + 1) % n === out, empty = () => inP === out, L = () => String.fromCharCode(65 + (next++ % 26));
+    const put = x => { buf[inP] = x; const at = inP; inP = (inP + 1) % n; return at; }, take = () => { const x = buf[out], at = out; buf[out] = ''; out = (out + 1) % n; return [x, at]; };
+    const snap = (note, tag, hl = {}) => F.push({ buf: buf.slice(), inP, out, n, mode, sys, waitP, waitC, hl, note, tag });
+    snap(shm ? `OS 先開一塊兩個行程都能直接讀寫的共享記憶體（系統呼叫 1 次），之後放、拿都不經過核心。緩衝區 ${n} 格，最多放 ${n - 1} 個（留一格分辨空和滿）。` : `緩衝區在核心裡（信箱）。每次 send、receive 都是系統呼叫。${mode === 'nb' ? 'receive 是非阻塞的：沒訊息就馬上回來。' : 'send、receive 都是阻塞的：滿了、空了就睡。'}`, '開始');
+    ops.forEach(o => {
+      const via = shm ? '' : '（系統呼叫）';
+      if (!shm && !(o === 'P' ? waitP : waitC)) sys++;
+      if (o === 'P') {
+        if (waitP) { snap(`生產者還在等，這個 P 先不算。`, '還在等'); return; }
+        const x = L();
+        if (full()) { waitP = x; snap(`生產者要放 ${x}${shm ? '' : '：send' + via}，但緩衝區滿了（(in + 1) % ${n} == out）。${shm ? '共享記憶體要自己寫等待：生產者得先停下來（例如用號誌）。' : '阻塞的 send：生產者睡著，等有空位。'}`, '滿了：等', { full: true }); return; }
+        const at = put(x);
+        if (waitC) { waitC = false; const [y, a2] = take(); snap(`生產者放 ${x}${shm ? '' : '：send' + via}。消費者正在等，被叫醒，馬上拿走 ${y}。`, `放 ${x}，叫醒消費者`, { cell: a2, took: y }); return; }
+        snap(`生產者放 ${x} 到第 ${at} 格${shm ? '：直接寫共享記憶體，不經過核心' : '：send' + via}。in = ${inP}。`, `放 ${x}`, { cell: at });
+      } else {
+        if (waitC) { snap('消費者還在等，這個 C 先不算。', '還在等'); return; }
+        if (empty()) {
+          if (mode === 'nb') { snap(`消費者 receive${via}：沒有訊息，非阻塞，馬上回傳「沒有訊息」，消費者繼續做別的事。`, '沒訊息：馬上回來', { none: true }); return; }
+          waitC = true; snap(`${shm ? '消費者要拿，但緩衝區' : `消費者 receive${via}，但信箱`}是空的（in == out）。${shm ? '共享記憶體要自己寫等待（例如用號誌）。' : '阻塞的 receive：消費者睡著（waiting），有訊息才回到 ready。'}`, '空了：等', { empty: true }); return;
+        }
+        const [x, at] = take();
+        let extra = '';
+        if (waitP) { const y = waitP; waitP = null; put(y); extra = `生產者等到空位，放進 ${y}。`; }
+        snap(`消費者拿走第 ${at} 格的 ${x}${shm ? '：直接讀共享記憶體' : '：receive' + via}。out = ${out}。${extra}`, `拿 ${x}`, { cell: at, took: x });
+      }
+    });
+    F.push({ ...F[F.length - 1], done: true, tag: `系統呼叫 ${sys} 次`,
+      note: shm ? `共 ${ops.length} 次放／拿，系統呼叫只有開共享區的 1 次：快。但滿了、空了要等，都得自己寫同步。` : `共 ${ops.length} 次放／拿，系統呼叫 ${sys} 次：每次都進核心，比較慢；但等待由 OS 處理${mode === 'nb' ? '（非阻塞的 receive 不等，要自己再試）' : ''}。` });
+    return F;
+  },
+  render(f, st) {
+    const row = f.buf.map(x => x || '·');
+    const mark = f.buf.map((_, i) => [i === f.out ? 'out' : '', i === f.inP ? 'in' : ''].filter(Boolean).join(' '));
+    const cls = (i, j) => (i === 0 && j === f.hl.cell ? 'cur' : i === 0 && f.hl.full ? 'ipc-w' : '');
+    const who = [['生產者', f.waitP ? `等（手上有 ${f.waitP}）` : '在跑', f.waitP], ['消費者', f.waitC ? '等' : '在跑', f.waitC]];
+    st.innerHTML = `<div class="mn-h">${f.mode === 'shm' ? '緩衝區：共享記憶體（兩個行程直接讀寫）' : '緩衝區：核心裡的信箱'}</div>`
+      + `<div class="sb-tbl">${htmlTable([row, mark], { head: f.buf.map((_, i) => i), cls })}</div>`
+      + `<div class="rb-line">${who.map(([a, b, w]) => `<span class="mn-t ${w ? 'zz' : ''}">${a}：${b}</span>`).join('')}<span class="mn-t">系統呼叫 ${f.sys}</span>${f.hl.took ? `<span class="mn-t ok">拿到 ${f.hl.took}</span>` : ''}${f.hl.none ? '<span class="mn-t">沒有訊息</span>' : ''}</div>`
+      + `<p class="lm-cap">藍：這一步動到的格子　橘：滿了／在等　綠：消費者拿到的</p>`;
+  },
+});
+
+/* ============ 執行緒對應模型：一條卡住，誰跟著卡（作業系統：os-process#3） ============
+   4 個使用者執行緒、2 顆 CPU。T2 先算 1 格，再呼叫會阻塞的 read()（等 3 格），再算 2 格；其他各算 3 格。 */
+const THM = {
+  MODES: [['m1', '多對一'], ['mm', '多對多（4 → 2）'], ['11', '一對一']],
+  run(mode, nT, cores, blk) {
+    const need = Array.from({ length: nT }, (_, i) => (i === 1 ? [1, 2] : [3])), st = need.map(() => ({ seg: 0, left: null, until: -1 }));
+    need.forEach((s, i) => { st[i].left = s[0]; });
+    const kcap = mode === 'm1' ? 1 : mode === 'mm' ? 2 : nT, q = [...Array(nT).keys()], cols = [];
+    let t = 0;
+    const done = i => st[i].seg >= need[i].length;
+    while (q.some(i => !done(i)) && t < 40) {
+      const blocked = st.map((s, i) => !done(i) && s.until >= t);
+      const nb = blocked.filter(Boolean).length, cap = mode === 'm1' ? (nb ? 0 : 1) : Math.min(cores, kcap - (mode === 'mm' ? nb : 0));
+      const ready = q.filter(i => !done(i) && !blocked[i]), run = ready.slice(0, Math.max(0, cap)), ev = [];
+      run.forEach(i => {
+        st[i].left--; q.splice(q.indexOf(i), 1); q.push(i);
+        if (!st[i].left) { st[i].seg++; if (!done(i)) { st[i].left = need[i][st[i].seg]; st[i].until = t + blk; ev.push(i); } }
+      });
+      cols.push({ run, blocked: blocked.map((b, i) => b), ev, cap });
+      t++;
+    }
+    return { cols, T: t };
+  },
+};
+Labs.reg({
+  id: 'thmap', title: '執行緒對應模型：一條卡住，誰跟著卡', subject: 'os', lessons: ['os-process'],
+  desc: '4 個使用者執行緒、2 顆 CPU，T2 中途呼叫會阻塞的 read()。多對一整個行程停住；多對多少一條核心執行緒；一對一其他照跑',
+  form: [
+    { id: 'mode', label: '', type: 'select', options: THM.MODES, value: 'm1' },
+    { id: 'blk', label: 'read() 要等幾格', type: 'number', value: 3, size: 3 },
+  ],
+  presets: [
+    { name: '剛剛的選擇：多對一', v: { mode: 'm1', blk: 3 } },
+    { name: '一對一', v: { mode: '11', blk: 3 } },
+    { name: '多對多', v: { mode: 'mm', blk: 3 } },
+  ],
+  build(v) {
+    const mode = THM.MODES.some(m => m[0] === v.mode) ? v.mode : 'm1', blk = Math.floor(+v.blk), nT = 4, cores = 2;
+    if (!(blk >= 1 && blk <= 6)) throw new Error('等 1～6 格');
+    const R = THM.run(mode, nT, cores, blk), F = [], name = THM.MODES.find(m => m[0] === mode)[1], T = k => `T${k + 1}`;
+    const all = THM.MODES.map(([k, l]) => [k, l, THM.run(k, nT, cores, blk).T]);
+    const kdesc = mode === 'm1' ? '只有 1 條核心執行緒：一次只能用 1 顆 CPU' : mode === 'mm' ? '4 個使用者執行緒共用 2 條核心執行緒' : '每個使用者執行緒各有一條核心執行緒';
+    F.push({ R, upto: 0, mode, note: `${name}：${kdesc}。T2 算 1 格後呼叫 read()，要等 ${blk} 格；其他執行緒各算 3 格。`, tag: name });
+    R.cols.forEach((c, t) => {
+      const b = c.blocked.map((x, i) => (x ? i : -1)).filter(i => i >= 0);
+      let s = c.run.length ? `第 ${t + 1} 格：${c.run.map(T).join('、')} 在跑` : `第 ${t + 1} 格：沒人能跑`;
+      if (b.length) s += mode === 'm1' ? `。T2 卡在 read()，唯一的核心執行緒也跟著卡住，整個行程停住` : mode === 'mm' ? `。T2 卡在 read()，佔住 1 條核心執行緒，只剩 1 條能用` : `。T2 卡在 read()，只有它自己停`;
+      if (c.ev.length) s += `。${c.ev.map(T).join('、')} 呼叫 read()，從下一格開始等 ${blk} 格`;
+      F.push({ R, upto: t + 1, mode, note: s + '。', tag: `第 ${t + 1} 格` });
+    });
+    F.push({ R, upto: R.cols.length, mode, all, done: true, tag: `${R.T} 格`, note: `${name}共用了 ${R.T} 格。${mode === 'm1' ? '核心只看到一條執行緒：T2 一阻塞，全部停；而且永遠只用 1 顆 CPU。' : mode === 'mm' ? 'T2 阻塞時還有另一條核心執行緒能跑別人，只是少了一半。' : 'T2 阻塞不影響別人，兩顆 CPU 一直有事做。'}` });
+    return F;
+  },
+  render(f, st) {
+    const cols = f.R.cols, n = cols.length;
+    const head = ['', ...cols.map((_, t) => t + 1)];
+    const cpuRows = [0, 1].map(k => [`CPU${k}`, ...cols.map((c, t) => (t < f.upto ? (c.run[k] != null ? `T${c.run[k] + 1}` : '·') : ''))]);
+    const wait = ['等 I/O', ...cols.map((c, t) => (t < f.upto ? c.blocked.map((b, i) => (b ? `T${i + 1}` : '')).filter(Boolean).join('') : ''))];
+    const cls = (i, j) => {
+      if (!j || j > f.upto) return '';
+      if (i === 2) return cols[j - 1].blocked.some(Boolean) ? 'th-w' : '';
+      const c = cols[j - 1]; if (c.run[i] == null) return f.mode === 'm1' && c.blocked.some(Boolean) ? 'flt' : 'sl-e';
+      return j === f.upto && !f.done ? 'cur' : '';
+    };
+    let h = `<div class="sb-tbl th-g">${htmlTable([...cpuRows, wait], { head, cls })}</div>`;
+    if (f.all) { const best = Math.min(...f.all.map(x => x[2])); h += `<div class="sb-tbl sb-fu">${htmlTable(f.all.map(([k, l, T]) => [`${l}${k === f.mode ? '（這次）' : ''}`, `${T} 格`]), { head: ['同樣的工作', '做完要幾格'], cls: i => (f.all[i][2] === best ? 'ok' : '') })}</div>`; }
+    const lg = [f.done ? '' : '藍：這一格', '點：CPU 閒著', f.mode === 'm1' ? '紅：整個行程被卡住' : '', '橘：在等 read()', f.all ? '綠：最快' : ''].filter(Boolean).join('　');
+    st.innerHTML = h + `<p class="lm-cap">${lg}</p>`;
+  },
+});
