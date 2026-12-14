@@ -2617,3 +2617,14 @@ svg.lm .sh-p { font: 11px var(--f-mono); fill: var(--ink-2); text-anchor: middle
 /* 擬陣貪婪：綠色寬底線＝最佳解（答案），疊在貪婪選的邊下面 */
 svg .sc-e.gm-opt { stroke: var(--good); stroke-width: 9; opacity: .35; }
 svg.lm .sc-l.gm-cur { fill: var(--accent); font-weight: 700; }
+
+/* 自旋鎖：紅＝這次上匯流排（流量）、綠＝在自己 cache 讀；I 是作廢的副本，淡掉 */
+.sp-s { font: 700 14px var(--f-mono); }
+.sp-s.sp-I { opacity: .4; }
+.sp-bus { color: var(--bad); font-weight: 600; }
+.sp-loc { color: var(--good); font-weight: 600; }
+.sp-strip { display: flex; justify-content: center; margin-top: 8px; }
+.sp .sp-cell.bus { fill: var(--bad); }
+.sp .sp-cell.loc { fill: var(--good); }
+.sp .sp-cell.rel { stroke: var(--ink); stroke-width: 2; }
+.sp .sp-lb { font-size: 11px; fill: var(--ink-2); }

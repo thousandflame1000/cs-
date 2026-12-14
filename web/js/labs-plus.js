@@ -3762,3 +3762,89 @@ Labs.reg({
       + `<p class="lm-cap">黑：選了　藍：正在看　虛線：跳過${f.done ? '　綠：最佳' : ''}　總權重 <b>${f.pick.reduce((a, i) => a + f.wt[i], 0)}</b></p>`;
   },
 });
+
+/* ============ 自旋鎖的匯流排流量（計組：co-vm-coherence#4） ============ */
+const SPL = {
+  nm: { tas: '直接 test_and_set', ttas: 'test-and-test-and-set' },
+  run(alg, k, H, keep = true) {
+    const n = k + 1, st = Array(n).fill('I'), ph = Array(n).fill('read'), F = [], strip = [];
+    st[0] = 'M';
+    let lock = 1, owner = 0, busHold = 0, busAfter = 0, released = false, round = 0;
+    const bus = (c, write) => {
+      if (write) { if (st[c] === 'M') return false; for (let j = 0; j < n; j++) if (j !== c) st[j] = 'I'; st[c] = 'M'; return true; }
+      if (st[c] !== 'I') return false; for (let j = 0; j < n; j++) if (st[j] === 'M') st[j] = 'S'; st[c] = 'S'; return true;
+    };
+    const P = c => 'P' + c;
+    const push = (c, used, act, note) => {
+      if (used) { if (released) busAfter++; else busHold++; }
+      strip.push({ c, used, rel: c === 0, round });
+      if (keep) F.push({ st: st.slice(), c, used, act, owner, lock, strip: strip.slice(), busHold, busAfter, released, note, k, alg });
+    };
+    const total = H + 1 + 5;
+    for (round = 0; round < total; round++) {
+      if (round === H) {
+        const used = bus(0, true); lock = 0; owner = -1; released = true;
+        push(0, used, '釋放', `P0 釋放：寫 lock = 0。${used ? '自己的副本已經不是 M，上匯流排把別人的副本作廢' : 'P0 是 M，不用上匯流排'}。`);
+        continue;
+      }
+      for (let c = 1; c <= k; c++) {
+        if (c === owner) continue;
+        const was = st[c];
+        if (alg === 'tas' || ph[c] === 'tas') {
+          const used = bus(c, true), old = lock; lock = 1;
+          if (old === 0) { owner = c; push(c, used, '搶到', `${P(c)} test_and_set 拿到 0：搶到鎖！${used ? '（寫入，上匯流排）' : ''}`); }
+          else { ph[c] = 'read'; push(c, used, 'TAS 失敗', `${P(c)} test_and_set：是寫入，${used ? `副本是 ${was}，上匯流排把別人作廢（${P(c)} 變 M）` : '自己已經是 M，不用上匯流排'}。拿到 1，還被占著。`); }
+        } else {
+          const used = bus(c, false);
+          if (lock === 0) ph[c] = 'tas';
+          push(c, used, '讀', `${P(c)} 讀 lock：${used ? `副本是 I，上匯流排讀（變 S）` : `副本是 ${was}，在自己 cache 讀，不用上匯流排`}。lock = ${lock}${lock ? '，繼續等' : '，空了！下一步做 test_and_set'}。`);
+        }
+      }
+    }
+    return keep ? F : { busHold, busAfter };
+  },
+};
+Labs.reg({
+  id: 'spin', title: '自旋鎖：等鎖時上幾次匯流排', subject: 'co', lessons: ['co-vm-coherence'],
+  desc: 'test_and_set 是寫入，每試一次就把別人的副本作廢；test-and-test-and-set 先在自己 cache 讀，鎖被釋放前幾乎不用上匯流排',
+  form: [
+    { id: 'alg', label: '怎麼等', type: 'select', value: 'tas', options: Object.entries(SPL.nm) },
+    { id: 'k', label: '在等的核心數', value: '3', size: 4 },
+    { id: 'h', label: 'P0 持有幾輪', value: '4', size: 4 },
+  ],
+  presets: [
+    { name: '直接 test_and_set', v: { alg: 'tas', k: '3', h: '4' } },
+    { name: 'test-and-test-and-set', v: { alg: 'ttas', k: '3', h: '4' } },
+    { name: '例題：7 個在等、TTAS', v: { alg: 'ttas', k: '7', h: '3' } },
+  ],
+  build(v) {
+    const alg = v.alg === 'ttas' ? 'ttas' : 'tas', k = parseInt(v.k, 10), H = parseInt(v.h, 10);
+    if (!(k >= 2 && k <= 7)) throw new Error('在等的核心數 2～7');
+    if (!(H >= 1 && H <= 6)) throw new Error('持有 1～6 輪');
+    const F = SPL.run(alg, k, H), z = F[F.length - 1], o = SPL.run(alg === 'tas' ? 'ttas' : 'tas', k, H, false);
+    F.forEach(f => { f.tag = f.released ? `釋放後 ${f.busAfter} 次` : `持有中 ${f.busHold} 次`; });
+    const st0 = Array(k + 1).fill('I'); st0[0] = 'M';
+    F.unshift({ st: st0, c: -1, used: false, act: '', owner: 0, lock: 1, strip: [], busHold: 0, busAfter: 0, released: false, k, alg, tag: '開始',
+      note: `P0 拿著鎖（lock = 1，P0 的副本是 M）。P1～P${k} 輪流試，一格一次。P0 持有 ${H} 輪後釋放，再看 5 輪。` });
+    F.push({ ...z, c: -1, done: true, tag: `持有 ${z.busHold}、釋放後 ${z.busAfter}`,
+      note: `${SPL.nm[alg]}：持有期間上匯流排 ${z.busHold} 次，釋放後 ${z.busAfter} 次。換成 ${SPL.nm[alg === 'tas' ? 'ttas' : 'tas']}：持有期間 ${o.busHold} 次，釋放後 ${o.busAfter} 次。` });
+    return F;
+  },
+  render(f, st) {
+    const rows = f.st.map((s, c) => [`P${c}`, `<span class="sp-s sp-${s}">${s}</span>`,
+      c === f.owner ? '拿著鎖' : c === f.c ? `${f.act}<span class="${f.used ? 'sp-bus' : 'sp-loc'}">${f.used ? '　上匯流排' : '　本地'}</span>` : '']);
+    const per = f.k, sc = 18, L = 50, R = [];
+    f.strip.forEach(x => { if (x.rel) R.push([x]); else { const last = R[R.length - 1]; if (!last || last[0].rel || last.length >= per || last[0].round !== x.round) R.push([x]); else last.push(x); } });
+    let b = '';
+    let ph = '';
+    R.forEach((row, r) => {
+      const p = row[0].rel ? '釋放' : f.strip.indexOf(row[0]) < f.strip.findIndex(x => x.rel) || !f.strip.some(x => x.rel) ? '持有中' : '之後';
+      if (p !== ph) { b += LM.text(L - 8, r * (sc + 2) + sc - 4, p, 'sp-lb', 'end'); ph = p; }
+      row.forEach((x, i) => { b += `<rect class="sp-cell ${x.used ? 'bus' : 'loc'} ${x.rel ? 'rel' : ''}" x="${L + i * (sc + 2)}" y="${r * (sc + 2)}" width="${sc}" height="${sc}" rx="2"/>`; });
+    });
+    const W = L + Math.max(per * (sc + 2), 40), Hh = Math.max(R.length, 1) * (sc + 2);
+    st.innerHTML = '<div class="sb-tbl">' + htmlTable(rows, { head: ['核心', '鎖的副本', '這一步'], cls: (i, j) => (i === f.c && j === 2 ? 'cur' : '') }) + '</div>'
+      + (f.strip.length ? `<div class="sp-strip">${LM.W(W, Hh, b, 'sp')}</div>` : '')
+      + `<p class="lm-cap">一排是一輪<span class="aw-k f"></span>上匯流排<span class="aw-k h"></span>在自己 cache</p><p class="lm-cap">匯流排：持有中 <b>${f.busHold}</b> 次　釋放後 <b>${f.busAfter}</b> 次</p>`;
+  },
+});
