@@ -4235,3 +4235,471 @@ Labs.reg({
       + `<p class="lm-cap">黑：u　藍：v　藍粗線：v 在 u 方向的影子</p>`;
   },
 });
+
+/* ============ 對角線論證（離散：dm-logic#5） ============ */
+const DG = {
+  sb: n => String(n).split('').map(d => '₀₁₂₃₄₅₆₇₈₉'[d]).join(''),
+  flip: (d, set) => (set ? 1 - d : d === 9 ? 1 : d + 1),
+};
+Labs.reg({
+  id: 'diag', title: '對角線論證：列表一定漏掉一個', subject: 'dm', lessons: ['dm-logic'],
+  desc: '不管怎麼排，把對角線上每一格都改掉，造出來的新東西跟第 i 個在第 i 格不一樣，所以不在列表裡',
+  form: [
+    { id: 'mode', label: '列的是什麼', type: 'select', value: 'real', options: [['real', '0 到 1 的實數（小數位）'], ['set', '正整數的子集（第 j 格 1＝j 在裡面）']] },
+    { id: 'rows', label: '列表（一行一個）', type: 'area', rows: 5, value: '5141\n3333\n7182\n0590' },
+  ],
+  presets: [
+    { name: '圖上的小數', v: { mode: 'real', rows: '5141\n3333\n7182\n0590' } },
+    { name: '子集：P(ℕ) 不可數', v: { mode: 'set', rows: '10101\n11111\n00000\n01010\n10011' } },
+  ],
+  build(v) {
+    const set = v.mode === 'set', R = String(v.rows).trim().split(/\n+/).map(s => s.replace(/\s/g, '').replace(/^0\./, ''));
+    const k = R.length;
+    if (k < 3 || k > 7) throw new Error('列 3～7 個');
+    R.forEach((s, i) => {
+      if (!(set ? /^[01]+$/ : /^\d+$/).test(s)) throw new Error(`第 ${i + 1} 行只能有${set ? ' 0、1' : '數字'}`);
+      if (s.length < k) throw new Error(`第 ${i + 1} 行至少要 ${k} 格（有 ${k} 行）`);
+    });
+    const D = R.map(s => [...s.slice(0, k)].map(Number)), F = [], x = [];
+    F.push({ D, set, k, x: [], i: -1, note: set ? `假設正整數的子集可以排成一列：S₁, S₂, …。第 j 格是 1 表示 j 在這個子集裡。` : `假設 0 到 1 的實數可以排成一列：r₁, r₂, …（每一行是小數點後的位數）。`, tag: '假設排得完' });
+    for (let i = 0; i < k; i++) {
+      const d = D[i][i], nd = DG.flip(d, set); x.push(nd);
+      F.push({ D, set, k, x: x.slice(), i, note: set ? `看 S${DG.sb(i + 1)} 的第 ${i + 1} 格：${d}（${i + 1} ${d ? '在' : '不在'} S${DG.sb(i + 1)} 裡）。D 的第 ${i + 1} 格故意相反：${nd}。` : `看 r${DG.sb(i + 1)} 的第 ${i + 1} 位：${d}。x 的第 ${i + 1} 位故意不一樣：${nd}${d === 9 ? '（9 改成 1，避開 0.999… = 1 這種同一個數兩種寫法）' : '（加 1）'}。`, tag: `第 ${i + 1} 格` });
+    }
+    F.push({ D, set, k, x, i: -1, cmp: true, note: set ? `造好了 D = {j : j 不在 S_j 裡}。它跟 S₁ 在第 1 格不同、跟 S₂ 在第 2 格不同……跟每一個都不一樣，所以不在列表裡。` : `造好了 x = 0.${x.join('')}…。它跟 r₁ 在第 1 位不同、跟 r₂ 在第 2 位不同……跟每一個都不一樣，所以不在列表裡。`, tag: `${set ? 'D' : 'x'} 不在列表` });
+    F.push({ D, set, k, x, i: -1, cmp: true, done: true, tag: '矛盾', note: `不管怎麼排，都能造出一個漏掉的${set ? '子集' : '數'}：「排得完」是錯的，${set ? 'P(ℕ) ' : '0 到 1 的實數'}不可數。` });
+    return F;
+  },
+  render(f, st) {
+    const nm = f.set ? 'S' : 'r', X = f.set ? 'D' : 'x', sb = DG.sb;
+    const head = ['', ...Array.from({ length: f.k }, (_, j) => j + 1), '…'];
+    const rows = f.D.map((r, i) => [`${nm}${sb(i + 1)}`, ...r.map(String), '…']);
+    rows.push([`<b>${X}</b>`, ...Array.from({ length: f.k }, (_, j) => (j < f.x.length ? `<b>${f.x[j]}</b>` : '')), '…']);
+    const cls = (i, j) => {
+      if (j < 1 || j > f.k) return '';
+      const c = j - 1;
+      if (i < f.k) return i === c ? (i === f.i ? 'cur' : f.cmp || i < f.x.length ? 'dg-dia' : 'dg-dia0') : '';
+      return c < f.x.length ? (c === f.i ? 'cur' : 'dg-new') : '';
+    };
+    st.innerHTML = '<div class="sb-tbl dg-tbl">' + htmlTable(rows, { head, cls }) + '</div>'
+      + `<p class="lm-cap">框：對角線　藍：這一格　綠：造出來的 ${X}${f.cmp ? `　${X} 跟第 i 行在第 i 格一定不同` : ''}</p>`;
+  },
+});
+
+/* ============ 換參考機器：算術平均會翻盤、幾何平均不會（計組：co-perf#2） ============ */
+const MS = {
+  am: a => a.reduce((s, x) => s + x, 0) / a.length,
+  gm: a => Math.exp(a.reduce((s, x) => s + Math.log(x), 0) / a.length),
+  f: x => LM.fmt(x, 3),
+};
+Labs.reg({
+  id: 'means', title: 'SPEC ratio：換參考機器會不會翻盤', subject: 'co', lessons: ['co-perf'],
+  desc: 'SPEC ratio＝參考機器時間 ÷ 受測機器時間。用算術平均合起來，換一台參考機器，誰快可能翻過來；幾何平均的比值永遠一樣',
+  form: [
+    { id: 'a', label: '機器 A 各程式的時間（秒）', value: '1 1000', size: 14 },
+    { id: 'b', label: '機器 B 各程式的時間（秒）', value: '10 100', size: 14 },
+  ],
+  presets: [
+    { name: '會翻盤的例子', v: { a: '1 1000', b: '10 100' } },
+    { name: '例題：參考機器和 X', v: { a: '10 100', b: '5 25' } },
+    { name: '三個程式', v: { a: '2 40 9', b: '4 10 12' } },
+  ],
+  build(v) {
+    const num = s => String(s).trim().split(/[\s,，]+/).filter(Boolean).map(Number);
+    const A = num(v.a), B = num(v.b), f = MS.f;
+    if (A.length !== B.length || A.length < 2 || A.length > 5) throw new Error('兩台機器要有一樣多個程式（2～5 個）');
+    if ([...A, ...B].some(x => !(x > 0))) throw new Error('時間要是正數');
+    const F = [], n = A.length, P = A.map((_, i) => `P${i + 1}`);
+    const side = (ref, refName) => {
+      const ra = A.map((x, i) => ref[i] / x), rb = B.map((x, i) => ref[i] / x);
+      return { refName, ra, rb, amA: MS.am(ra), amB: MS.am(rb), gmA: MS.gm(ra), gmB: MS.gm(rb) };
+    };
+    const base = { P, A, B };
+    F.push({ ...base, step: 0, tag: '時間', note: `${n} 個程式在 A、B 上的時間。SPEC ratio＝參考機器的時間 ÷ 這台的時間，越大越快。` });
+    const win = (x, y) => (Math.abs(x - y) < 1e-9 * Math.max(x, y) ? '一樣快' : x > y ? 'A 比較快' : 'B 比較快');
+    const sA = side(A, 'A'), sB = side(B, 'B');
+    for (const s of [sA, sB]) {
+      F.push({ ...base, step: 1, s, tag: `參考 ${s.refName}`,
+        note: `拿 ${s.refName} 當參考：A 的 ratio ${s.ra.map(f).join('、')}；B 的 ratio ${s.rb.map(f).join('、')}。算術平均 A ${f(s.amA)}、B ${f(s.amB)} → ${win(s.amA, s.amB)}；幾何平均 A ${f(s.gmA)}、B ${f(s.gmB)} → ${win(s.gmA, s.gmB)}。` });
+    }
+    const flip = win(sA.amA, sA.amB) !== win(sB.amA, sB.amB), g1 = sA.gmA / sA.gmB, g2 = sB.gmA / sB.gmB, tA = A.reduce((s, x) => s + x, 0), tB = B.reduce((s, x) => s + x, 0);
+    F.push({ ...base, step: 2, s: sB, s0: sA, done: true, tag: flip ? '算術平均翻盤' : '沒有翻盤',
+      note: `${flip ? '換了參考機器，算術平均說的誰快整個翻過來。' : '這組數字算術平均沒有翻盤，但它的比值也跟著參考機器變。'}幾何平均的比值 A ÷ B：參考 A 時 ${f(g1)}、參考 B 時 ${f(g2)}，一樣：參考時間在比值裡約掉了。另外，總時間 A ${f(tA)} 秒、B ${f(tB)} 秒：在意實際跑多久，還是看總時間（算術平均）。` });
+    return F;
+  },
+  render(f, st) {
+    const fm = MS.f, rows = f.P.map((p, i) => [p, fm(f.A[i]), fm(f.B[i]), ...(f.step ? [fm(f.s.ra[i]), fm(f.s.rb[i])] : [])]);
+    const head = ['程式', 'A 秒', 'B 秒', ...(f.step ? [`A ratio`, `B ratio`] : [])];
+    if (f.step) {
+      rows.push(['算術', '', '', fm(f.s.amA), fm(f.s.amB)]);
+      rows.push(['幾何', '', '', fm(f.s.gmA), fm(f.s.gmB)]);
+    }
+    const n = f.P.length, cls = (i, j) => {
+      if (!f.step || j < 3) return '';
+      const am = i === n, gm = i === n + 1; if (!am && !gm) return '';
+      const x = am ? f.s.amA : f.s.gmA, y = am ? f.s.amB : f.s.gmB;
+      return Math.abs(x - y) < 1e-9 * Math.max(x, y) ? '' : ((j === 3) === (x > y) ? (gm ? 'ms-g' : 'cur') : '');
+    };
+    st.innerHTML = '<div class="sb-tbl">' + htmlTable(rows, { head, cls }) + '</div>'
+      + (f.step ? `<p class="lm-cap">參考機器：<b>${f.s.refName}</b>　藍：算術平均說它快　綠：幾何平均說它快</p>` : '<p class="lm-cap">按播放：先拿 A 當參考，再換 B</p>');
+  },
+});
+
+/* ============ Cramer 法則（線代：la-det#3） ============ */
+const CR = {
+  det(M) {
+    const n = M.length; if (n === 1) return M[0][0]; if (n === 2) return M[0][0] * M[1][1] - M[0][1] * M[1][0];
+    return M[0].reduce((s, a, j) => s + (j % 2 ? -1 : 1) * a * CR.det(M.slice(1).map(r => r.filter((_, k) => k !== j))), 0);
+  },
+  gcd: (a, b) => (b ? CR.gcd(b, a % b) : Math.abs(a)),
+  frac(p, q) { if (q < 0) { p = -p; q = -q; } const g = CR.gcd(Math.abs(p), q) || 1; p /= g; q /= g; return (q === 1 ? String(p) : `${p}/${q}`).replace(/-/g, '−'); },
+  n: x => String(x).replace(/-/g, '−'),
+};
+Labs.reg({
+  id: 'cramer', title: 'Cramer 法則：換掉一行，除以 det A', subject: 'la', lessons: ['la-det'],
+  desc: 'x_i = det A_i ÷ det A，A_i 是把 A 的第 i 行換成 b。det A = 0 就不能用',
+  form: [
+    { id: 'a', label: 'A（一列一行，數字用空白隔開）', type: 'area', rows: 3, value: '2 1\n1 3' },
+    { id: 'b', label: 'b', value: '5 10', size: 10 },
+  ],
+  presets: [
+    { name: '剛剛的選擇：2x + y = 5、x + 3y = 10', v: { a: '2 1\n1 3', b: '5 10' } },
+    { name: '3 × 3', v: { a: '1 2 1\n0 1 2\n1 0 1', b: '8 8 4' } },
+    { name: '答案是分數', v: { a: '3 2\n1 4', b: '1 3' } },
+    { name: 'det A = 0：不能用', v: { a: '1 2\n2 4', b: '3 6' } },
+  ],
+  build(v) {
+    const A = String(v.a).trim().split(/\n|;/).map(r => r.trim().split(/[\s,，]+/).map(Number)), b = String(v.b).trim().split(/[\s,，]+/).map(Number), n = A.length;
+    if (n < 2 || n > 3 || A.some(r => r.length !== n)) throw new Error('A 要是 2 × 2 或 3 × 3');
+    if (b.length !== n) throw new Error(`b 要有 ${n} 個數`);
+    if ([...A.flat(), ...b].some(x => !Number.isInteger(x) || Math.abs(x) > 99)) throw new Error('只用 −99～99 的整數');
+    const d = CR.det(A), F = [], N = CR.n, xs = [], vars = n === 2 ? ['x', 'y'] : ['x', 'y', 'z'];
+    const how = M => (n === 2 ? `${N(M[0][0])}·${N(M[1][1])} − ${N(M[0][1])}·${N(M[1][0])} = ${N(CR.det(M))}` : `${N(CR.det(M))}`);
+    F.push({ A, b, n, col: -1, M: A, xs: [], note: `解 Ax = b，${n} 個未知數 ${vars.join('、')}。先算 det A。`, tag: '開始' });
+    F.push({ A, b, n, col: -1, M: A, xs: [], d, note: `det A = ${how(A)}。${d === 0 ? 'det A = 0：Cramer 不能用（不是無解就是無限多解）。' : '不是 0，可以用 Cramer。'}`, tag: `det A = ${N(d)}` });
+    if (d === 0) { F[1].done = true; return F; }
+    for (let i = 0; i < n; i++) {
+      const M = A.map((r, k) => r.map((a, j) => (j === i ? b[k] : a))), di = CR.det(M); xs.push(CR.frac(di, d));
+      F.push({ A, b, n, col: i, M, d, xs: xs.slice(), note: `${vars[i]} 是第 ${i + 1} 個未知數：把第 ${i + 1} 行換成 b，det A${'₁₂₃'[i]} = ${how(M)}。${vars[i]} = ${N(di)} ÷ ${N(d)} = ${xs[i]}。`, tag: `${vars[i]} = ${xs[i]}` });
+    }
+    F.push({ A, b, n, col: -1, M: A, d, xs, done: true, tag: xs.join('、'), note: `答案 ${vars.map((s, i) => `${s} = ${xs[i]}`).join('，')}。要算 ${n + 1} 個行列式：只適合小方程組，大的用消去法。` });
+    return F;
+  },
+  render(f, st) {
+    const N = CR.n, vars = f.n === 2 ? ['x', 'y'] : ['x', 'y', 'z'];
+    const mat = f.M.map((r, k) => [...r.map(N), `<span class="cr-b">${N(f.b[k])}</span>`]);
+    const name = `A${'₁₂₃'[f.col] || ''}`;
+    st.innerHTML = `<div class="cr-row"><div class="sb-tbl cr-m">${htmlTable(mat, { head: [...vars.map((s, j) => (j === f.col ? `${s} ← b` : s)), 'b'], cls: (i, j) => (j === f.col ? 'cur' : j === f.n ? 'cr-bc' : '') })}</div></div>`
+      + `<p class="lm-cap">${f.col >= 0 ? `這是 ${name}　` : ''}${f.d != null ? `det A = <b>${N(f.d)}</b>` : ''}${f.xs.length ? '　' + f.xs.map((x, i) => `${vars[i]} = <b>${x}</b>`).join('　') : ''}</p>`
+      + `<p class="lm-cap">藍：換成 b 的那一行　最右邊是 b</p>`;
+  },
+});
+
+/* ============ ROB：亂序執行、照順序提交（計組：co-ilp#4） ============ */
+const ROBL = {
+  LAT: { ld: 3, add: 1, sub: 1, mul: 4, div: 8, beq: 1, bne: 1 },
+  parse(code) {
+    const L = String(code).split(/\n|;/).map(s => s.trim()).filter(Boolean);
+    if (!L.length || L.length > 7) throw new Error('寫 1～7 條指令');
+    return L.map((t, i) => {
+      let flag = '';
+      if (/\s[*!]$/.test(t)) { flag = t.slice(-1); t = t.slice(0, -1).trim(); }
+      const w = t.replace(/[(),]/g, ' ').split(/\s+/).filter(Boolean), op = w[0].toLowerCase(), regs = w.slice(1).filter(x => /^r\d+$/i.test(x)).map(x => x.toLowerCase());
+      if (!(op in ROBL.LAT)) throw new Error(`第 ${i + 1} 條：只認得 ${Object.keys(ROBL.LAT).join('、')}`);
+      const br = op === 'beq' || op === 'bne';
+      if (flag === '!' && !br) throw new Error(`第 ${i + 1} 條：「!」（猜錯）只能放在分支後面`);
+      if (br ? regs.length !== 2 : op === 'ld' ? regs.length !== 2 : regs.length !== 3) throw new Error(`第 ${i + 1} 條格式不對，例如 add r3,r4,r5、ld r1,0(r2)、beq r1,r0`);
+      return { txt: t, op, d: br ? null : regs[0], s: br ? regs : regs.slice(1), lat: ROBL.LAT[op], flt: flag === '*', mis: flag === '!' };
+    });
+  },
+  nm: i => `I${i + 1}`,
+};
+Labs.reg({
+  id: 'rob', title: 'ROB：亂序執行、照順序提交', subject: 'co', lessons: ['co-ilp'],
+  desc: '指令一算完就把結果放進 ROB，但只能從 ROB 最前面一條一條提交。例外和猜錯都等到最前面才處理',
+  form: [
+    { id: 'mode', label: '', type: 'select', options: [['rob', '有 ROB'], ['none', '沒有 ROB（算完直接寫暫存器）']], value: 'rob' },
+    { id: 'code', label: '指令（* = 會出例外，! = 猜錯的分支）', type: 'area', rows: 5, value: 'ld r1,0(r2)\nadd r3,r4,r5\nmul r6,r1,r3\nsub r7,r4,r5' },
+  ],
+  presets: [
+    { name: '算完了還要排隊', v: { mode: 'rob', code: 'ld r1,0(r2)\nadd r3,r4,r5\nmul r6,r1,r3\nsub r7,r4,r5' } },
+    { name: '例題：有 ROB', v: { mode: 'rob', code: 'ld r1,0(r2) *\nadd r3,r4,r5' } },
+    { name: '例題：沒有 ROB', v: { mode: 'none', code: 'ld r1,0(r2) *\nadd r3,r4,r5' } },
+    { name: '剛剛的寫：分支猜錯', v: { mode: 'rob', code: 'ld r1,0(r2)\nbeq r1,r0 !\nadd r5,r6,r7\nmul r8,r5,r5' } },
+  ],
+  build(v) {
+    const I = ROBL.parse(v.code), rob = v.mode !== 'none', n = I.length, S = I.map(() => ({})), F = [], nm = ROBL.nm;
+    const reg = {}, snap = (c, ev, note, tag, extra = {}) => F.push({ I, rob, c, S: S.map(s => ({ ...s })), ev, reg: { ...reg }, note, tag, ...extra });
+    snap(0, [], rob ? '每條指令先進 ROB 尾巴（發出）；算完，結果先寫進 ROB；只有 ROB 最前面那條算完了，才能提交（真的寫進暫存器檔）。' : '沒有 ROB：指令一算完就直接把結果寫進暫存器檔。', '開始');
+    const prod = (i, r) => { for (let j = i - 1; j >= 0; j--) if (I[j].d === r && S[j].fl == null) return j; return -1; };
+    let next = 0, stop = null;
+    for (let c = 1; c <= 60 && !stop; c++) {
+      const ev = [], say = [];
+      if (rob) {
+        const h = S.findIndex(s => s.is != null && s.cm == null && s.fl == null);
+        if (h >= 0 && S[h].wr != null && S[h].wr < c) {
+          if (I[h].flt) {
+            S.forEach((s, j) => { if (j >= h && s.is != null) s.fl = c; }); ev.push(`${h}cm`);
+            const kept = Object.keys(reg);
+            stop = { kind: 'flt', h, note: `週期 ${c}：${nm(h)} 到了 ROB 最前面，這時才處理例外：${nm(h)} 和後面的全部丟掉。${kept.length ? `暫存器檔只有 ${nm(h)} 之前的結果（${kept.join('、')}），後面的一個都沒寫進去` : '暫存器檔一個都沒被改'}：例外是精確的。OS 處理完，從 ${nm(h)} 重新執行。` };
+          } else {
+            S[h].cm = c; ev.push(`${h}cm`); if (I[h].d) reg[I[h].d] = h;
+            if (I[h].mis) {
+              const gone = S.map((s, j) => j).filter(j => j > h && S[j].is != null); gone.forEach(j => { S[j].fl = c; });
+              stop = { kind: 'mis', h, note: `週期 ${c}：分支 ${nm(h)} 到了 ROB 最前面，確定猜錯：提交 ${nm(h)}，ROB 裡它後面的 ${gone.length ? gone.map(nm).join('、') + ' ' : '（沒有）'}全部丟掉${gone.some(j => S[j].wr != null) ? `（${gone.filter(j => S[j].wr != null).map(nm).join('、')} 雖然算完了，也還沒提交）` : ''}，暫存器檔沒被弄髒。接著從正確的位址重新取指令。` };
+            } else say.push(`${nm(h)} 提交${I[h].d ? `（${I[h].d} 寫進暫存器檔）` : ''}`);
+          }
+        }
+      }
+      if (stop) { snap(c, ev, stop.note, stop.kind === 'flt' ? '例外：精確' : '猜錯：清掉', { done: true, stop }); break; }
+      S.forEach((s, i) => {
+        if (s.is == null || s.is >= c || s.st != null || s.fl != null) return;
+        const wait = I[i].s.filter(r => { const p = prod(i, r); return p >= 0 && !(S[p].wr != null && S[p].wr < c); });
+        if (!wait.length) s.st = c; else s.wt = wait;
+      });
+      S.forEach((s, i) => {
+        if (s.st != null && s.wr == null && s.st + I[i].lat - 1 === c) {
+          s.wr = c; ev.push(`${i}wr`);
+          if (I[i].flt) say.push(`${nm(i)} 執行時出了例外${rob ? '：先記在 ROB 裡，等它到最前面再處理' : ''}`);
+          else if (I[i].mis) say.push(`${nm(i)} 算出來：猜錯了${rob ? '。先記在 ROB 裡，等它到最前面再清' : ''}`);
+          else if (rob) say.push(`${nm(i)} 算完，結果先放 ROB`);
+          else { if (I[i].d) reg[I[i].d] = i; say.push(`${nm(i)} 算完，${I[i].d ? `直接寫進 ${I[i].d}` : '分支有結果'}`); }
+        }
+      });
+      if (!rob) {
+        const bad = S.findIndex((s, i) => s.wr === c && (I[i].flt || I[i].mis));
+        if (bad >= 0) {
+          const dirty = Object.keys(reg).filter(r => reg[r] > bad);
+          stop = { kind: I[bad].flt ? 'flt' : 'mis', h: bad, dirty };
+          const what = I[bad].flt ? `${nm(bad)} 出了例外` : `分支 ${nm(bad)} 發現猜錯`;
+          snap(c, ev, `週期 ${c}：${what}。${dirty.length ? `可是後面的 ${dirty.map(r => `${nm(reg[r])} 已經把 ${r} 寫進暫存器檔`).join('、')}：${I[bad].flt ? `${nm(bad)} 沒做完、後面的卻做完了，例外不精確` : '寫錯的值已經改掉暫存器，收不回來'}。` : '後面的還沒寫回，這次運氣好；只要後面有比較快的指令，就會先寫掉暫存器。'}`, I[bad].flt ? '例外：不精確' : '猜錯：收不回', { done: true, stop });
+          break;
+        }
+      }
+      if (next < n) { S[next].is = c; ev.push(`${next}is`); say.unshift(`${nm(next)} 發出${rob ? '，進 ROB 尾巴' : ''}`); next++; }
+      const waitNote = rob ? S.map((s, i) => i).filter(i => S[i].wr != null && S[i].wr < c && S[i].cm == null && S[i].fl == null && !I[i].flt && !I[i].mis && S.some((t, j) => j < i && t.is != null && t.cm == null && t.fl == null)) : [];
+      if (waitNote.length && !F.some(f => f.waitNoted)) say.push(`${waitNote.map(nm).join('、')} 早就算完了，可是前面還有沒提交的，只能在 ROB 裡等`);
+      const all = S.every(s => (rob ? s.cm != null : s.wr != null));
+      if (ev.length || say.length) snap(c, ev, `週期 ${c}：${say.join('。')}。`, `週期 ${c}`, { waitNoted: waitNote.length > 0 && !F.some(f => f.waitNoted) });
+      if (all) {
+        const lag = rob ? S.map((s, i) => [i, s.cm - s.wr]).sort((a, b) => b[1] - a[1])[0] : null;
+        snap(c, [], rob ? `全部提交，共 ${c} 週期。${lag && lag[1] > 1 ? `${nm(lag[0])} 在週期 ${S[lag[0]].wr} 就算完，等到週期 ${S[lag[0]].cm} 才提交：執行可以亂序，提交一定照順序。` : ''}` : `全部寫回，共 ${c} 週期。寫回的順序跟程式順序不一樣：中途出事就收不回來。`, `共 ${c} 週期`, { done: true });
+        break;
+      }
+    }
+    return F;
+  },
+  render(f, st) {
+    const ev = new Set(f.ev), nm = ROBL.nm, gone = i => f.S[i].fl != null;
+    const rows = f.I.map((x, i) => {
+      const s = f.S[i];
+      const wr = s.wr != null ? (x.flt ? `${s.wr} 例外` : x.mis ? `${s.wr} 猜錯` : s.wr) : s.st != null ? '<span class="sb-run">…</span>' : s.wt && s.is != null ? `<span class="sb-w">等 ${s.wt.join('、')}</span>` : '';
+      const r = [`<span class="sb-n">${i + 1}</span>${x.txt}`, s.is ?? '', wr];
+      if (f.rob) r.push(gone(i) ? '丟掉' : s.cm ?? (s.wr != null && !x.flt ? '<span class="sb-w">等</span>' : ''));
+      return r;
+    });
+    const K = ['', 'is', 'wr', 'cm'];
+    const cls = (i, j) => {
+      const s = f.S[i], x = f.I[i];
+      if (gone(i) && !(j === 3 && ev.has(`${i}cm`))) return 'rb-x';
+      if (j === 2 && s.wr != null && (x.flt || x.mis)) return 'flt';
+      if (j && ev.has(`${i}${K[j]}`)) return j === 3 && f.stop && f.stop.kind === 'flt' ? 'flt' : 'cur';
+      if (j === 3 && s.cm != null) return 'ok';
+      return '';
+    };
+    const head = ['指令', '發出', f.rob ? '算完' : '算完＝寫回'].concat(f.rob ? ['提交'] : []);
+    const inRob = f.rob ? f.I.map((x, i) => i).filter(i => f.S[i].is != null && f.S[i].cm == null && f.S[i].fl == null) : [];
+    const chip = i => { const s = f.S[i], x = f.I[i]; const k = s.wr != null ? (x.flt || x.mis ? 'bad' : 'zz') : ''; return `<span class="mn-t ${k}">${nm(i)}</span>`; };
+    const regs = Object.keys(f.reg).sort((a, b) => +a.slice(1) - +b.slice(1));
+    const dirty = new Set((f.stop && f.stop.dirty) || []);
+    st.innerHTML = `<div class="sb-tbl">${htmlTable(rows, { head, cls })}</div>`
+      + (f.rob ? `<div class="rb-line"><span class="mn-h">ROB　頭 →</span> ${inRob.length ? inRob.map(chip).join('') : '<span class="mn-e">空</span>'}</div>` : '')
+      + `<div class="rb-line"><span class="mn-h">暫存器檔</span> ${regs.length ? regs.map(r => `<span class="mn-t ${dirty.has(r) ? 'bad' : 'ok'}">${r} ← ${nm(f.reg[r])}</span>`).join('') : '<span class="mn-e">還沒有人寫</span>'}</div>`
+      + `<p class="lm-cap">${f.rob ? '藍：這週期　橘：算完在等　綠：已寫進暫存器檔　紅：例外／猜錯　劃線：丟掉' : '藍：這週期　綠：已寫進暫存器檔　紅：例外／猜錯，和不該被改的暫存器'}</p>`;
+  },
+});
+
+/* ============ 硬連結與軟連結（作業系統：os-storage#4） ============ */
+const LKS = {
+  parse(code) {
+    const L = String(code).split(/\n|;/).map(s => s.trim()).filter(Boolean);
+    if (!L.length || L.length > 10) throw new Error('寫 1～10 行指令');
+    const nm = '([A-Za-z][\\w.]*)';
+    return L.map((t, i) => {
+      let m;
+      if ((m = t.match(new RegExp(`^echo\\s+(\\S+)\\s*>\\s*${nm}$`)))) return { k: 'echo', x: m[1], a: m[2], t };
+      if ((m = t.match(new RegExp(`^ln\\s+-s\\s+${nm}\\s+${nm}$`)))) return { k: 'sym', a: m[1], b: m[2], t };
+      if ((m = t.match(new RegExp(`^ln\\s+${nm}\\s+${nm}$`)))) return { k: 'ln', a: m[1], b: m[2], t };
+      if ((m = t.match(new RegExp(`^(rm|cat|open)\\s+${nm}$`)))) return { k: m[1], a: m[2], t };
+      if ((m = t.match(new RegExp(`^mv\\s+${nm}\\s+${nm}$`)))) return { k: 'mv', a: m[1], b: m[2], t };
+      if ((m = t.match(/^(read|close)\s+(\d+)$/))) return { k: m[1], fd: +m[2], t };
+      throw new Error(`第 ${i + 1} 行看不懂。可以用：echo 甲 > f、ln f g、ln -s f h、rm f、mv f k、cat f、open f、read 3、close 3`);
+    });
+  },
+};
+Labs.reg({
+  id: 'links', title: '硬連結與軟連結：名字、inode、路徑', subject: 'os', lessons: ['os-storage'],
+  desc: '目錄只是「名字 → inode」的表。硬連結多一個名字指到同一個 inode；軟連結是另一個 inode，裡面只存路徑',
+  form: [{ id: 'ops', label: '指令（一行一個）', type: 'area', rows: 6, value: 'echo 甲 > f\nln f g\nln -s f h\nrm f\ncat g\ncat h' }],
+  presets: [
+    { name: '剛剛的寫：ln、ln -s、rm', v: { ops: 'echo 甲 > f\nln f g\nln -s f h\nrm f\ncat g\ncat h' } },
+    { name: '重建 f：軟連結又通了', v: { ops: 'echo 甲 > f\nln -s f h\nrm f\ncat h\necho 乙 > f\ncat h' } },
+    { name: '刪掉還開著的檔案', v: { ops: 'echo 甲 > f\nopen f\nrm f\ncat f\nread 3\nclose 3' } },
+    { name: '改名：硬連結不受影響', v: { ops: 'echo 甲 > f\nln f g\nln -s f h\nmv f k\ncat g\ncat h\ncat k' } },
+  ],
+  build(v) {
+    const ops = LKS.parse(v.ops), dir = new Map(), ino = {}, fds = {}, F = [];
+    let nextIno = 11, nextFd = 3;
+    const resolve = (name, d = 0) => { const i = dir.get(name); if (i == null || d > 8) return null; return ino[i].t === 'l' ? resolve(ino[i].c, d + 1) : i; };
+    const dangling = () => [...dir].filter(([n, i]) => ino[i].t === 'l' && resolve(n) == null).map(([n]) => n);
+    const free = i => { if (ino[i].n === 0 && ino[i].o === 0) { ino[i].freed = true; return true; } return false; };
+    const snap = (op, note, hl, out) => F.push({ dir: [...dir], ino: JSON.parse(JSON.stringify(ino)), fds: { ...fds }, hl, out, op: op.t, note, dang: dangling(), tag: op.t });
+    ops.forEach(op => {
+      const before = new Set(dangling()), hl = { n: new Set(), i: new Set() };
+      let note, out = null;
+      const miss = a => `${op.t}：目錄裡沒有 ${a}，什麼都沒做。`;
+      if (op.k === 'echo') {
+        let name = op.a, hops = [];
+        while (dir.has(name) && ino[dir.get(name)].t === 'l' && hops.length < 8) { hops.push(name); name = ino[dir.get(name)].c; }
+        const via = hops.length ? `${hops[0]} 是軟連結，照路徑找到「${name}」。` : '';
+        if (dir.has(name)) { const i = dir.get(name); ino[i].c = op.x; hl.i.add(i); note = `${op.t}：${via}${name} → inode ${i}，內容改成「${op.x}」。`; }
+        else { const i = nextIno++; ino[i] = { t: 'f', c: op.x, n: 1, o: 0 }; dir.set(name, i); hl.n.add(name); hl.i.add(i); note = `${op.t}：${via}建一個新的 inode ${i}，內容「${op.x}」；目錄多一項 ${name} → ${i}，連結數 1。`; }
+      } else if (op.k === 'ln') {
+        if (!dir.has(op.a)) note = miss(op.a);
+        else if (dir.has(op.b)) note = `${op.t}：${op.b} 已經有了，什麼都沒做。`;
+        else { const i = dir.get(op.a); dir.set(op.b, i); ino[i].n++; hl.n.add(op.b); hl.i.add(i); note = `${op.t}：目錄多一項 ${op.b}，指到同一個 inode ${i}。連結數 ${ino[i].n - 1} → ${ino[i].n}。內容沒有複製。`; }
+      } else if (op.k === 'sym') {
+        if (dir.has(op.b)) note = `${op.t}：${op.b} 已經有了，什麼都沒做。`;
+        else {
+          const i = nextIno++, tg = dir.get(op.a); ino[i] = { t: 'l', c: op.a, n: 1, o: 0 }; dir.set(op.b, i); hl.n.add(op.b); hl.i.add(i);
+          note = `${op.t}：建一個新的 inode ${i}，種類是軟連結，裡面只存路徑「${op.a}」。${tg != null ? `inode ${tg} 的連結數不變（還是 ${ino[tg].n}）。` : `${op.a} 現在不存在也可以建。`}`;
+        }
+      } else if (op.k === 'rm') {
+        if (!dir.has(op.a)) note = miss(op.a);
+        else {
+          const i = dir.get(op.a); dir.delete(op.a); ino[i].n--; hl.i.add(i);
+          note = `${op.t}：只刪掉目錄裡 ${op.a} 這一項。inode ${i} 的連結數 ${ino[i].n + 1} → ${ino[i].n}`
+            + (ino[i].n > 0 ? `，還不是 0，內容留著。` : free(i) ? `，也沒人開著：回收 inode ${i} 和它的資料區塊。` : `，但還有 ${ino[i].o} 個 fd 開著：先不回收，等關掉。`);
+        }
+      } else if (op.k === 'cat' || op.k === 'open') {
+        const i0 = dir.get(op.a), i = resolve(op.a), sym = i0 != null && ino[i0].t === 'l';
+        const path = sym ? `${op.a} 是軟連結，照裡面的路徑找「${ino[i0].c}」：` : '';
+        if (i == null) { out = { ok: false, t: `${op.t} → No such file` }; note = `${op.t}：${path}${sym ? '找不到，這是懸空連結。' : `目錄裡沒有 ${op.a}。`}`; }
+        else if (op.k === 'cat') {
+          const orig = sym ? ino[i0].orig : null;
+          out = { ok: true, t: `${op.t} → ${ino[i].c}` };
+          note = `${op.t}：${path}${sym ? '' : `${op.a} → `}inode ${i}，讀到「${ino[i].c}」。${orig != null && orig !== i ? `這是新建的 inode ${i}，不是當初那個 inode ${orig}：軟連結只認路徑。` : ''}`;
+        } else { const fd = nextFd++; fds[fd] = i; ino[i].o++; hl.i.add(i); note = `${op.t}：拿到 fd ${fd}，直接指到 inode ${i}。inode ${i} 開著的數 ${ino[i].o - 1} → ${ino[i].o}。`; }
+      } else if (op.k === 'read' || op.k === 'close') {
+        const i = fds[op.fd];
+        if (i == null) note = `${op.t}：沒有 fd ${op.fd}。`;
+        else if (op.k === 'read') { out = { ok: true, t: `${op.t} → ${ino[i].c}` }; note = `${op.t}：fd ${op.fd} 直接指到 inode ${i}，不用查名字，讀到「${ino[i].c}」。${ino[i].n === 0 ? '名字已經沒了，資料還在。' : ''}`; }
+        else { delete fds[op.fd]; ino[i].o--; hl.i.add(i); note = `${op.t}：inode ${i} 開著的數 ${ino[i].o + 1} → ${ino[i].o}。` + (free(i) ? '連結數也是 0：現在才回收它。' : ''); }
+      } else if (op.k === 'mv') {
+        if (!dir.has(op.a)) note = miss(op.a);
+        else { const i = dir.get(op.a); dir.delete(op.a); dir.set(op.b, i); hl.n.add(op.b); note = `${op.t}：目錄裡 ${op.a} 改名成 ${op.b}，inode ${i} 沒動，連結數還是 ${ino[i].n}。`; }
+      }
+      Object.values(ino).forEach((x, k) => { if (x.t === 'l' && x.orig === undefined) x.orig = resolve(x.c) ?? null; });
+      const nd = dangling().filter(n => !before.has(n)), fixed = [...before].filter(n => dir.has(n) && resolve(n) != null);
+      if (nd.length) note += `${nd.join('、')} 存的路徑現在找不到了：懸空。`;
+      if (fixed.length) note += `${fixed.join('、')} 存的路徑又找得到了。`;
+      snap(op, note, hl, out);
+    });
+    F[F.length - 1].done = true;
+    return F;
+  },
+  render(f, st) {
+    const dang = new Set(f.dang);
+    const drows = f.dir.map(([n, i]) => [n, f.ino[i].t === 'l' ? `${i}（軟）` : i]);
+    const dcls = (r, j) => { const n = f.dir[r][0]; return dang.has(n) ? 'flt' : f.hl.n.has(n) ? 'cur' : ''; };
+    const ids = Object.keys(f.ino).map(Number);
+    const irows = ids.map(i => { const x = f.ino[i]; return [i, x.t === 'l' ? '軟連結' : '檔案', x.freed ? '回收' : x.t === 'l' ? `路徑 ${x.c}` : x.c, x.n, x.o]; });
+    const icls = (r) => (f.ino[ids[r]].freed ? 'rb-x' : f.hl.i.has(ids[r]) ? 'cur' : '');
+    const fd = Object.keys(f.fds);
+    st.innerHTML = `<div class="lk-cols"><div><div class="mn-h">目錄</div><div class="sb-tbl">${drows.length ? htmlTable(drows, { head: ['名字', 'inode'], cls: dcls }) : '<span class="mn-e">空</span>'}</div></div>`
+      + `<div><div class="mn-h">inode</div><div class="sb-tbl">${htmlTable(irows, { head: ['#', '種類', '內容', '連結數', '開著'], cls: icls })}</div></div></div>`
+      + (fd.length ? `<div class="rb-line"><span class="mn-h">fd</span> ${fd.map(k => `<span class="mn-t">${k} → ${f.fds[k]}</span>`).join('')}</div>` : '')
+      + (f.out ? `<div class="rb-line"><span class="mn-t ${f.out.ok ? 'ok' : 'bad'}">${f.out.t}</span></div>` : '')
+      + `<p class="lm-cap">藍：這一步改到的　綠：讀到了　紅：懸空／找不到　劃線：已回收</p>`;
+  },
+});
+
+/* ============ 發射槽：超純量、粗粒度、細粒度、SMT（計組：co-ilp#5） ============ */
+const ISL = {
+  MODES: [['one', '只跑 A（超純量）'], ['coarse', '粗粒度'], ['fine', '細粒度'], ['smt', 'SMT']],
+  run(mode, A, B, w) {
+    const T = Math.max(A.length, B.length), rows = [], say = [];
+    let cur = 0, pri = 0;
+    for (let t = 0; t < T; t++) {
+      const a = A[t] || 0, b = B[t] || 0, av = [a, b], row = [];
+      let s;
+      if (mode === 'one') { for (let k = 0; k < Math.min(w, a); k++) row.push('A'); s = `只有 A：A 能發 ${a} 條，發 ${Math.min(w, a)} 條`; }
+      else if (mode === 'fine') {
+        let p = t % 2; const why = av[p] === 0 && av[1 - p] > 0 ? `輪到 ${'AB'[p]}，但它卡住，跳過換 ${'AB'[1 - p]}` : `輪到 ${'AB'[p]}`;
+        if (av[p] === 0 && av[1 - p] > 0) p = 1 - p;
+        for (let k = 0; k < Math.min(w, av[p]); k++) row.push('AB'[p]);
+        s = `${why}：發 ${row.length} 條${av[1 - p] ? `，${'AB'[1 - p]} 能發的 ${av[1 - p]} 條這週期不能用` : ''}`;
+      } else if (mode === 'coarse') {
+        const nxt = [A[t + 1] || 0, B[t + 1] || 0];
+        if (av[cur] === 0 && nxt[cur] === 0 && t + 1 < T) { s = `${'AB'[cur]} 遇到長停頓，換成 ${'AB'[1 - cur]}：清空管線，這週期一條都不發`; cur = 1 - cur; }
+        else { for (let k = 0; k < Math.min(w, av[cur]); k++) row.push('AB'[cur]); s = av[cur] ? `繼續跑 ${'AB'[cur]}：發 ${row.length} 條` : `${'AB'[cur]} 短暫卡住，不值得換：這週期空著`; }
+      } else {
+        const first = pri, x = Math.min(w, av[first]), y = Math.min(w - x, av[1 - first]);
+        for (let k = 0; k < x; k++) row.push('AB'[first]); for (let k = 0; k < y; k++) row.push('AB'[1 - first]);
+        s = !x && !y ? '兩個都卡住：整排空著' : !x ? `輪到 ${'AB'[first]} 先發，但它卡住；${'AB'[1 - first]} 發 ${y} 條` : !y ? `${'AB'[first]} 發 ${x} 條${av[1 - first] ? '，槽滿了' : `，${'AB'[1 - first]} 卡住`}` : `${'AB'[first]} 先發 ${x} 條，${'AB'[1 - first]} 補 ${y} 條，共 ${x + y} 條`; pri = 1 - pri;
+      }
+      rows.push(row); say.push(s);
+    }
+    return { rows, say, used: rows.reduce((s, r) => s + r.length, 0), T };
+  },
+};
+Labs.reg({
+  id: 'slots', title: '發射槽：多執行緒怎麼填滿空格', subject: 'co', lessons: ['co-ilp'],
+  desc: '每一列是一個週期、每一格是一個發射槽。比較只跑一個執行緒、粗粒度、細粒度、SMT 各浪費多少格',
+  form: [
+    { id: 'mode', label: '', type: 'select', options: ISL.MODES, value: 'smt' },
+    { id: 'w', label: '每週期最多發幾條', type: 'number', value: 4, min: 1, max: 6 },
+    { id: 'a', label: 'A 每週期能發幾條', value: '1 2 0 0 0 3 1 2', size: 18 },
+    { id: 'b', label: 'B 每週期能發幾條', value: '3 1 2 2 1 0 3 1', size: 18 },
+  ],
+  presets: [
+    { name: '剛剛的寫：細粒度', v: { mode: 'fine', w: 4, a: '1', b: '3' } },
+    { name: '剛剛的寫：SMT', v: { mode: 'smt', w: 4, a: '1', b: '3' } },
+    { name: '8 個週期：細粒度', v: { mode: 'fine', w: 4, a: '1 2 0 0 0 3 1 2', b: '3 1 2 2 1 0 3 1' } },
+    { name: '8 個週期：粗粒度', v: { mode: 'coarse', w: 4, a: '1 2 0 0 0 3 1 2', b: '3 1 2 2 1 0 3 1' } },
+  ],
+  build(v) {
+    const w = +v.w, P = s => String(s).trim().split(/[\s,，_]+/).map(Number);
+    const A = P(v.a), B = P(v.b);
+    if (!(w >= 1 && w <= 6)) throw new Error('每週期 1～6 條');
+    if ([...A, ...B].some(x => !Number.isInteger(x) || x < 0 || x > 9)) throw new Error('每個數是 0～9 的整數');
+    if (Math.max(A.length, B.length) > 10) throw new Error('最多 10 個週期');
+    const R = ISL.run(v.mode, A, B, w), F = [], name = ISL.MODES.find(m => m[0] === v.mode)[1];
+    const all = ISL.MODES.map(([k, l]) => [k, l, ISL.run(k, A, B, w).used]);
+    const base = { A, B, w, T: R.T, mode: v.mode };
+    F.push({ ...base, rows: [], t: -1, note: `${name}，每週期 ${w} 個發射槽。右邊兩欄是 A、B 這個週期各自最多能發幾條（受相依、cache miss 限制）。`, tag: name });
+    R.rows.forEach((r, t) => F.push({ ...base, rows: R.rows.slice(0, t + 1), t, note: `週期 ${t + 1}：${R.say[t]}。`, tag: `週期 ${t + 1}` }));
+    const cap = R.T * w, pct = n => Math.round((100 * n) / cap);
+    F.push({ ...base, rows: R.rows, t: -1, all, done: true, tag: `${pct(R.used)}%`, note: `${name}：${cap} 個槽用了 ${R.used} 個（${pct(R.used)}%）。${v.mode === 'smt' ? 'SMT 同一週期能混著發兩個執行緒，空格最少。' : v.mode === 'fine' ? '細粒度一個週期只看一個執行緒：沒卡住的週期也常常填不滿。' : v.mode === 'coarse' ? '粗粒度只在長停頓才換，而且換的那個週期整排空著。' : '只有一個執行緒，它卡住時整排空著。'}` });
+    return F;
+  },
+  render(f, st) {
+    const rows = [];
+    for (let t = 0; t < f.T; t++) {
+      const r = f.rows[t];
+      const cells = Array.from({ length: f.w }, (_, k) => (r ? (r[k] ? r[k] : '·') : ''));
+      rows.push([t + 1, ...cells, f.A[t] || 0, f.B[t] || 0]);
+    }
+    const cls = (i, j) => {
+      if (j >= 1 && j <= f.w) { const r = f.rows[i]; if (!r) return ''; return r[j - 1] ? (i === f.t ? 'cur' : 'sl-f') : 'sl-e'; }
+      return j > f.w && i === f.t ? 'cur' : '';
+    };
+    const head = ['週期', ...Array.from({ length: f.w }, (_, k) => `槽${k + 1}`), 'A', 'B'];
+    let cmp = '';
+    if (f.all) {
+      const cap = f.T * f.w, best = Math.max(...f.all.map(x => x[2]));
+      cmp = `<div class="sb-tbl sb-fu">${htmlTable(f.all.map(([k, l, u]) => [`${l}${k === f.mode ? '（這次）' : ''}`, `${u} / ${cap}`, `${Math.round((100 * u) / cap)}%`]), { head: ['同樣的 A、B', '用掉的槽', '利用率'], cls: (i) => (f.all[i][2] === best ? 'ok' : '') })}</div>`;
+    }
+    st.innerHTML = `<div class="sb-tbl sl-g">${htmlTable(rows, { head, cls })}</div>${cmp}<p class="lm-cap">字母：哪個執行緒的指令　點：浪費的槽　藍：這週期${f.all ? '　綠：最省的方式' : ''}</p>`;
+  },
+});

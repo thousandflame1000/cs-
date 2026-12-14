@@ -243,6 +243,7 @@ async function walkKP(pg, k, wide, firstWrong) {
     await pg.close();
   }
   /* ---------- A1 ＋ A2（手機 390 寬，再用 1440 寬抽查） ---------- */
+  const walked = []; let total = 0;   // 手機寬度實際走完的知識點序號：報告印出來，避免「什麼都沒走卻全部通過」
   for (const [w, h, n] of [[390, 844, WALK], [1440, 900, 3]]) {
     const wide = w >= 1180, pg = await fresh(b, w, h);
     await pg.goto(URL + '#go'); await wait(pg, 900);
@@ -265,11 +266,13 @@ async function walkKP(pg, k, wide, firstWrong) {
       if (!back) bad('H14', '課程地圖沒有直接回到目前知識點的連結');
     }
     const order = await pg.evaluate(() => KP.ORDER);
+    if (w === 390) total = order.length;
     const from = w === 390 ? FROM : 0;
     if (from) await pg.evaluate(f => { const y = D.add(D.today(), -3); KP.ORDER.slice(0, f).forEach(k => { (S.st.kp = S.st.kp || {})[k] = { done: y, stage: 'done', att: [], res: {}, i: 999 }; }); S.save(); }, from);
     for (let i = from; i < Math.min(from + n, order.length); i++) {   // 從第 from+1 個開始，走 n 個
       const ok = await walkKP(pg, order[i], wide, i % 3 === 0);
       if (!ok) break;
+      if (w === 390) walked.push(i + 1);
     }
     if (pg._errs.length) bad('A2', `${w}px 頁面錯誤：` + [...new Set(pg._errs)].slice(0, 4).join(' | '));
     if (w === 390) {
@@ -351,6 +354,8 @@ async function walkKP(pg, k, wide, firstWrong) {
   console.log();
   for (const r of R) { const v = V[r] || []; console.log(`${r.padEnd(4)} 違規 ${String(v.length).padStart(3)}`); v.slice(0, 3).forEach(m => console.log('     ·', m)); if (v.length > 3) console.log(`     … 還有 ${v.length - 3} 條`); }
   const pass = ['A1', 'A2', 'A3', 'A4', 'A5'].filter(a => A[a]).length, tot = R.reduce((t, r) => t + (V[r] || []).length, 0);
+  console.log(`\n走完 ${walked.length} 個知識點${walked.length ? `（第 ${walked[0]}～${walked[walked.length - 1]} 個）` : ''}，要走 ${Math.min(WALK, total - FROM)} 個（共 ${total} 個）`);
+  if (walked.length < Math.min(WALK, total - FROM) && FROM + walked.length < total) console.log('     · 少走了：往上看 A2 的違規');
   console.log(`\n測試 ${pass}/5，H 規則違規 ${tot}`);
   require('fs').writeFileSync(require('path').join(__dirname, 'beginner_walk_report.json'), JSON.stringify({ date: new Date().toISOString(), A, V }, null, 1));
   process.exit(pass === 5 && !tot ? 0 : 1);

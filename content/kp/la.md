@@ -819,6 +819,8 @@ $A_i$＝把 $A$ 的**第 $i$ 行換成 $b$**。只適合小方程組（大的太
 !! $x$ 是第 1 個未知數，換掉第 1 行。
 >> $x=\frac{15-10}{6-1}=1$。把第 2 行換成 $b$ 的那個是 $y$ 的分子。
 
+@玩 cramer | 預設是剛剛的選擇：按下一步，看 x 換第 1 行、y 換第 2 行，各自除以同一個 det A。再選「3 × 3」和「det A = 0：不能用」。
+
 rank 的結論（考選擇題）：$\operatorname{rank}A=n$ 時 $\operatorname{rank}(\operatorname{adj}A)=n$；$=n-1$ 時是 1；$\le n-2$ 時是 0。
 
 @例題 證明 $\det(\operatorname{adj}A)=(\det A)^{n-1}$（先假設 $\det A\ne0$）。
