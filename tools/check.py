@@ -85,6 +85,18 @@ def main():
                 V['H6'].append(f'{k}：@玩 {x["id"]} 這個實驗室不存在')
     info['@玩_實驗室數'] = len(labids)
     info['@玩_放進知識點'] = sum(1 for k in pi for x in ((G['kp'].get(k) or {}).get('items') or []) if x['t'] == 'lab')
+    # content/defs.json：人工寫的術語定義，節點要存在、術語要是 terms.json 裡那一節教的、公式 $ 要成對
+    for k, ds in G.get('defs', {}).items():
+        if k not in G['nodes']:
+            V['H6'].append(f'defs.json：{k} 這一節不存在')
+            continue
+        own = {t.lower() for t in G['tmap'].get(k, [])}
+        for t, d in ds.items():
+            if t.lower() not in own:
+                V['H6'].append(f'defs.json：「{t}」不在 terms.json 的 {k}')
+            if d.count('$') % 2:
+                V['H6'].append(f'defs.json：「{t}」的 $ 沒成對')
+    info['defs_人工定義'] = sum(len(v) for v in G.get('defs', {}).values())
 
     # H7 互動密度：顯示給學生的教學序列，任兩個互動間純閱讀 ≤250 字、影片 ≤90 秒
     V['H7'] = []

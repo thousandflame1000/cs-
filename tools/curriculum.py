@@ -306,6 +306,7 @@ def load():
             rank[l['id']] = len(rank)
     return dict(lessons=lessons, quiz=quiz, qerrs=qerrs, g=g, nodes=nodes, pre=pre, rank=rank, errs=errs,
                 kp=parse_kp(), terms=Terms(J('content', 'terms.json')), tmap=J('content', 'terms.json'),
+                defs={k: v for k, v in J('content', 'defs.json').items() if not k.startswith('_')} if os.path.exists(C('content', 'defs.json')) else {},
                 vmap={k: v for k, v in J('content', 'vmap.json').items() if not k.startswith('_')})
 
 
@@ -450,8 +451,11 @@ def _plain(s):
 
 
 def define_sentence(G, term, k):
-    """在知識點 k 裡找 term 的定義句：「**term**（英文）：……」或句首的「**term** 是……」；找不到回 None"""
+    """term 在知識點 k 的一句定義：先看 content/defs.json（人工寫的），再從內文抓「**term**（英文）：……」或句首的「**term** 是……」；都沒有回 None"""
     tl = term.lower()
+    for t, d in G.get('defs', {}).get(k, {}).items():
+        if t.lower() == tl:
+            return d
     for t in _md_texts(G, k):
         t = re.sub(r'```.*?```', '', t, flags=re.S)
         for m in re.finditer(r'\*\*([^*\n]+?)\*\*', t):
