@@ -2839,3 +2839,99 @@ Labs.reg({
       `<p class="lm-cap">加過的：${f.set.length ? f.set.join('、') : '（還沒有）'}${f.tag ? `　<b class="${f.verdict === 'bad' ? 'bad-t' : f.verdict === 'good' ? 'good-t' : ''}">${f.tag}</b>` : ''}</p>`;
   },
 });
+
+/* ============ 跳躍串列（資結：ds-btree#5）：往右會過頭就往下 ============ */
+const SKL = {
+  /* 一欄一個元素，最左邊是頭（每一層都有）；node = {k, h} */
+  svg(cols, o) {
+    const CW = 34, RH = 40, top = Math.max(...cols.map(c => c.h)), W = 16 + cols.length * CW + 10, H = top * RH + 28;
+    const X = i => 16 + i * CW + CW / 2, Y = L => 12 + (top - L) * RH + 12;   // L 從 1 開始，最上層在上面
+    let e = '', b = '', lab = '';
+    for (let L = 1; L <= top; L++) {
+      lab += `<text class="lm-t sub" x="6" y="${Y(L) + 4}" text-anchor="start">${L}</text>`;
+      let prev = 0;
+      for (let i = 1; i <= cols.length; i++) {
+        if (i < cols.length && cols[i].h < L) continue;
+        const x2 = i < cols.length ? X(i) - 14 : X(cols.length - 1) + CW / 2 + 4;
+        const on = o.walk.some(w => w.L === L && w.from === prev && w.to === i);
+        e += `<line class="sk-e ${on ? 'on' : ''}" x1="${X(prev) + 13}" y1="${Y(L)}" x2="${x2}" y2="${Y(L)}"${i < cols.length ? ' marker-end="url(#sk-ar)"' : ''}/>`;
+        if (i === cols.length) e += `<line class="sk-end" x1="${x2}" y1="${Y(L) - 7}" x2="${x2}" y2="${Y(L) + 7}"/>`;   // 一條短直線＝這層到底了（null）
+        prev = i;
+      }
+    }
+    cols.forEach((c, i) => {
+      if (c.h > 1) e += `<line class="sk-v" x1="${X(i)}" y1="${Y(c.h) + 12}" x2="${X(i)}" y2="${Y(1) - 12}"/>`;
+      for (let L = 1; L <= c.h; L++) {
+        const st = o.cur && o.cur.i === i && o.cur.L === L ? 'cur' : o.look && o.look.i === i && o.look.L === L ? (o.look.over ? 'over' : 'look') : o.found === i ? 'ok' : o.isNew === i ? 'new' : o.path.some(p => p.i === i && p.L === L) ? 'path' : '';
+        b += `<g class="sk-n ${st}"><rect x="${X(i) - 13}" y="${Y(L) - 12}" width="26" height="24" rx="5"/><text x="${X(i)}" y="${Y(L) + 4.5}">${i ? c.k : '頭'}</text></g>`;
+      }
+    });
+    return LM.W(W, H, `<defs><marker id="sk-ar" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="6" markerHeight="6" orient="auto"><path d="M0,0 L8,4 L0,8 z" class="sk-ar"/></marker></defs>${e}${lab}${b}`, 'sk');
+  },
+};
+Labs.reg({
+  id: 'skip', title: '跳躍串列：往右會過頭就往下', subject: 'ds', lessons: ['ds-btree'],
+  desc: '從最上層的頭開始，下一個不超過目標就往右，會超過（或到底）就往下一層；插入時丟硬幣決定蓋幾層',
+  form: [
+    { id: 'keys', label: '元素（會排序）', value: '1 3 4 7 9 12', wide: true },
+    { id: 'hs', label: '各幾層（空白＝丟硬幣）', value: '3 1 2 1 3 1', wide: true },
+    { id: 'op', label: '做什麼', type: 'select', value: 'find', options: [['find', '搜尋'], ['ins', '插入（丟硬幣）']] },
+    { id: 'x', label: '目標', type: 'number', value: '7', size: 4 },
+    { id: 'seed', label: '硬幣種子', type: 'number', value: '3', size: 4 },
+  ],
+  presets: [
+    { name: '圖上的例子：找 7', v: { keys: '1 3 4 7 9 12', hs: '3 1 2 1 3 1', op: 'find', x: '7', seed: '3' } },
+    { name: '剛剛的寫題：找 9', v: { keys: '1 3 5 7 9 11', hs: '1 2 1 3 1 2', op: 'find', x: '9', seed: '3' } },
+    { name: '插入 5：丟硬幣決定幾層', v: { keys: '1 3 4 7 9 12', hs: '3 1 2 1 3 1', op: 'ins', x: '5', seed: '7' } },
+    { name: '運氣很差：全部只有 1 層', v: { keys: '1 3 4 7 9 12 15 18', hs: '1 1 1 1 1 1 1 1', op: 'find', x: '18', seed: '3' } },
+  ],
+  build(v) {
+    const ks = [...new Set(nums(v.keys))].sort((a, b) => a - b); if (!ks.length) throw new Error('至少一個元素'); if (ks.length > 9) throw new Error('最多 9 個元素');
+    const x = +v.x; if (!Number.isFinite(x)) throw new Error('目標要是數字');
+    const rnd = LM.rng(Math.imul((+v.seed | 0) + 1, 2654435761) >>> 0), flip = () => rnd() < 0.5, MAXH = 5;   // 種子先打散：xorshift 從小的種子開始，前幾個數都很小
+    for (let w = 0; w < 4; w++) rnd();
+    const coin = () => { const fs = []; let h = 1; while (h < MAXH) { const c = flip(); fs.push(c); if (!c) break; h++; } return { h, fs }; };
+    const given = nums(v.hs);
+    let cols = [{ k: -Infinity, h: 1 }, ...ks.map((k, i) => ({ k, h: given[i] ? Math.max(1, Math.min(MAXH, given[i] | 0)) : coin().h }))];
+    const fixHead = () => { cols[0].h = Math.max(...cols.slice(1).map(c => c.h)); };
+    fixHead();
+    const F = [], path = [], walk = [];
+    const snap = (note, o = {}) => F.push({ cols: cols.map(c => ({ ...c })), note, path: path.slice(), walk: walk.slice(), cur: o.cur || null, look: o.look || null, found: o.found ?? null, isNew: o.isNew ?? null, steps: o.steps ?? null, tag: o.tag || '' });
+    const avg = cols.slice(1).reduce((s, c) => s + c.h, 0) / ks.length;
+    snap(`${ks.length} 個元素，共 ${cols[0].h} 層；每個元素平均 ${LM.fmt(avg, 2)} 層。最左邊的「頭」每一層都有。`);
+    if (v.op === 'ins' && ks.includes(x)) throw new Error(`${x} 已經在裡面`);
+    /* 搜尋（插入也是先找位置）：記下每一層最後停在哪 */
+    let i = 0, L = cols[0].h, steps = 0; const upd = [];
+    path.push({ i, L });
+    snap(`${v.op === 'ins' ? `插入 ${x}：先找位置。` : `找 ${x}：`}從頭的第 ${L} 層開始。`, { cur: { i, L }, tag: '開始' });
+    for (;;) {
+      let j = i + 1; while (j < cols.length && cols[j].h < L) j++;
+      const nx = j < cols.length ? cols[j] : null;
+      if (nx && nx.k <= x && !(v.op === 'ins' && nx.k === x)) {
+        if (nx.k === x) { walk.push({ L, from: i, to: j }); steps++; i = j; path.push({ i, L }); snap(`第 ${L} 層：下一個是 ${x}，找到了！共走 ${steps} 步。`, { found: i, steps, tag: '找到' }); break; }
+        snap(`第 ${L} 層：下一個是 ${nx.k} ≤ ${x}，往右。`, { cur: { i, L }, look: { i: j, L }, tag: '往右' });
+        walk.push({ L, from: i, to: j }); steps++; i = j; path.push({ i, L });
+        continue;
+      }
+      snap(`第 ${L} 層：下一個${nx ? `是 ${nx.k} > ${x}，會過頭` : '沒有了'}${L > 1 ? '，往下一層。' : '。'}`, { cur: { i, L }, look: nx ? { i: j, L, over: true } : null, tag: L > 1 ? '往下' : '到底' });
+      upd[L] = i;
+      if (L === 1) {
+        if (v.op === 'find') snap(`第 1 層也過頭了：${x} 不在裡面。共走 ${steps} 步。`, { cur: { i, L }, steps, tag: '沒有' });
+        break;
+      }
+      L--; steps++; path.push({ i, L });
+    }
+    if (v.op === 'ins') {
+      const { h, fs } = coin();
+      snap(`丟硬幣：${fs.map(c => (c ? '正' : '反')).join('、') || '（已經到上限）'} → ${x} 蓋 ${h} 層${fs.length && !fs[fs.length - 1] ? '（丟到反面就停）' : ''}。`, { tag: '丟硬幣' });
+      const at = cols.findIndex((c, k) => k > 0 && c.k > x), pos = at < 0 ? cols.length : at;
+      const oldTop = cols[0].h; cols.splice(pos, 0, { k: x, h }); fixHead();
+      path.length = 0; walk.length = 0;
+      snap(`接進去：在第 1～${h} 層，從剛剛每層停下來的那個點，把箭頭改指向 ${x}${h > oldTop ? '；比原本還高，頭也跟著長高' : ''}。`, { isNew: pos, tag: '接上' });
+    }
+    return F;
+  },
+  render(f, st) {
+    st.innerHTML = SKL.svg(f.cols, f) + `<p class="lm-cap">左邊數字＝第幾層　藍：現在停的點　虛框：下一個（淡＝會過頭，不走）${f.steps != null ? `　走了 ${f.steps} 步` : ''}${f.tag ? `　<b>${f.tag}</b>` : ''}</p>`;
+  },
+});
