@@ -2478,3 +2478,18 @@ svg.lm .bs-t { font: 700 13px var(--f-mono); fill: var(--ink); }
 .bs-orb { display: flex; flex-direction: column; gap: 2px; margin: 6px 0; }
 .bs-row { display: flex; flex-wrap: wrap; align-items: center; gap: 2px; padding: 2px 0; border-bottom: 1px solid var(--line); }
 .bs-i { font: 600 .8rem var(--f-mono); color: var(--ink-2); width: 1.8em; text-align: right; margin-right: 6px; }
+
+/* mlfq：多層回饋佇列 */
+.mq { display: flex; flex-direction: column; gap: 6px; margin: 4px 0 10px; }
+.mq-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.mq-h { width: 5.6em; flex: none; font: 600 .82rem var(--f-mono); color: var(--ink-2); }
+.wp-c.mq-io { border-style: dashed; }   /* 在做 I/O：不在 CPU 上、也不在佇列裡；不用橘色，免得和甘特圖裡的行程顏色混在一起 */
+/* B 樹刪除（btdel）：藍框＝現在所在的節點；橘虛線框＝只有 t−1 個鍵、往下走之前要先補胖；灰虛線框＝借鍵／找前驅的那個兄弟；綠字＝要刪的鍵 */
+svg.lm .lm-node.thin rect { stroke: var(--warn); stroke-width: 2.4; stroke-dasharray: 5 3; }
+svg.lm .lm-node.sib rect { stroke: var(--ink-2); stroke-dasharray: 3 3; }
+svg.lm .lm-node text.hit { fill: var(--good); font-weight: 800; }
+.warn-t { color: var(--warn); }
+
+/* leftist：上面是合併中的結果，下面是還要合併的兩棵（並排，放不下就折行） */
+.lh-cap { font-size: .82rem; color: var(--ink-2); margin: 8px 0 2px; }
+.lh-two { display: flex; flex-wrap: wrap; gap: 4px 18px; align-items: flex-start; }

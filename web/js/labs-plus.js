@@ -2180,3 +2180,392 @@ Labs.reg({
     st.innerHTML = h + `<p class="lm-cap">${f.g ? '大圖：箭頭＝這個動作把珠子帶去哪，同色＝同一個循環（要塗同色）　綠框：做完沒變的塗法　' : f.orb ? '一列＝轉一轉一樣的一群　' : ''}珠子顏色：${sw}</p>`;
   },
 });
+
+/* ============ 多層回饋佇列 MLFQ：用完時間片就降級、等太久全部升回來（OS：os-sched#4） ============
+   一格一個時間單位模擬；畫面只在有事發生時停一格。三排佇列、CPU、做 I/O 的；下面是甘特圖。
+   藍＝正在 CPU 上；橘＝在做 I/O（等待）；降級那一步的說明會寫出來。 */
+const MQ = {
+  parse(s) {
+    const P = String(s).trim().split(/\n|;/).map(x => x.trim()).filter(Boolean).map(l => {
+      const m = l.match(/^(\S+)\s+(\d+)\s+(\d+)(?:\s+io=(\d+):(\d+))?$/);
+      if (!m) throw new Error(`看不懂「${l}」：寫成「名稱 到達 長度」，要做 I/O 就加「io=跑幾:等幾」`);
+      return { n: m[1], at: +m[2], bt: +m[3], left: +m[3], io: m[4] ? { run: +m[4], wait: +m[5] } : null, lvl: 0, used: 0, ran: 0, ioLeft: 0, fin: null };
+    });
+    if (!P.length || P.length > 5) throw new Error('行程 1 到 5 個');
+    if (P.some(p => p.bt < 1 || p.bt > 40)) throw new Error('長度 1 到 40');
+    return P;
+  },
+  build(v) {
+    const P = MQ.parse(v.procs), q = [Math.max(1, +v.q0 | 0), Math.max(1, +v.q1 | 0)], S = Math.max(0, +v.boost | 0), Q = [[], [], []], io = [], segs = [], F = [];
+    let t = 0, run = null, ev = []; const said = new Set(), once = (k, long, short) => { if (said.has(k)) return short; said.add(k); return long; };
+    const qn = l => l < 2 ? `Q${l}（時間片 ${q[l]}）` : 'Q2（先來先做）';
+    const snap = () => { if (!ev.length) return; F.push({ t, Q: Q.map(x => x.map(p => p.n)), io: io.map(p => `${p.n} 還要 ${p.ioLeft}`), run: run && { n: run.n, l: run.lvl, u: run.used }, segs: segs.map(x => Object.assign({}, x)), q, note: `t = ${t}：` + ev.join('') }); ev = []; };
+    const total = P.reduce((a, p) => a + p.bt, 0);
+    F.push({ t: 0, Q: [[], [], []], io: [], run: null, segs: [], q, note: `三層佇列：${qn(0)}、${qn(1)}、${qn(2)}。新來的都進 Q0；上面有人就先跑上面的。用完整個時間片還沒做完 → 降一層；時間片還沒用完就去做 I/O → 留在原層。${S ? `每 ${S} 個時間單位，全部升回 Q0（防止飢餓）。` : '沒有升級。'}` });
+    for (let guard = 0; guard < 400; guard++) {
+      P.filter(p => p.at === t).forEach(p => { Q[0].push(p); ev.push(`${p.n} 到了，進 Q0。`); });
+      for (const p of io.slice()) if (p.ioLeft === 0) { io.splice(io.indexOf(p), 1); Q[p.lvl].push(p); ev.push(once('ioback', `${p.n} 的 I/O 做完，回 Q${p.lvl}（它沒用完時間片，不降級）。`, `${p.n} 的 I/O 做完，回 Q${p.lvl}。`)); }
+      if (S && t > 0 && t % S === 0) {
+        const all = [...Q[1], ...Q[2]]; if (all.length || (run && run.lvl > 0)) { all.forEach(p => p.lvl = 0); Q[0].push(...all); Q[1] = []; Q[2] = []; io.forEach(p => p.lvl = 0); if (run) { run.lvl = 0; run.used = 0; } ev.push(`每 ${S} 單位升級一次：全部回到 Q0。`); }
+      }
+      if (run) { const hi = Q.findIndex(x => x.length); if (hi >= 0 && hi < run.lvl) { ev.push(once('pre', `${Q[hi][0].n} 在比較高的 Q${hi}，搶走 CPU；${run.n} 回 Q${run.lvl} 排隊。`, `${Q[hi][0].n} 搶走 CPU，${run.n} 回 Q${run.lvl}。`)); Q[run.lvl].push(run); run.used = 0; run = null; } }
+      if (!run) { const hi = Q.findIndex(x => x.length); if (hi >= 0) { run = Q[hi].shift(); run.used = 0; ev.push(`${run.n} 從 Q${hi} 上 CPU。`); } }
+      if (P.every(p => p.fin != null)) { snap(); break; }
+      snap();
+      // 跑一個單位
+      io.forEach(p => p.ioLeft--);
+      if (run) { run.left--; run.used++; run.ran++; const L = segs[segs.length - 1]; if (L && L.p === run.n && L.e === t && L.l === run.lvl) L.e++; else segs.push({ p: run.n, s: t, e: t + 1, l: run.lvl }); }
+      else { const L = segs[segs.length - 1]; if (L && L.p === 'idle' && L.e === t) L.e++; else segs.push({ p: 'idle', s: t, e: t + 1 }); }
+      t++;
+      if (run) {
+        const p = run;
+        if (p.left === 0) { p.fin = t; ev.push(`${p.n} 做完（周轉 ${t - p.at}）。`); run = null; }
+        else if (p.lvl < 2 && p.used === q[p.lvl]) { ev.push(`${p.n} 用完 Q${p.lvl} 的時間片 ${q[p.lvl]} 還沒做完 → 降到 Q${p.lvl + 1}。`); p.lvl++; Q[p.lvl].push(p); run = null; }
+        else if (p.io && p.ran % p.io.run === 0) { p.ioLeft = p.io.wait; io.push(p); ev.push(once('io', `${p.n} 跑了 ${p.io.run} 就去做 I/O（${p.io.wait} 單位），時間片還沒用完，所以留在 Q${p.lvl}。`, `${p.n} 去做 I/O。`)); run = null; }
+      }
+      if (t > total * 6 + 50) break;
+    }
+    const L = F[F.length - 1]; L.end = true;
+    L.note += ` 全部做完。周轉：${P.map(p => `${p.n} ${p.fin - p.at}`).join('、')}。`;
+    return F;
+  },
+  render(f, st) {
+    const row = (h, items, cls) => `<div class="mq-row"><span class="mq-h">${h}</span>${items.length ? items.map(x => `<span class="wp-c ${cls}">${x}</span>`).join('') : '<span class="muted small">（空）</span>'}</div>`;
+    const qh = l => l < 2 ? `Q${l}　片 ${f.q[l]}` : 'Q2　FCFS';
+    let h = `<div class="mq">${[0, 1, 2].map(l => row(qh(l), f.Q[l].map(n => `<b>${n}</b>`), '')).join('')}`;
+    h += `<div class="mq-row"><span class="mq-h">CPU</span>${f.run ? `<span class="wp-c on"><b>${f.run.n}</b>（Q${f.run.l}${f.run.l < 2 ? `，片 ${f.q[f.run.l]}` : ''}）</span>` : '<span class="muted small">閒著</span>'}</div>`;
+    h += row('I/O', f.io, 'mq-io') + '</div>';
+    st.innerHTML = h + (f.segs.length ? ganttSvg(f.segs, f.segs.length) : '') + '<p class="lm-cap">甘特圖：每一段是誰在用 CPU（顏色只用來分行程）</p>';
+  },
+};
+Labs.reg({
+  id: 'mlfq', title: '多層回饋佇列：用完時間片就降級', subject: 'os', lessons: ['os-sched'],
+  desc: '新來的進最上層；用完整個時間片還沒做完就降一層，沒用完就去做 I/O 的留在原層。結果長工作沉到底，互動式留在上面；定期全部升回來，避免底下的餓死',
+  form: [{ id: 'q0', label: 'Q0 時間片', type: 'number', value: '2', size: 3 }, { id: 'q1', label: 'Q1 時間片', type: 'number', value: '4', size: 3 }, { id: 'boost', label: '每幾單位全部升級（0＝不升）', type: 'number', value: '0', size: 3 },
+    { id: 'procs', label: '行程（名稱 到達 長度 [io=跑幾:等幾]）', type: 'area', rows: 4, value: 'A 0 10\nB 1 4 io=1:2\nC 5 2', wide: true }],
+  presets: [{ name: '長的沉下去、短的先做完', v: { q0: '2', q1: '4', boost: '0', procs: 'A 0 10\nB 1 4 io=1:2\nC 5 2' } },
+    { name: '互動式一直留在 Q0', v: { q0: '2', q1: '4', boost: '0', procs: 'A 0 8\nB 0 5 io=1:1' } },
+    { name: '沒有升級：A 等很久', v: { q0: '2', q1: '4', boost: '0', procs: 'A 0 6\nB 0 12 io=1:1\nC 0 12 io=1:1' } },
+    { name: '每 8 單位升級：A 不會餓死', v: { q0: '2', q1: '4', boost: '8', procs: 'A 0 6\nB 0 12 io=1:1\nC 0 12 io=1:1' } }],
+  build: MQ.build,
+  render: MQ.render,
+});
+
+/* ============ Leftist／Skew heap 合併：只沿著最右邊那條路走（資結：ds-heap#3） ============
+   往下：比兩個根，小的接上去，它的右子樹和另一棵繼續比（「?」＝還沒合併好的位置，下面那兩棵是還要合併的）。
+   往上：一路回來，右邊的 s 比左邊大就左右交換（skew：一律交換）。藍＝這一步看的點，點下面是 s。 */
+const LH = {
+  mk: k => ({ k, l: null, r: null, s: 1 }),
+  s: n => n ? n.s : 0,
+  cp(n) { return n ? { k: n.k, l: LH.cp(n.l), r: LH.cp(n.r), s: n.s, q: n.q } : null; },
+  // 安靜地合併（建初始的兩棵用）
+  meld(a, b, skew) {
+    if (!a) return b; if (!b) return a; if (a.k > b.k) [a, b] = [b, a];
+    a.r = LH.meld(a.r, b, skew);
+    if (skew || LH.s(a.l) < LH.s(a.r)) [a.l, a.r] = [a.r, a.l];
+    a.s = 1 + Math.min(LH.s(a.l), LH.s(a.r)); return a;
+  },
+  keys(s) { const a = String(s).trim().split(/[\s,，]+/).filter(Boolean).map(Number); if (a.some(isNaN)) throw new Error('請輸入數字'); if (a.length > 10) throw new Error('每棵最多 10 個'); return a; },
+  rpath(n) { const p = []; for (; n; n = n.r) p.push(n.k); return p; },
+};
+Labs.reg({
+  id: 'leftist', title: 'Leftist heap 合併：只走最右邊那條路', subject: 'ds', lessons: ['ds-heap'],
+  desc: '比兩個根，小的當根，它的右子樹和另一棵繼續合併；一路回來時，右邊的 s 比左邊大就交換（skew heap 一律交換）。只走最右路徑，O(lg n)',
+  form: [{ id: 'kind', label: '種類', type: 'select', value: 'leftist', options: [['leftist', 'Leftist（看 s 決定要不要換）'], ['skew', 'Skew（一律交換）']] },
+    { id: 'a', label: '第一棵（依序插入）', value: '2 5', wide: true }, { id: 'b', label: '第二棵（依序插入）', value: '4', wide: true }],
+  presets: [{ name: '例題：根 2、5 和單點 4', v: { kind: 'leftist', a: '2 5', b: '4' } }, { name: '兩棵都有好幾層', v: { kind: 'leftist', a: '3 10 8 21 14 17 23', b: '6 12 7 18 24 37 26 33' } },
+    { name: '同樣兩棵，用 skew', v: { kind: 'skew', a: '3 10 8 21 14 17 23', b: '6 12 7 18 24 37 26 33' } }, { name: '插入＝和單點合併', v: { kind: 'leftist', a: '1 2 3 4 5 6', b: '7' } }],
+  build(v) {
+    const skew = v.kind === 'skew', A0 = LH.keys(v.a), B0 = LH.keys(v.b); if (!A0.length || !B0.length) throw new Error('兩棵都至少要 1 個數');
+    let a = null, b = null; A0.forEach(k => a = LH.meld(a, LH.mk(k), skew)); B0.forEach(k => b = LH.meld(b, LH.mk(k), skew));
+    const F = [], path = [], Q = { k: '?', l: null, r: null, s: 0, q: true };
+    // 結果目前的樣子：path 上的點一路往右接，最下面接「?」（或剩下那整棵）
+    const chain = (tail) => { if (!path.length) return tail; const c = path.map(n => ({ k: n.k, l: LH.cp(n.l), r: null, s: n.s })); for (let i = 0; i < c.length - 1; i++) c[i].r = c[i + 1]; c[c.length - 1].r = tail; return c[0]; };
+    const snap = (note, o = {}) => F.push(Object.assign({ note }, o));
+    snap(`兩棵 ${skew ? 'skew' : 'leftist'} min-heap。最右路徑：上面 ${LH.rpath(a).join('→')}、下面 ${LH.rpath(b).join('→')}。合併只會走這兩條路。`, { res: null, x: LH.cp(a), y: LH.cp(b) });
+    while (a && b) {
+      if (a.k > b.k) [a, b] = [b, a];
+      path.push(a); const nx = a.r; a.r = null;
+      snap(`比 ${a.k} 和 ${b.k}：${a.k} 比較小，接上去${path.length > 1 ? `（當 ${path[path.length - 2].k} 的右孩子）` : '當新的根'}。${a.k} 的左子樹原封不動跟著；${nx ? `它原本的右子樹（根 ${nx.k}）` : '它沒有右子樹，'}${nx ? '和' : '所以'}另一棵（根 ${b.k}）${nx ? '繼續比' : '整棵直接接上去'}。`, { res: chain(LH.cp(Q)), x: LH.cp(nx), y: LH.cp(b), hl: [a.k], stale: path.map(n => n.k) });
+      a = nx;
+    }
+    const rest = a || b;
+    path.reduceRight((child, n) => { n.r = child; return n; }, rest);
+    const root = path[0];
+    if (a) snap(`另一邊空了：剩下的那棵（根 ${rest.k}）整棵接上。接下來一路往上檢查。`, { res: LH.cp(root), hl: [rest.k], stale: path.map(n => n.k) });
+    for (let i = path.length - 1; i >= 0; i--) {
+      const n = path[i], sl = LH.s(n.l), sr = LH.s(n.r), sw = skew || sl < sr;
+      if (sw) [n.l, n.r] = [n.r, n.l];
+      n.s = 1 + Math.min(LH.s(n.l), LH.s(n.r));
+      snap(`回到 ${n.k}：` + (skew ? `skew heap 不看 s，一律左右交換。` : `左 s = ${sl}、右 s = ${sr}，` + (sw ? `右邊比較深 → 左右交換，讓右邊保持比較淺。` : `左 ≥ 右，不用換。`)) + (skew ? '' : `s(${n.k}) = 1 + min(${LH.s(n.l)}, ${LH.s(n.r)}) = ${n.s}。`), { res: LH.cp(root), hl: [n.k], stale: path.slice(0, i).map(x => x.k) });
+    }
+    snap(`合併完成。新的最右路徑：${LH.rpath(root).join('→')}，長 ${LH.rpath(root).length}` + (skew ? '。skew 沒有保證每次都短，但攤銷起來 O(lg n)。' : `，不超過 ⌊lg(n+1)⌋ = ${Math.floor(Math.log2(A0.length + B0.length + 1))}。`), { res: LH.cp(root), end: true });
+    return F;
+  },
+  render(f, st) {
+    const sub = f.stale ? n => n.q ? '' : f.stale.includes(n.k) ? 's=?' : 's=' + n.s : n => n.q ? '' : 's=' + n.s;
+    let h = '';
+    if (f.res) h += `<div class="lh-cap">${f.end ? '合併結果' : '結果（目前）'}</div>` + svgTree(f.res, { hl: f.hl || [], hl2: ['?'], sub });
+    if (f.x || f.y) h += `<div class="lh-cap">${f.res ? '還要合併的兩棵' : '要合併的兩棵'}</div><div class="lh-two">${[f.x, f.y].map(t => t ? svgTree(t, { sub, minW: 60 }) : '<p class="muted small">（空）</p>').join('')}</div>`;
+    st.innerHTML = h + `<p class="lm-cap">點下面是 s（往下走到空位置要幾步）　藍：這一步看的點　？：還沒合併好的位置</p>`;
+  },
+});
+
+/* ============ B 樹刪除（資結：ds-btree#2）：往下走之前先把孩子補胖 ============ */
+const BD = {
+  /* [20]([5 10],[30]) → {k:[20], c:[{k:[5,10],c:[]},{k:[30],c:[]}]} */
+  parse(s) {
+    s = String(s || '').replace(/\s+/g, ' ').trim(); let i = 0, id = 0;
+    const err = m => { throw new Error(m); };
+    const ws = () => { while (s[i] === ' ') i++; };
+    const node = () => {
+      ws(); if (s[i] !== '[') err(`第 ${i + 1} 個字應該是 [`); i++;
+      const j = s.indexOf(']', i); if (j < 0) err('少了 ]');
+      const k = s.slice(i, j).trim().split(/[ ,]+/).filter(Boolean).map(Number);
+      if (!k.length || k.some(x => !Number.isFinite(x))) err(`[${s.slice(i, j)}] 裡要放數字`);
+      i = j + 1; ws(); const c = [];
+      if (s[i] === '(') { i++; for (;;) { c.push(node()); ws(); if (s[i] === ',') { i++; continue; } if (s[i] === ')') { i++; break; } err('孩子之間用逗號，最後要 )'); } }
+      return { id: id++, k, c };
+    };
+    const r = node(); ws(); if (i < s.length) err('樹的寫法多了東西');
+    return r;
+  },
+  check(r, t) {
+    const all = []; let depth = -1;
+    const walk = (n, d, lo, hi) => {
+      const isRoot = n === r;
+      if (n.k.length > 2 * t - 1) throw new Error(`[${n.k.join(' ')}] 超過 ${2 * t - 1} 個鍵`);
+      if (!isRoot && n.k.length < t - 1) throw new Error(`[${n.k.join(' ')}] 少於 ${t - 1} 個鍵`);
+      n.k.forEach((x, j) => { if (j && x <= n.k[j - 1]) throw new Error(`[${n.k.join(' ')}] 要由小到大`); if (x <= lo || x >= hi) throw new Error(`${x} 放錯子樹`); all.push(x); });
+      if (!n.c.length) { if (depth < 0) depth = d; else if (depth !== d) throw new Error('葉子要一樣深'); return; }
+      if (n.c.length !== n.k.length + 1) throw new Error(`[${n.k.join(' ')}] 要有 ${n.k.length + 1} 個孩子`);
+      n.c.forEach((c, j) => walk(c, d + 1, j ? n.k[j - 1] : -Infinity, j < n.k.length ? n.k[j] : Infinity));
+    };
+    walk(r, 0, -Infinity, Infinity);
+    return all;
+  },
+  s: n => `[${n.k.join(' ')}]`,
+};
+
+Labs.reg({
+  id: 'btdel', title: 'B 樹刪除：往下走之前先補胖', subject: 'ds', lessons: ['ds-btree'],
+  desc: '要去的孩子只有 t−1 個鍵就先借或合併；根被清空時樹才變矮',
+  form: [
+    { id: 'tree', label: '樹（[鍵](孩子,孩子)）', value: '[20]([5 10],[30])', wide: true },
+    { id: 't', label: '最小度數 t', type: 'select', value: '2', options: [['2', 't = 2（1～3 個鍵）'], ['3', 't = 3（2～5 個鍵）']] },
+    { id: 'del', label: '依序刪除', value: '30' },
+  ],
+  presets: [
+    { name: '例題：刪 30，跟左兄弟借', v: { tree: '[20]([5 10],[30])', t: '2', del: '30' } },
+    { name: '刪 20：用前驅取代', v: { tree: '[20]([5 10],[30])', t: '2', del: '20' } },
+    { name: '刪 20：兩邊都瘦，合併後變矮', v: { tree: '[20]([10],[30])', t: '2', del: '20' } },
+    { name: '三層：借鍵時孩子跟著搬', v: { tree: '[30]([10 20]([5],[15],[25]),[50]([40],[60 70]))', t: '2', del: '70 10 30' } },
+  ],
+  build(v) {
+    const t = +v.t || 2; let root = BD.parse(v.tree); BD.check(root, t);
+    const del = nums(v.del); if (!del.length) throw new Error('要刪哪些數？'); if (del.length > 8) throw new Error('最多刪 8 個');
+    const clone = n => ({ id: n.id, k: n.k.slice(), c: n.c.map(clone) });
+    const F = [];
+    const snap = (note, o = {}) => F.push({ root: root && clone(root), note, t, cur: o.cur ?? null, thin: o.thin ?? null, sib: o.sib ?? null, hl: o.hl || [], hit: o.hit ?? null, tag: o.tag || '' });
+    snap(`t = ${t}：根以外每個節點至少 ${t - 1} 個鍵。依序刪 ${del.join('、')}。`);
+    const shrink = () => { if (root && !root.k.length) { if (root.c.length) { root = root.c[0]; snap(`根空了，刪掉它：${BD.s(root)} 變成新根，樹矮一層。`, { cur: root.id, tag: '變矮' }); } else root = null; } };
+    const fatten = (x, i) => {
+      /* 情況 3：要去的孩子 x.c[i] 只有 t−1 個鍵，先借或合併；回傳補胖後要走的節點 */
+      let c = x.c[i];
+      const L = i > 0 ? x.c[i - 1] : null, R = i < x.k.length ? x.c[i + 1] : null;
+      if (L && L.k.length >= t) {
+        const down = x.k[i - 1], up = L.k[L.k.length - 1];
+        snap(`左兄弟 ${BD.s(L)} 有 ${L.k.length} 個 ≥ t：情況 3(a)，借一個。`, { cur: x.id, thin: c.id, sib: L.id, hl: [down, up], tag: '情況 3(a)' });
+        c.k.unshift(down); x.k[i - 1] = L.k.pop(); const mv = L.c.length ? L.c.pop() : null; if (mv) c.c.unshift(mv);
+        snap(`${down} 從爸爸下來，${up} 從兄弟上去${mv ? `；兄弟最右邊的孩子 ${BD.s(mv)} 跟著搬過來` : ''}。`, { cur: c.id, hl: [down, up], tag: '情況 3(a)' });
+      } else if (R && R.k.length >= t) {
+        const down = x.k[i], up = R.k[0];
+        snap(`右兄弟 ${BD.s(R)} 有 ${R.k.length} 個 ≥ t：情況 3(a)，借一個。`, { cur: x.id, thin: c.id, sib: R.id, hl: [down, up], tag: '情況 3(a)' });
+        c.k.push(down); x.k[i] = R.k.shift(); const mv = R.c.length ? R.c.shift() : null; if (mv) c.c.push(mv);
+        snap(`${down} 從爸爸下來，${up} 從兄弟上去${mv ? `；兄弟最左邊的孩子 ${BD.s(mv)} 跟著搬過來` : ''}。`, { cur: c.id, hl: [down, up], tag: '情況 3(a)' });
+      } else {
+        const S = R || L, sep = R ? x.k[i] : x.k[i - 1];
+        snap(`兄弟 ${BD.s(S)} 也只有 ${t - 1} 個：情況 3(b)，合併，爸爸的 ${sep} 下來夾在中間。`, { cur: x.id, thin: [c.id, S.id], hl: [sep], tag: '情況 3(b)' });
+        if (R) { c.k.push(sep, ...R.k); c.c.push(...R.c); x.k.splice(i, 1); x.c.splice(i + 1, 1); }
+        else { L.k.push(sep, ...c.k); L.c.push(...c.c); x.k.splice(i - 1, 1); x.c.splice(i, 1); c = L; }
+        snap(`合併成 ${BD.s(c)}（${c.k.length} 個）。`, { cur: c.id, hl: [sep], tag: '情況 3(b)' });
+        shrink();
+      }
+      return c;
+    };
+    const go = (x, k, depth = 0) => {
+      if (depth > 30) throw new Error('樹太深');
+      let i = 0; while (i < x.k.length && k > x.k[i]) i++;
+      if (i < x.k.length && x.k[i] === k) {
+        if (!x.c.length) { x.k.splice(i, 1); snap(`情況 1：${k} 在葉子，直接刪。剩 ${BD.s(x)}。`, { cur: x.id, tag: '情況 1' }); shrink(); return; }
+        const y = x.c[i], z = x.c[i + 1];
+        if (y.k.length >= t) {
+          let p = y; while (p.c.length) p = p.c[p.c.length - 1]; const pr = p.k[p.k.length - 1];
+          snap(`${k} 在內部節點。左孩子 ${BD.s(y)} 有 ${y.k.length} 個 ≥ t：情況 2(a)，用前驅（左子樹最大的）${pr} 取代。`, { cur: x.id, sib: y.id, hit: k, hl: [pr], tag: '情況 2(a)' });
+          x.k[i] = pr; snap(`${pr} 換上來；接著去左子樹刪原本那個 ${pr}。`, { cur: y.id, hl: [pr], tag: '情況 2(a)' });
+          return go(y, pr, depth + 1);
+        }
+        if (z.k.length >= t) {
+          let p = z; while (p.c.length) p = p.c[0]; const sc = p.k[0];
+          snap(`${k} 在內部節點。左孩子只有 ${t - 1} 個，右孩子 ${BD.s(z)} 有 ${z.k.length} 個 ≥ t：情況 2(b)，用後繼（右子樹最小的）${sc} 取代。`, { cur: x.id, sib: z.id, hit: k, hl: [sc], tag: '情況 2(b)' });
+          x.k[i] = sc; snap(`${sc} 換上來；接著去右子樹刪原本那個 ${sc}。`, { cur: z.id, hl: [sc], tag: '情況 2(b)' });
+          return go(z, sc, depth + 1);
+        }
+        snap(`${k} 在內部節點。左右孩子 ${BD.s(y)}、${BD.s(z)} 都只有 ${t - 1} 個：情況 2(c)，合併。`, { cur: x.id, thin: [y.id, z.id], hit: k, tag: '情況 2(c)' });
+        y.k.push(k, ...z.k); y.c.push(...z.c); x.k.splice(i, 1); x.c.splice(i + 1, 1);
+        snap(`${k} 下來夾在中間：${BD.s(y)}（${y.k.length} 個 = 2t−1）。接著在這裡刪 ${k}。`, { cur: y.id, hit: k, tag: '情況 2(c)' });
+        shrink(); return go(y, k, depth + 1);
+      }
+      if (!x.c.length) { snap(`${k} 不在樹裡。`, { cur: x.id }); return; }
+      let c = x.c[i];
+      if (c.k.length === t - 1) { snap(`${k} 不在 ${BD.s(x)}，要往 ${BD.s(c)} 走；它只有 ${t - 1} 個鍵，刪一個就違規，先補胖。`, { cur: x.id, thin: c.id, tag: '情況 3' }); c = fatten(x, i); }
+      else snap(`${k} 不在 ${BD.s(x)}，往 ${BD.s(c)} 走；它有 ${c.k.length} 個 ≥ t，不用補。`, { cur: c.id });
+      return go(c, k, depth + 1);
+    };
+    for (const k of del) {
+      if (!root) { snap(`樹已經空了，沒有 ${k}。`); break; }
+      snap(`刪 ${k}：從根 ${BD.s(root)} 開始。`, { cur: root.id, hit: root.k.includes(k) ? k : null });
+      go(root, k);
+    }
+    let h = 0; for (let n = root; n; n = n.c[0]) h++;
+    snap(root ? `完成。高度 ${h}，葉子還是一樣深。` : '完成，樹空了。', { tag: '完成' });
+    return F;
+  },
+  render(f, st) {
+    const cap = `<p class="lm-cap">t = ${f.t}：根以外 ${f.t - 1}～${2 * f.t - 1} 個鍵${f.tag ? `　<b>${f.tag}</b>` : ''}${f.thin != null ? '　<span class="warn-t">橘框：只有 t−1 個，先補胖</span>' : ''}</p>`;
+    if (!f.root) { st.innerHTML = '<p class="muted">（空樹）</p>' + cap; return; }
+    const KW = 26, GAP = 12, LH = 64, levels = [];
+    (function walk(n, d) { (levels[d] = levels[d] || []).push(n); n._d = d; n.c.forEach(c => walk(c, d + 1)); })(f.root, 0);
+    const wOf = n => Math.max(1, n.k.length) * KW + 8;
+    let x = 8;
+    const place = n => { if (!n.c.length) { n._x = x + wOf(n) / 2; x += wOf(n) + GAP; } else { n.c.forEach(place); n._x = (n.c[0]._x + n.c[n.c.length - 1]._x) / 2; } };
+    place(f.root);
+    const cw = x - GAP + 8, W = Math.max(300, cw), off = (W - cw) / 2, H = levels.length * LH - 64 + 30 + 20;   // 樹小的時候置中
+    levels.forEach(lv => lv.forEach(n => { n._x += off; }));
+    let e = '', b = '';
+    levels.forEach(lv => lv.forEach(n => {
+      const y = 10 + n._d * LH, w = wOf(n);
+      const cls = n.id === f.cur ? 'on' : [].concat(f.thin).includes(n.id) ? 'thin' : n.id === f.sib ? 'sib' : '';
+      n.c.forEach(c => { e += LM.line(n._x, y + 28, c._x, 10 + c._d * LH, ''); });
+      b += `<g class="lm-node ${cls}"><rect x="${n._x - w / 2}" y="${y}" width="${w}" height="28" rx="6"/>`;
+      n.k.forEach((k, i) => { const kx = n._x - w / 2 + 4 + i * KW; b += `${i ? `<line class="lm-sep" x1="${kx}" y1="${y + 4}" x2="${kx}" y2="${y + 24}"/>` : ''}<text class="${k === f.hit ? 'hit' : f.hl.includes(k) ? 'hl' : ''}" x="${kx + KW / 2}" y="${y + 19}">${k}</text>`; });
+      b += '</g>';
+    }));
+    st.innerHTML = LM.W(W, H, e + b, 'btree') + cap;
+  },
+});
+
+/* ============ Splay tree（資結：ds-bst#5）：存取的點轉到根；zig-zig 先轉爸爸，長鏈才會變矮 ============ */
+const SP = {
+  clone: n => n && { k: n.k, l: SP.clone(n.l), r: SP.clone(n.r) },
+  height: n => n ? 1 + Math.max(SP.height(n.l), SP.height(n.r)) : 0,
+};
+Labs.reg({
+  id: 'splay', title: 'Splay tree：存取的點轉到根', subject: 'ds', lessons: ['ds-bst'],
+  desc: 'zig、zig-zig、zig-zag 三種轉法；單次可能很慢，但轉完樹會變矮',
+  form: [
+    { id: 'ins', label: '先用普通 BST 插入', value: '7 6 5 4 3 2 1', wide: true },
+    { id: 'acc', label: '依序存取', value: '1' },
+    { id: 'mode', label: '怎麼轉', type: 'select', value: 'splay', options: [['splay', 'splay（zig-zig 先轉爸爸）'], ['mtr', '只用單旋轉（每次都轉 x）']] },
+  ],
+  presets: [
+    { name: '一條鏈，存取最深的 1', v: { ins: '7 6 5 4 3 2 1', acc: '1', mode: 'splay' } },
+    { name: '同一條鏈，只用單旋轉', v: { ins: '7 6 5 4 3 2 1', acc: '1', mode: 'mtr' } },
+    { name: 'zig-zag：40 在左邊的右邊', v: { ins: '50 30 70 20 40 35 45', acc: '40', mode: 'splay' } },
+    { name: '連續存取：越用越快', v: { ins: '7 6 5 4 3 2 1', acc: '1 2 3 1 2', mode: 'splay' } },
+  ],
+  build(v) {
+    const ins = nums(v.ins), acc = nums(v.acc), mtr = v.mode === 'mtr';
+    if (!ins.length) throw new Error('先插入幾個數'); if (ins.length > 15) throw new Error('最多 15 個'); if (acc.length > 8) throw new Error('最多存取 8 次');
+    let root = null;
+    for (const k of ins) {
+      if (!root) { root = { k, l: null, r: null, p: null }; continue; }
+      let n = root;
+      for (;;) { if (k === n.k) break; const d = k < n.k ? 'l' : 'r'; if (!n[d]) { n[d] = { k, l: null, r: null, p: n }; break; } n = n[d]; }
+    }
+    const F = []; let total = 0, cnt = 0;
+    const snap = (note, o = {}) => F.push({ tree: SP.clone(root), note, hl: o.hl || [], hl2: o.hl2 || [], tag: o.tag || '', steps: o.steps ?? null, total, cnt, h: SP.height(root) });
+    const rot = x => {
+      const p = x.p, g = p.p;
+      if (x === p.l) { p.l = x.r; if (x.r) x.r.p = p; x.r = p; } else { p.r = x.l; if (x.l) x.l.p = p; x.l = p; }
+      p.p = x; x.p = g;
+      if (g) { if (g.l === p) g.l = x; else g.r = x; } else root = x;
+    };
+    snap(`普通 BST 依序插入 ${ins.join('、')}：樹高 ${SP.height(root)}。`);
+    for (const k of acc) {
+      let x = root, d = 1;
+      while (x.k !== k) { const nx = k < x.k ? x.l : x.r; if (!nx) break; x = nx; d++; }
+      total += d; cnt++;
+      const found = x.k === k;
+      snap(found ? `存取 ${k}：從根往下走 ${d} 步才找到。` : `${k} 不在樹裡：走到 ${x.k}（${d} 步），改把 ${x.k} 轉上去。`, { hl: [x.k], steps: d, tag: '找' });
+      while (x.p) {
+        const p = x.p, g = p.p, side = x === p.l ? '左' : '右';
+        if (!g || mtr) {
+          snap(!g ? `${x.k} 的爸爸 ${p.k} 是根：zig，轉一次。` : `只用單旋轉：把 ${x.k} 和爸爸 ${p.k} 轉一次。`, { hl: [x.k], hl2: [p.k], tag: mtr && g ? '單旋轉' : 'zig' });
+          rot(x); snap(`${x.k} 往上一層。`, { hl: [x.k], tag: mtr && x.p ? '單旋轉' : 'zig' });
+        } else if ((x === p.l) === (p === g.l)) {
+          snap(`${x.k} 和爸爸 ${p.k} 都是${side}孩子：zig-zig，先轉爸爸、再轉 ${x.k}。`, { hl: [x.k], hl2: [p.k, g.k], tag: 'zig-zig' });
+          rot(p); snap(`先轉爸爸：${p.k} 換到 ${g.k} 的位置。`, { hl: [x.k], hl2: [p.k], tag: 'zig-zig' });
+          rot(x); snap(`再轉 ${x.k}：它往上兩層，${p.k}、${g.k} 掛在下面。`, { hl: [x.k], tag: 'zig-zig' });
+        } else {
+          snap(`${x.k} 是${side}孩子、爸爸 ${p.k} 是${side === '左' ? '右' : '左'}孩子：zig-zag，${x.k} 連轉兩次。`, { hl: [x.k], hl2: [p.k, g.k], tag: 'zig-zag' });
+          rot(x); snap(`第一次：${x.k} 換到 ${p.k} 的位置。`, { hl: [x.k], tag: 'zig-zag' });
+          rot(x); snap(`第二次：${x.k} 換到 ${g.k} 的位置，${p.k}、${g.k} 一左一右。`, { hl: [x.k], tag: 'zig-zag' });
+        }
+      }
+      snap(`${x.k} 到根了。樹高 ${SP.height(root)}。`, { hl: [x.k], tag: '到根' });
+    }
+    snap(`完成：存取 ${cnt} 次共走 ${total} 步，平均 ${LM.fmt(total / Math.max(1, cnt), 1)} 步；樹高 ${SP.height(root)}。`, { tag: '完成' });
+    return F;
+  },
+  render(f, st) {
+    st.innerHTML = svgTree(f.tree, { hl: f.hl, hl2: f.hl2 }) +
+      `<p class="lm-cap">樹高 ${f.h}${f.steps != null ? `　這次走 ${f.steps} 步` : ''}${f.cnt ? `　累計 ${f.total} 步／${f.cnt} 次` : ''}${f.tag ? `　<b>${f.tag}</b>` : ''}</p>`;
+  },
+});
+
+/* ============ 交換論證（演算法：al-greedy#1）：長的排在短的前面，對調就變好 ============ */
+Labs.reg({
+  id: 'exch', title: '交換論證：相鄰對調，總和只會變小', subject: 'al', lessons: ['al-greedy'],
+  desc: '一台機器、讓完成時間總和最小：只要有長的排在短的前面，對調就少 tᵢ − tⱼ；換到不能換，就是由短到長',
+  form: [{ id: 't', label: '工作時間（照一開始的順序）', value: '3 1 2', wide: true }],
+  presets: [
+    { name: '例題：3、1、2', v: { t: '3 1 2' } },
+    { name: '四個工作：4、1、3、2', v: { t: '4 1 3 2' } },
+    { name: '一樣長的：誰先都可以', v: { t: '2 1 2 1' } },
+  ],
+  build(v) {
+    const t = nums(v.t).filter(x => x > 0); if (t.length < 2) throw new Error('至少 2 個工作'); if (t.length > 7) throw new Error('最多 7 個工作');
+    let jobs = t.map((x, i) => ({ n: String.fromCharCode(65 + i), t: x }));
+    const done = a => { let c = 0; return a.map(j => (c += j.t)); }, sum = a => done(a).reduce((p, q) => p + q, 0);
+    const F = [], snap = (note, o = {}) => F.push({ jobs: jobs.map(j => ({ ...j })), note, pair: o.pair ?? null, ok: !!o.ok, prev: o.prev ?? null });
+    snap(`照 ${jobs.map(j => j.n).join('、')} 的順序做：完成時間總和 ${sum(jobs)}。`);
+    for (let guard = 0; guard < 60; guard++) {
+      const i = jobs.findIndex((j, k) => k + 1 < jobs.length && j.t > jobs[k + 1].t);
+      if (i < 0) break;
+      const a = jobs[i], b = jobs[i + 1], before = sum(jobs);
+      snap(`${a.n}（${a.t}）排在 ${b.n}（${b.t}）前面：長的在短的前面。`, { pair: i });
+      jobs[i] = b; jobs[i + 1] = a;
+      snap(`對調：${b.n} 早 ${a.t} 完成，${a.n} 晚 ${b.t} 完成，其他人不變。總和 ${before} → ${sum(jobs)}，少了 ${a.t} − ${b.t} = ${a.t - b.t}。`, { pair: i, prev: before });
+    }
+    const tie = jobs.some((j, k) => k && j.t === jobs[k - 1].t);
+    snap(`沒有「長的在短的前面」了：由短到長，總和 ${sum(jobs)} 最小。${tie ? '一樣長的對調，總和不變，誰先都可以。' : ''}`, { ok: true });
+    return F;
+  },
+  render(f, st) {
+    const tot = f.jobs.reduce((p, j) => p + j.t, 0), sc = Math.min(60, 300 / tot), W = Math.ceil(tot * sc) + 30;
+    let x = 14, c = 0, body = '', ends = [];
+    f.jobs.forEach((j, k) => {
+      const w = j.t * sc, on = f.pair != null && (k === f.pair || k === f.pair + 1);
+      c += j.t; ends.push(c);
+      body += `<g class="lm-node ${on ? 'on' : ''} ${f.ok ? 'ok' : ''}"><rect x="${x}" y="22" width="${w}" height="30" rx="4"/><text x="${x + w / 2}" y="42">${j.t}</text></g>`;
+      body += LM.text(x + w / 2, 15, j.n, on ? 'hl' : '');
+      body += LM.line(x + w, 52, x + w, 60, '') + LM.text(x + w, 74, c, '');
+      x += w;
+    });
+    body += LM.text(14, 74, 0, 'sub');
+    const s = ends.reduce((p, q) => p + q, 0);
+    st.innerHTML = LM.W(W, 82, body) +
+      `<p class="lm-cap">完成時間 ${ends.join(' + ')} = <b>${s}</b>${f.prev != null ? `　（原本 ${f.prev}）` : ''}</p>`;
+  },
+});

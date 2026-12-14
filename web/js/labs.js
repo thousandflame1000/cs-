@@ -141,7 +141,7 @@ function svgTree(root, opt = {}) {
   const nodes = []; let idx = 0, maxD = 0;
   (function walk(n, d) { if (!n) return; walk(n.l, d + 1); n._x = idx++; n._d = d; maxD = Math.max(maxD, d); nodes.push(n); walk(n.r, d + 1); })(root, 0);
   // 中序相鄰的兩點一定不同層，所以水平間距可以縮到 24 也不會疊在一起；節點多時縮，手機上才不會整張縮到字看不清楚
-  const sx = Math.max(24, Math.min(46, Math.floor(300 / idx))), W = Math.max(320, idx * sx + 40), H = (maxD + 1) * 62 + 20;
+  const sx = Math.max(24, Math.min(46, Math.floor(300 / idx))), W = Math.max(opt.minW ?? 320, idx * sx + 40), H = (maxD + 1) * 62 + 20;
   const X = n => 30 + n._x * sx, Y = n => 28 + n._d * 62;
   const hl = new Set(opt.hl || []), hl2 = new Set(opt.hl2 || []);
   let e = '', v = '';

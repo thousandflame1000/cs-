@@ -188,8 +188,10 @@ function parseProcs(txt) {
 function ganttSvg(segs, upto) {
   const end = Math.max(...segs.map(s => s.e)); const sc = Math.min(28, Math.max(9, 300 / Math.max(end, 1))); const W = end * sc + 30;   // 整張盡量不超過手機卡片寬；太窄的段不寫名字、太擠的刻度跳過
   const names = [...new Set(segs.map(s => s.p))].filter(x => x !== 'idle');
-  let last = -99; const tk = (t, force) => { const x = 10 + t * sc; if (!force && x - last < 18) return ''; last = x; return `<text class="tick" x="${x}" y="56">${t}</text>`; };
-  return `<div class="svgwrap"><svg class="gantt" viewBox="0 0 ${W} 70" width="${W}" height="70">${segs.slice(0, upto).map(s => `<g class="seg ${s.p === 'idle' ? 'idle' : 'p' + (names.indexOf(s.p) % 6)}"><rect x="${10 + s.s * sc}" y="8" width="${(s.e - s.s) * sc}" height="30"/><text x="${10 + (s.s + s.e) / 2 * sc}" y="28">${s.p === 'idle' || (s.e - s.s) * sc < 20 ? '' : s.p}</text>${tk(s.s)}</g>`).join('')}${upto ? tk(segs[upto - 1].e, true) : ''}</svg></div>`;
+  // 刻度：最後一格一定寫，從後往前挑，跟已經寫的距離不到 18px 就跳過（不會有兩個數字疊在一起）
+  const shown = segs.slice(0, upto), ts = [...new Set([...shown.map(s => s.s), ...(upto ? [shown[shown.length - 1].e] : [])])].sort((p, q) => q - p);
+  let last = 1e9, ticks = ''; for (const t of ts) { const x = 10 + t * sc; if (last - x < 18) continue; last = x; ticks += `<text class="tick" x="${x}" y="56">${t}</text>`; }
+  return `<div class="svgwrap"><svg class="gantt" viewBox="0 0 ${W} 70" width="${W}" height="70">${segs.slice(0, upto).map(s => `<g class="seg ${s.p === 'idle' ? 'idle' : 'p' + (names.indexOf(s.p) % 6)}"><rect x="${10 + s.s * sc}" y="8" width="${(s.e - s.s) * sc}" height="30"/><text x="${10 + (s.s + s.e) / 2 * sc}" y="28">${s.p === 'idle' || (s.e - s.s) * sc < 20 ? '' : s.p}</text></g>`).join('')}${ticks}</svg></div>`;
 }
 Labs.reg({
   id: 'cpu', title: 'CPU 排程（甘特圖）', subject: 'os', lessons: ['os-sched'], desc: 'FCFS、SJF、SRTF、RR、優先權（可搶先／不可搶先），自動算等待、周轉、回應時間',
