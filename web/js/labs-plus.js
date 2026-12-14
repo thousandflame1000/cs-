@@ -337,3 +337,89 @@ Labs.reg({
     st.innerHTML = LM.W(560, 206, s, 'pstate') + `<p class="lm-cap">藍：這一步移動的行程和箭頭　ready 由左到右排隊${f.bad ? '　<b class="bad-t">這一步不合法</b>' : ''}</p>`;
   },
 });
+
+/* ============ 星與槓：把所有分法列出來（離散：dm-counting#1） ============ */
+Labs.reg({
+  id: 'stars', title: '星與槓：n 顆星、k − 1 根槓', subject: 'dm', lessons: ['dm-counting'],
+  desc: 'x₁ + … + xₖ = n 的非負整數解，一組解就是一種「星和槓的排法」：n + k − 1 個位置挑 k − 1 個放槓',
+  form: [{ id: 'n', label: '總和 n（1 到 7）', type: 'number', value: '5', size: 3 }, { id: 'k', label: '變數個數 k（2 到 4）', type: 'number', value: '3', size: 3 }, { id: 'min1', label: '每個至少 1', type: 'check', value: false }],
+  presets: [{ name: '3 種口味選 5 球', v: { n: '5', k: '3', min1: false } }, { name: '每個至少 1', v: { n: '7', k: '3', min1: true } }, { name: '兩個變數', v: { n: '4', k: '2', min1: false } }],
+  build(v) {
+    const n = Math.floor(+v.n), k = Math.floor(+v.k), m1 = v.min1 === true || v.min1 === 'true';
+    if (!(n >= 1 && n <= 7) || !(k >= 2 && k <= 4)) throw new Error('n 請輸入 1 到 7、k 請輸入 2 到 4');
+    if (m1 && n < k) throw new Error('每個至少 1 時，n 至少要等於 k');
+    const r = m1 ? n - k : n, sols = [];
+    const rec = (i, left, cur) => { if (i === k - 1) { sols.push([...cur, left]); return; } for (let x = 0; x <= left; x++) rec(i + 1, left - x, [...cur, x]); };
+    rec(0, r, []);
+    const C = (a, b) => { let x = 1; for (let i = 1; i <= b; i++) x = x * (a - b + i) / i; return Math.round(x); };
+    const F = [], base = { k, m1, sols };
+    if (m1) F.push(Object.assign({}, base, { note: `每個 xᵢ 至少 1：先每個發 1 顆，剩 ${n} − ${k} = ${r} 顆自由分。` }));
+    F.push(Object.assign({}, base, { note: `${r} 顆星、${k - 1} 根槓，一共 ${r + k - 1} 個位置。槓把星切成 ${k} 段，每段的星數就是一個 xᵢ。` }));
+    const L = sols.length, bal = sols.reduce((b, s, i) => Math.max(...s) - Math.min(...s) < Math.max(...sols[b]) - Math.min(...sols[b]) ? i : b, 0);
+    const pick = [...new Set([bal, 0, L - 1, Math.floor(L / 2)])].slice(0, Math.min(4, L));
+    pick.map(i => [sols[i], i]).forEach(([s, i]) => F.push(Object.assign({}, base, { cur: s, idx: i, note: `${s.map((x, j) => `x${'₁₂₃₄'[j]} = ${x + (m1 ? 1 : 0)}`).join('、')}：槓放在第 ${s.slice(0, -1).map((_, j) => s.slice(0, j + 1).reduce((a, b) => a + b, 0) + j + 1).join('、')} 個位置。` })));
+    F.push(Object.assign({}, base, { all: true, end: true, note: `全部 ${sols.length} 種 = C(${r + k - 1}, ${k - 1})：${r + k - 1} 個位置挑 ${k - 1} 個放槓。` }));
+    F.forEach(f => { f.total = C(r + k - 1, k - 1); });
+    return F;
+  },
+  render(f, st) {
+    const str = s => s.map(x => '●'.repeat(x)).join('|');
+    let h = '';
+    if (f.cur) {
+      const t = str(f.cur), w = 40; let s = '';
+      t.split('').forEach((c, i) => { s += `<g class="lm-cell ${c === '|' ? 'on' : ''}"><rect x="${10 + i * w}" y="8" width="${w - 6}" height="40" rx="6"/><text class="v" x="${10 + i * w + (w - 6) / 2}" y="35" style="font-size:${c === '|' ? 22 : 16}px">${c}</text></g>` + LM.text(10 + i * w + (w - 6) / 2, 66, i + 1, 'am'); });
+      h += LM.W(t.length * w + 20, 76, s);
+      if (f.m1) h += `<p class="lm-cap">每一段再加上先發的 1 顆</p>`;
+    }
+    if (f.all) h += `<div class="lf-all">${f.sols.map(s => `<code>${str(s) || '|'}</code>`).join('')}</div>`;
+    st.innerHTML = h + `<p class="lm-cap">${f.all ? `共 <b>${f.sols.length}</b> 種` : '藍：槓'}${f.idx != null ? `　第 ${f.idx + 1} 種，共 ${f.total} 種` : ''}</p>`;
+  },
+});
+
+/* ============ 資源配置圖：化簡看誰卡死（OS：os-deadlock#2） ============ */
+Labs.reg({
+  id: 'rag', title: '資源配置圖：能跑完的先跑完', subject: 'os', lessons: ['os-deadlock'],
+  desc: 'P → R 是請求、R → P 是分配。找一個請求都拿得到的行程，讓它跑完、放掉資源；重複到沒得選，剩下的就是死結',
+  form: [{ id: 'res', label: '資源和實例數', value: 'R1=1 R2=1', wide: true }, { id: 'e', label: '邊（P1>R2 是請求，R1>P1 是分配）', value: 'R1>P1 P1>R2 R2>P2 P2>R1', wide: true }],
+  presets: [{ name: '單一實例的環', v: { res: 'R1=1 R2=1', e: 'R1>P1 P1>R2 R2>P2 P2>R1' } }, { name: '有環卻沒死結', v: { res: 'R1=2 R2=2', e: 'P1>R1 R1>P2 R1>P3 P3>R2 R2>P1 R2>P4' } }, { name: '多實例也會死結', v: { res: 'R1=1 R2=2 R3=1', e: 'P1>R1 R1>P2 P2>R3 R3>P3 P3>R2 R2>P1 R2>P2' } }],
+  build(v) {
+    const R = {}, ro = [];
+    String(v.res).trim().split(/[\s,，]+/).filter(Boolean).forEach(x => { const m = x.match(/^(R\d+)=(\d)$/i); if (!m) throw new Error('資源寫成 R1=2（實例數 1 到 9）'); R[m[1].toUpperCase()] = +m[2]; ro.push(m[1].toUpperCase()); });
+    if (!ro.length || ro.length > 4) throw new Error('資源 1 到 4 類');
+    const req = [], alloc = [], po = [];
+    String(v.e).trim().split(/[\s,，]+/).filter(Boolean).forEach(x => {
+      const m = x.toUpperCase().match(/^(P\d+|R\d+)>(P\d+|R\d+)$/); if (!m || m[1][0] === m[2][0]) throw new Error('邊寫成 P1>R2 或 R1>P1：' + x);
+      const [p, r] = m[1][0] === 'P' ? [m[1], m[2]] : [m[2], m[1]]; if (!(r in R)) throw new Error(`沒有資源 ${r}`);
+      if (!po.includes(p)) po.push(p); (m[1][0] === 'P' ? req : alloc).push([p, r]);
+    });
+    if (po.length > 5) throw new Error('行程最多 5 個'); po.sort((a, b) => +a.slice(1) - +b.slice(1));
+    for (const r of ro) if (alloc.filter(e => e[1] === r).length > R[r]) throw new Error(`${r} 只有 ${R[r]} 個實例，分配不了那麼多`);
+    const done = new Set(), avail = r => R[r] - alloc.filter(e => e[1] === r && !done.has(e[0])).length, F = [];
+    const snap = (note, ex = {}) => F.push(Object.assign({ R, ro, po, req, alloc, done: new Set(done), av: Object.fromEntries(ro.map(r => [r, avail(r)])), note }, ex));
+    snap(`現在可用：${ro.map(r => `${r} 剩 ${avail(r)} 個`).join('、')}。找一個「要的東西都拿得到」的行程。`);
+    for (;;) {
+      const p = po.find(p => !done.has(p) && ro.every(r => req.filter(e => e[0] === p && e[1] === r).length <= avail(r)));
+      if (!p) break;
+      const need = req.filter(e => e[0] === p).map(e => e[1]);
+      snap(`${p} ${need.length ? `要 ${need.join('、')}，拿得到` : '沒有在等任何資源'}：讓它跑完。`, { cur: p });
+      done.add(p);
+      snap(`${p} 跑完，放掉手上的資源。可用：${ro.map(r => `${r} 剩 ${avail(r)}`).join('、')}。`, { cur: p, rel: true });
+    }
+    const dl = po.filter(p => !done.has(p));
+    if (dl.length) snap(dl.map(p => { const lack = ro.filter(r => req.filter(e => e[0] === p && e[1] === r).length > avail(r)); return `${p} 要 ${lack.join('、')}，但 ${lack.map(r => `${r} 剩 ${avail(r)}`).join('、')}`; }).join('；') + '。沒有人能先跑完。', { stuck: true });
+    snap(dl.length ? `${dl.join('、')} 互相等，誰都拿不到：死結。` : '每個行程都跑得完：沒有死結。', { end: true, dl: new Set(dl) });
+    return F;
+  },
+  render(f, st) {
+    const W = 560, Y1 = 44, Y2 = 176, px = i => W / (f.po.length + 1) * (i + 1), rx = i => W / (f.ro.length + 1) * (i + 1);
+    const P = Object.fromEntries(f.po.map((p, i) => [p, px(i)])), RX = Object.fromEntries(f.ro.map((r, i) => [r, rx(i)]));
+    let s = '<defs><marker id="ragA" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="currentColor"/></marker></defs>';
+    const edge = (x1, y1, x2, y2, off, cls) => { const dx = x2 - x1, dy = y2 - y1, L = Math.hypot(dx, dy), ux = dx / L, uy = dy / L, ox = -uy * off, oy = ux * off; return `<line class="lm-ln ${cls}" x1="${x1 + ux * 24 + ox}" y1="${y1 + uy * 24 + oy}" x2="${x2 - ux * 26 + ox}" y2="${y2 - uy * 26 + oy}" marker-end="url(#ragA)"/>`; };
+    const live = p => !f.done.has(p);
+    f.req.filter(e => live(e[0])).forEach(([p, r]) => { s += edge(P[p], Y1, RX[r], Y2, f.alloc.some(a => a[0] === p && a[1] === r) ? 5 : 0, 'rq'); });
+    const seen = {}; f.alloc.filter(e => live(e[0]) || (f.rel && e[0] === f.cur)).forEach(([p, r]) => { const k = p + r; seen[k] = (seen[k] || 0) + 1; s += edge(RX[r], Y2, P[p], Y1, (f.req.some(q => q[0] === p && q[1] === r) ? 5 : 0) + (seen[k] - 1) * 8, f.rel && p === f.cur ? 'rl' : ''); });
+    f.po.forEach(p => { const c = f.dl && f.dl.has(p) ? 'bad' : p === f.cur ? (f.rel ? 'on mid' : 'on') : f.done.has(p) ? 'off' : ''; s += `<g class="lm-cell ${c}"><circle cx="${P[p]}" cy="${Y1}" r="22"/></g>` + LM.text(P[p], Y1 + 5, p, ''); });
+    f.ro.forEach(r => { const x = RX[r], n = f.R[r]; s += `<g class="lm-cell"><rect x="${x - 34}" y="${Y2 - 22}" width="68" height="44" rx="4"/></g>` + LM.text(x, Y2 + 40, `${r}　剩 ${f.av[r]}`, 'am'); for (let i = 0; i < n; i++) s += `<circle cx="${x - (n - 1) * 7 + i * 14}" cy="${Y2}" r="4" class="rag-dot"/>`; });
+    st.innerHTML = LM.W(W, Y2 + 50, s, 'rag') + `<p class="lm-cap">虛線：請求（P → R）　實線：分配（R → P）　方框裡的點＝實例數　藍：這一步　淡：已跑完${f.dl && f.dl.size ? '　紅：死結' : ''}</p>`;
+  },
+});

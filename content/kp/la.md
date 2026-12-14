@@ -1581,7 +1581,7 @@ $$A=\lambda_1q_1q_1^T+\lambda_2q_2q_2^T+\cdots+\lambda_nq_nq_n^T$$
 @寫 特徵值 | $(2-\lambda)^2-1=0$ ⇒ $\lambda=3,1$
 @寫 正交單位特徵向量 | $\lambda=3$：$\frac1{\sqrt2}(1,1)$；$\lambda=1$：$\frac1{\sqrt2}(1,-1)$（互相正交 ✓）
 @步 組起來 | $Q=\frac1{\sqrt2}\begin{bmatrix}1&1\\1&-1\end{bmatrix}$，$\Lambda=\begin{bmatrix}3&0\\0&1\end{bmatrix}$
-@答 $A=Q\Lambda Q^T$，就是影片裡橢圓的兩個主軸。
+@答 $A=Q\Lambda Q^T$。幾何上：$A$ 把單位圓壓成橢圓，$Q$ 的兩行 $\frac1{\sqrt2}(1,1)$、$\frac1{\sqrt2}(1,-1)$ 就是橢圓的兩個主軸，長度 3 和 1。
 
 === la-sym-svd#2
 title: 正定矩陣：五種等價的判斷方法

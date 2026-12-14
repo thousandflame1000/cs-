@@ -2244,3 +2244,13 @@ svg.lm.pstate { color: var(--ink-2); }
 svg.lm .lm-ln.ps-on { stroke: var(--accent); stroke-width: 2.6; color: var(--accent); }
 .lf-tight .lab-tbl { font-size: .82rem; }
 .lf-tight .lab-tbl th, .lf-tight .lab-tbl td { padding: 4px 3px; white-space: nowrap; text-align: center; min-width: 1.5em; font-size: .8rem; }
+.lf-all { display: flex; flex-wrap: wrap; gap: 6px 10px; justify-content: center; margin: 8px 0; }
+.lf-all code { font: 14px var(--f-mono, monospace); letter-spacing: 1px; padding: 2px 6px; border: 1px solid var(--line); border-radius: 5px; background: var(--surface); }
+svg.lm.rag { color: var(--ink-2); }
+svg.lm.rag .lm-ln.rq { stroke-dasharray: 5 4; }
+svg.lm.rag .lm-ln.rl { stroke: var(--good); color: var(--good); }
+svg.lm.rag .rag-dot { fill: var(--ink-2); }
+svg.lm .lm-cell circle { fill: var(--surface); stroke: var(--line); stroke-width: 1.4; }
+svg.lm .lm-cell.on circle { fill: color-mix(in srgb, var(--accent) 16%, var(--surface)); stroke: var(--accent); }
+svg.lm .lm-cell.on.mid circle { fill: color-mix(in srgb, var(--good) 18%, var(--surface)); stroke: var(--good); }
+svg.lm .lm-cell.bad circle { fill: color-mix(in srgb, var(--bad) 16%, var(--surface)); stroke: var(--bad); }

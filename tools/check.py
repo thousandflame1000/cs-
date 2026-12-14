@@ -84,6 +84,11 @@ def main():
             if x['t'] == 'lab' and x['id'] not in labids:
                 V['H6'].append(f'{k}：@玩 {x["id"]} 這個實驗室不存在')
     info['@玩_實驗室數'] = len(labids)
+    # 內文說「影片裡」，這一節卻沒有 @影片：學生找不到那支影片
+    for k in pi:
+        its = (G['kp'].get(k) or {}).get('items') or []
+        if not any(x['t'] == 'video' for x in its) and any(re.search(r'影片', t) for t in cu._kp_texts(G, k)):
+            V['H6'].append(f'{k}：內文提到「影片」，但這一節沒有 @影片')
     info['@玩_放進知識點'] = sum(1 for k in pi for x in ((G['kp'].get(k) or {}).get('items') or []) if x['t'] == 'lab')
     # content/defs.json：人工寫的術語定義，節點要存在、術語要是 terms.json 裡那一節教的、公式 $ 要成對
     for k, ds in G.get('defs', {}).items():
