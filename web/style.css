@@ -2257,3 +2257,10 @@ svg.lm .lm-cell.bad circle { fill: color-mix(in srgb, var(--bad) 16%, var(--surf
 svg.lm.euler { color: var(--ink-2); }
 svg.lm.euler .lm-ln.eu-on { stroke: var(--accent); stroke-width: 3; color: var(--accent); }
 svg.lm.euler .lm-ln.eu-ok { stroke: var(--good); stroke-width: 2.6; color: var(--good); }
+svg.lm.markov .mk-bg { fill: var(--surface-2); }
+svg.lm.markov .mk-fg { fill: color-mix(in srgb, var(--accent) 55%, var(--surface)); }
+svg.lm.markov .mk-st { stroke: var(--ink); stroke-width: 2; stroke-dasharray: 4 3; }
+.adj-list .lf-row { gap: 4px; margin: 3px 0; flex-wrap: nowrap; }
+.adj-list .lm-bit { width: 26px; }
+.adj-list .lm-bit.adj-h { background: var(--surface); border: 1px solid var(--line); }
+.adj-list i { color: var(--ink-2); font-style: normal; font-size: .8rem; }

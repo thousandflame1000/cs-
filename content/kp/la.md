@@ -1094,6 +1094,8 @@ $$\begin{bmatrix}F_{k+1}\\F_k\end{bmatrix}=\begin{bmatrix}1&1\\1&0\end{bmatrix}^
 !! 穩態時「A 流出」＝「B 流入」：$0.1x=0.2y$。
 >> $x=2y$，$x+y=1$ ⇒ $x=\frac23$。就是 $\begin{bmatrix}0.9&0.2\\0.1&0.8\end{bmatrix}$ 的 $\lambda=1$ 特徵向量。
 
+@玩 markov | 按播放，看一開始全住 A 城，每年乘一次 M，比例慢慢停在 2/3、1/3；離穩態的差距每年乘 0.7（另一個特徵值）。到「換數字」選「來回跳」。
+
 @例題 用上面的公式算 $A=\begin{bmatrix}1&2\\0&3\end{bmatrix}$ 的 $A^3$，並直接相乘驗算。
 @寫 代公式 | $A^3=\begin{bmatrix}1&3^3-1\\0&3^3\end{bmatrix}=\begin{bmatrix}1&26\\0&27\end{bmatrix}$
 @寫 直接算 | $A^2=\begin{bmatrix}1&8\\0&9\end{bmatrix}$；$A^3=A^2A=\begin{bmatrix}1&2+24\\0&27\end{bmatrix}$

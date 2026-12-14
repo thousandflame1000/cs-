@@ -537,3 +537,113 @@ Labs.reg({
     st.innerHTML = LM.W(340, 244, s, 'euler') + `<p class="lm-cap">${f.showDeg ? (f.dir ? '點旁的數字：出度／入度' : '點旁的數字：度數（藍＝奇數）') : '藍：現在走的邊和所在的點　綠：走過的邊'}</p>`;
   },
 });
+
+/* ============ 量詞的順序：∀x∃y vs ∃y∀x（離散：dm-logic#2） ============ */
+Labs.reg({
+  id: 'quant', title: '量詞順序：每列找一個 vs 一整行都要', subject: 'dm', lessons: ['dm-logic'],
+  desc: '∀x∃y：每一列都找得到 T 就好，y 可以跟著 x 變；∃y∀x：要有一整行全是 T，同一個 y 對所有 x 都成立',
+  form: [{ id: 'p', label: 'P(x, y)', type: 'select', value: 'ne', options: [['ne', 'y ≠ x'], ['gt', 'y > x'], ['ge', 'y ≥ x'], ['par', 'x + y 是偶數'], ['div', 'x 整除 y']] }, { id: 'n', label: '論域 {1, …, n}，n =', type: 'number', value: '4', size: 3 }],
+  presets: [{ name: 'y ≠ x', v: { p: 'ne' } }, { name: 'y > x', v: { p: 'gt' } }, { name: 'y ≥ x', v: { p: 'ge' } }],
+  build(v) {
+    const n = Math.floor(+v.n); if (!(n >= 2 && n <= 6)) throw new Error('n 請輸入 2 到 6');
+    const P = { ne: (x, y) => y !== x, gt: (x, y) => y > x, ge: (x, y) => y >= x, par: (x, y) => (x + y) % 2 === 0, div: (x, y) => y % x === 0 }[v.p] || ((x, y) => y !== x);
+    const nm = { ne: 'y ≠ x', gt: 'y > x', ge: 'y ≥ x', par: 'x + y 是偶數', div: 'x 整除 y' }[v.p] || 'y ≠ x', D = [...Array(n)].map((_, i) => i + 1);
+    const T = D.map(x => D.map(y => P(x, y))), F = [], base = { n, T, nm };
+    F.push(Object.assign({}, base, { note: `論域 {1, …, ${n}}，P(x, y)：${nm}。第 x 列第 y 行是 P(x, y)。` }));
+    const wit = {}; let A = true;
+    D.forEach(x => { const y = D.find(y => T[x - 1][y - 1]); if (y) wit[x] = y; else A = false; F.push(Object.assign({}, base, { row: x, wit: Object.assign({}, wit), note: y ? `∀x∃y：x = ${x} 這一列，找到 y = ${y} 讓 P 成立。` : `∀x∃y：x = ${x} 這一列全是 F，找不到 y。` })); });
+    F.push(Object.assign({}, base, { wit: Object.assign({}, wit), note: `∀x ∃y P(x, y) 是${A ? '真' : '假'}：${A ? '每一列都找到了，而且 y 可以每列不一樣。' : '有一列找不到。'}`, A }));
+    let B = null;
+    for (const y of D) { const bad = D.find(x => !T[x - 1][y - 1]); F.push(Object.assign({}, base, { col: y, bad, A, note: bad ? `∃y∀x：試 y = ${y}，x = ${bad} 時 P 是 F，這一行不行。` : `∃y∀x：y = ${y} 這一整行都是 T。` })); if (!bad) { B = y; break; } }
+    F.push(Object.assign({}, base, { col: B, A, B: B !== null, end: true, note: `∃y ∀x P(x, y) 是${B !== null ? `真（y = ${B}）` : '假：沒有一個 y 對所有 x 都成立'}。${A && B === null ? '順序一換，真假就變了。' : ''}` }));
+    return F;
+  },
+  render(f, st) {
+    const D = [...Array(f.n)].map((_, i) => i + 1);
+    const rows = D.map(x => [`x = ${x}`, ...D.map(y => f.T[x - 1][y - 1] ? 'T' : 'F')]);
+    const t = htmlTable(rows, { head: ['', ...D.map(y => `y = ${y}`)], cls: (i, j) => {
+      const x = i + 1, y = j, v = j ? f.T[x - 1][y - 1] : null; if (!j) return x === f.row ? 'cur' : '';
+      if (f.col != null) { if (f.col !== y) return ''; if (!f.bad) return 'ok'; return x === f.bad ? 'over' : x < f.bad ? 'cur' : ''; }
+      if (f.row != null && x > f.row) return '';
+      if (f.wit && f.wit[x] === y) return 'ok';
+      if (f.wit && !f.wit[x] && (f.row == null || x <= f.row) && !v) return 'over';
+      return '';
+    } });
+    st.innerHTML = `<div class="lf-tight">${t}</div><p class="lm-cap">P(x, y)：<b>${esc(f.nm)}</b>　綠：找到的 T　紅：讓它失敗的 F　${f.A != null ? `∀x∃y <b>${f.A ? '真' : '假'}</b>` : ''}${f.end ? `　∃y∀x <b>${f.B ? '真' : '假'}</b>` : ''}</p>`;
+  },
+});
+
+/* ============ Markov：一直乘同一個矩陣，收斂到穩態（線代：la-eigen#3） ============ */
+Labs.reg({
+  id: 'markov', title: 'Markov：一直乘 M，比例會停下來', subject: 'la', lessons: ['la-eigen'],
+  desc: '每一行加起來是 1。uₖ₊₁ = M uₖ；穩態是 λ = 1 的特徵向量，離穩態的差距每一步乘上另一個特徵值',
+  form: [{ id: 'm', label: 'M（a b / c d，每一行加起來是 1）', value: '0.9 0.2 0.1 0.8', size: 18 }, { id: 'u', label: '一開始（A 城、B 城的比例）', value: '1 0', size: 10 }, { id: 'k', label: '走幾步（1 到 12）', type: 'number', value: '10', size: 3 }],
+  presets: [{ name: '兩個城市', v: { m: '0.9 0.2 0.1 0.8', u: '1 0' } }, { name: '收斂比較快', v: { m: '0.5 0.4 0.5 0.6', u: '1 0' } }, { name: '來回跳', v: { m: '0 1 1 0', u: '1 0', k: '6' } }],
+  build(v) {
+    const m = nums(v.m), u0 = nums(v.u), K = Math.floor(+v.k);
+    if (m.length !== 4 || m.some(x => x < 0)) throw new Error('M 要 4 個不是負的數');
+    const [a, b, c, d] = m; if (Math.abs(a + c - 1) > 1e-9 || Math.abs(b + d - 1) > 1e-9) throw new Error('每一行加起來要是 1（a + c = 1、b + d = 1）');
+    if (u0.length !== 2 || Math.abs(u0[0] + u0[1] - 1) > 1e-9 || u0.some(x => x < 0)) throw new Error('一開始的比例要兩個數、加起來是 1');
+    if (!(K >= 1 && K <= 12)) throw new Error('步數請輸入 1 到 12');
+    const l2 = a + d - 1, sA = b + c > 0 ? b / (b + c) : null, fx = x => LP.n(Math.round(x * 1000) / 1000 || 0);
+    let u = u0.slice(); const hist = [[0, u[0], u[1]]], F = [], base = { sA, l2 };
+    F.push(Object.assign({}, base, { hist: hist.slice(), note: `u₀ = (${fx(u[0])}, ${fx(u[1])})。M 的特徵值是 1 和 ${fx(l2)}（另一個 = a + d − 1）。` }));
+    for (let k = 1; k <= K; k++) {
+      const p = sA == null ? 0 : u[0] - sA; u = [a * u[0] + b * u[1], c * u[0] + d * u[1]]; hist.push([k, u[0], u[1]]);
+      const q = sA == null ? 0 : u[0] - sA, done = sA != null && fx(u[0]) === fx(sA) && fx(u[1]) === fx(1 - sA);
+      F.push(Object.assign({}, base, { hist: hist.slice(), note: `u${k} = M u${k - 1} = (${fx(u[0])}, ${fx(u[1])})。${sA != null && Math.abs(p) > 1e-12 ? (done ? `和穩態只差不到 0.001，三位小數看不出差別了。` : `A 離穩態 ${fx(p)} → ${fx(q)}（乘上 ${fx(l2)}）。`) : ''}` }));
+      if (done) break;
+    }
+    F.push(Object.assign({}, base, { hist, end: true, note: Math.abs(l2) < 1 ? `收斂到穩態 (${fx(sA)}, ${fx(1 - sA)})：M 乘它還是它自己，就是 λ = 1 的特徵向量。|${fx(l2)}| < 1，差距每步縮小。` : `另一個特徵值是 ${fx(l2)}，絕對值 = 1：差距不會縮小，一直來回跳，不收斂。所以要求元素都大於 0。` }));
+    return F;
+  },
+  render(f, st) {
+    const fx = x => (Math.round(x * 1000) / 1000).toFixed(3), last = f.hist[f.hist.length - 1], W = 300;
+    let s = '';
+    [['A', last[1]], ['B', last[2]]].forEach(([nm, x], i) => {
+      const y = 14 + i * 40, sv = i ? 1 - f.sA : f.sA;
+      s += LM.text(16, y + 19, nm, 'am') + `<rect x="30" y="${y}" width="${W}" height="26" rx="4" class="mk-bg"/><rect x="30" y="${y}" width="${Math.max(0, x) * W}" height="26" rx="4" class="mk-fg"/>` + LM.text(40 + W, y + 19, fx(x), '', 'start');
+      if (f.sA != null) s += `<line x1="${30 + sv * W}" y1="${y - 4}" x2="${30 + sv * W}" y2="${y + 30}" class="mk-st"/>`;
+    });
+    const H = f.hist.length > 6 ? [f.hist[0], null, ...f.hist.slice(-4)] : f.hist;   // 太長就只留開頭和最後 4 步，最新的一列永遠看得到
+    const t = htmlTable(H.map(r => r ? [r[0], fx(r[1]), fx(r[2])] : ['⋮', '', '']), { head: ['k', 'A', 'B'], cls: i => i === H.length - 1 ? (f.end ? 'ok' : 'cur') : '' });
+    st.innerHTML = LM.W(400, 96, s, 'markov') + `<div class="lf-tight">${t}</div><p class="lm-cap">藍條：現在的比例　虛線：穩態　λ₂ = <b>${LP.n(Math.round(f.l2 * 1000) / 1000 || 0)}</b></p>`;
+  },
+});
+
+/* ============ 相鄰矩陣 vs 相鄰串列（資結：ds-graph#1） ============ */
+Labs.reg({
+  id: 'adj', title: '圖的存法：矩陣和串列一起填', subject: 'ds', lessons: ['ds-graph'],
+  desc: '每加一條邊：矩陣填 1 格（無向圖填 2 格）、串列多 1 個節點（無向圖多 2 個）。矩陣固定 V² 格，串列只要 V + E（或 V + 2E）',
+  form: [{ id: 'e', label: '邊（1-2 無向，1>2 有向）', value: '1-2 1-3 2-3 3-4', wide: true }],
+  presets: [{ name: '無向圖', v: { e: '1-2 1-3 2-3 3-4' } }, { name: '有向圖（剛剛的寫題）', v: { e: '1>2 1>3 3>2' } }, { name: '稀疏：一條線', v: { e: '1-2 2-3 3-4 4-5 5-6' } }],
+  build(v) {
+    const toks = String(v.e).trim().split(/[\s,，]+/).filter(Boolean); if (!toks.length || toks.length > 12) throw new Error('邊 1 到 12 條');
+    let dir = null; const E = toks.map(t => { const m = t.match(/^(\d)(-|>)(\d)$/); if (!m) throw new Error('邊寫成 1-2 或 1>2（點用 1 到 9）：' + t); const d = m[2] === '>'; if (dir === null) dir = d; else if (dir !== d) throw new Error('同一張圖不要混用 - 和 >'); return [+m[1], +m[3]]; });
+    const n = Math.max(...E.flat()); if (n > 7) throw new Error('點用 1 到 7');
+    const M = [...Array(n + 1)].map(() => Array(n + 1).fill(0)), L = [...Array(n + 1)].map(() => []), F = [];
+    const snap = (note, ex = {}) => F.push(Object.assign({ n, dir, M: M.map(r => r.slice()), L: L.map(r => r.slice()), note }, ex));
+    snap(`${n} 個點。矩陣先準備 ${n} × ${n} = ${n * n} 格（全是 0）；串列先準備 ${n} 個頭（全是空的）。`);
+    E.forEach(([a, b]) => {
+      M[a][b] = 1; L[a].push(b); const hl = [[a, b]], hn = [[a, L[a].length - 1]];
+      if (!dir && a !== b) { M[b][a] = 1; L[b].push(a); hl.push([b, a]); hn.push([b, L[b].length - 1]); }
+      snap(dir ? `加 ${a} → ${b}：矩陣第 ${a} 列第 ${b} 行填 1；${a} 的串列多一個 ${b}。` : `加 ${a} – ${b}：矩陣 (${a},${b}) 和 (${b},${a}) 都填 1；${a} 的串列多 ${b}、${b} 的串列多 ${a}。`, { hl, hn });
+    });
+    const nodes = L.reduce((s, r) => s + r.length, 0);
+    snap(`矩陣用 ${n * n} 格（其中 ${nodes} 格是 1）；串列用 ${n} 個頭 + ${nodes} 個節點 = ${n + nodes}。${dir ? '有向圖每條邊只出現一次。' : '無向圖每條邊出現兩次。'}`, { end: true });
+    const [qa, qb] = E[E.length - 1];
+    snap(`問「${dir ? `有沒有 ${qa} → ${qb}` : `${qa}、${qb} 之間有沒有邊`}」：矩陣直接看 (${qa},${qb}) 一格，O(1)；串列要沿著 ${qa} 的串列走，最多 ${L[qa].length} 個（${qa} 的${dir ? '出度' : '度數'}）。`, { end: true, q: [qa, qb] });
+    return F;
+  },
+  render(f, st) {
+    const n = f.n, w = 34, X0 = 30, Y0 = 26, on = (a, b) => (f.hl || []).some(([x, y]) => x === a && y === b) || (f.q && f.q[0] === a && f.q[1] === b);
+    let s = '';
+    for (let a = 1; a <= n; a++) {
+      s += LM.text(X0 + (a - 1) * w + (w - 4) / 2, 18, a, 'am') + LM.text(16, Y0 + (a - 1) * w + 21, a, 'am');
+      for (let b = 1; b <= n; b++) { const x = X0 + (b - 1) * w, y = Y0 + (a - 1) * w; s += `<g class="lm-cell ${on(a, b) ? 'on' : ''}"><rect x="${x}" y="${y}" width="${w - 4}" height="${w - 4}" rx="4"/></g>` + (f.M[a][b] ? `<text class="lm-t" x="${x + (w - 4) / 2}" y="${y + 21}" text-anchor="middle" style="font-weight:800">1</text>` : LM.text(x + (w - 4) / 2, y + 20, '0', 'am')); }
+    }
+    const mat = LM.W(X0 + n * w + 6, Y0 + n * w + 6, s);
+    const lst = `<div class="adj-list">${[...Array(n)].map((_, i) => { const a = i + 1; return `<div class="lf-row"><span class="lm-bit adj-h${f.q && f.q[0] === a ? ' on m' : ''}">${a}</span>${f.L[a].map((b, j) => `<i>→</i><span class="lm-bit${(f.hn || []).some(([x, y]) => x === a && y === j) ? ' on m' : ''}">${b}</span>`).join('')}<i>→</i><span class="muted small">NULL</span></div>`; }).join('')}</div>`;
+    st.innerHTML = `<div class="lf-row" style="justify-content:center;align-items:flex-start;gap:28px">${mat}${lst}</div><p class="lm-cap">左：相鄰矩陣　右：相鄰串列　藍：這一步動到的</p>`;
+  },
+});
