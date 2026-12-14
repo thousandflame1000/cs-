@@ -55,6 +55,7 @@ h1 { font-family: var(--f-display); font-weight: 900; font-size: clamp(1.6rem, 2
 h2 { font-size: 1.22rem; margin: 1.6em 0 .5em; }
 h3 { font-size: 1.05rem; margin: 1.2em 0 .4em; }
 code { font-family: var(--f-mono); font-size: .88em; background: var(--surface-2); border: 1px solid var(--line); border-radius: 4px; padding: 0 .3em; }
+:not(pre) > code { overflow-wrap: anywhere; }   /* 很長、沒有空白的行內程式碼（例如 imm[11:5]|rs2|rs1|…）在手機上要能斷行 */
 pre.code { background: var(--surface-2); border: 1px solid var(--line); border-radius: 8px; padding: 12px 14px; overflow-x: auto; font: 14px/1.55 var(--f-mono); }
 pre.code code { background: none; border: 0; padding: 0; }
 .muted { color: var(--ink-2); }
@@ -2208,3 +2209,20 @@ body.video-big { overflow: hidden; }
 .kp-ahead-pop { border-left: 3px dotted var(--ink-2); margin: 6px 0 10px; }
 .kp-ahead-at { display: inline-flex; align-items: center; gap: 6px; font-size: .88rem; color: var(--ink-2); }
 .kp-ahead-at .ic { width: 16px; height: 16px; flex: none; }
+
+/* 地基實驗（labs-found.js）：藍＝現在看的、綠＝確定的答案、淡＝已經丟掉；紅只給二補數最高位（負的權重） */
+svg.lm .lm-cell.off { opacity: .28; }
+svg.lm .lm-node.on rect { stroke: var(--accent); stroke-width: 2.4; }
+svg.lm .lm-node.ok rect { fill: color-mix(in srgb, var(--good) 14%, var(--surface)); }
+.lm-bit.on.mid { background: color-mix(in srgb, var(--good) 24%, var(--surface)); color: var(--ink); }
+.lf-row { display: flex; align-items: center; gap: 10px; margin: 6px 0; flex-wrap: wrap; }
+.lf-lab { flex: 0 0 4.5em; font-size: .85rem; color: var(--ink-2); text-align: right; }
+.lf-bits, .lf-stk { display: flex; flex-wrap: wrap; align-items: center; gap: 3px; font: 700 15px var(--f-mono, monospace); }
+.lf-bits .lm-bit, .lf-w { width: 32px; }
+.lf-w { display: inline-grid; place-items: center; font: 600 12px var(--f-mono, monospace); color: var(--ink-2); }
+.lf-w.s { color: var(--bad); }
+.lf-grp { display: inline-flex; align-items: center; gap: 2px; padding: 2px 6px 2px 2px; margin-right: 6px; border: 1px solid var(--line); border-radius: 6px; }
+.lf-grp b { margin-left: 6px; color: var(--accent); font-size: 16px; }
+.lf-tok { font: 800 18px var(--f-mono, monospace); color: var(--accent); min-width: 2em; }
+.lf-stk .lm-bit { width: auto; min-width: 26px; padding: 0 6px; }
+.lf-stk em { font-style: normal; font-size: .8rem; color: var(--ink-2); margin-left: 6px; }
