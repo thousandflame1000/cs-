@@ -2246,7 +2246,8 @@ Labs.reg({
   presets: [{ name: '長的沉下去、短的先做完', v: { q0: '2', q1: '4', boost: '0', procs: 'A 0 10\nB 1 4 io=1:2\nC 5 2' } },
     { name: '互動式一直留在 Q0', v: { q0: '2', q1: '4', boost: '0', procs: 'A 0 8\nB 0 5 io=1:1' } },
     { name: '沒有升級：A 等很久', v: { q0: '2', q1: '4', boost: '0', procs: 'A 0 6\nB 0 12 io=1:1\nC 0 12 io=1:1' } },
-    { name: '每 8 單位升級：A 不會餓死', v: { q0: '2', q1: '4', boost: '8', procs: 'A 0 6\nB 0 12 io=1:1\nC 0 12 io=1:1' } }],
+    { name: '每 8 單位升級：A 不會餓死', v: { q0: '2', q1: '4', boost: '8', procs: 'A 0 6\nB 0 12 io=1:1\nC 0 12 io=1:1' } },
+    { name: '恐龍書：時間片 8、16，最下層 FCFS', v: { q0: '8', q1: '16', boost: '0', procs: 'A 0 28\nB 1 4\nC 2 10' } }],
   build: MQ.build,
   render: MQ.render,
 });
