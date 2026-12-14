@@ -2396,3 +2396,13 @@ svg.lm .ps-s { font: 600 13px var(--f-mono); fill: var(--ink-2); }
 .cm-code li.nx { color: var(--ink); box-shadow: inset 3px 0 0 var(--line); }
 .pt-side { flex: 1 1 260px; max-width: 340px; }
 .pt-side .cm-code li code { white-space: pre-wrap; }
+/* rtsched */
+svg.lm .rt-bg { fill: var(--surface-2); stroke: var(--line); }
+svg.lm .rt-seg { fill: color-mix(in srgb, var(--cg) 55%, var(--surface)); stroke: var(--cg); }
+svg.lm .rt-t { font: 700 11px var(--f-mono); text-anchor: middle; fill: var(--ink); }
+svg.lm .rt-l { font: 700 12px var(--f-body); fill: var(--ink); }
+svg.lm .rt-a { font: 11px var(--f-mono); fill: var(--ink-2); }
+svg.lm .rt-ar { stroke: var(--cg); stroke-width: 2; }
+svg.lm .rt-miss { stroke: var(--bad); stroke-width: 2.5; }
+svg.lm .rt-mt { font: 700 11px var(--f-body); fill: var(--bad); }
+svg.lm .rt-now { stroke: var(--ink); stroke-width: 1.2; stroke-dasharray: 4 3; }

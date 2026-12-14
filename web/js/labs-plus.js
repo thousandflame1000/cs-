@@ -1701,3 +1701,66 @@ Labs.reg({
     st.innerHTML = `<div class="wp-ctr">${ch(`flag[0] <b>${f.flag[0] ? 'true' : 'false'}</b>`, f.hl === 'f0', 'on')}${ch(`flag[1] <b>${f.flag[1] ? 'true' : 'false'}</b>`, f.hl === 'f1', 'on')}${ch(`turn <b>${f.turn}</b>`, f.hl === 't', 'on')}${ch(`臨界區：<b>${who.length ? who.map(i => 'P' + i).join('、') : '空'}</b>`, who.length, who.length > 1 ? 'tl-bad' : 'ok')}</div><div class="wp-wrap">${col(0)}${col(1)}</div><p class="lm-cap">有色條的那行＝下一步要執行的　藍：剛走一步的行程　橘：卡在 while 空轉　綠：在臨界區　紅：兩個一起在</p>`;
   },
 });
+
+/* ============ 即時排程：RM 和 EDF 並排跑（作業系統：os-sched#3） ============
+   每個工作一種顏色（青、粉、金、紫：跟著色實驗同一組，刻意避開藍綠紅）；紅＝錯過截止時間；虛線＝這一刻。 */
+Labs.reg({
+  id: 'rtsched', title: '即時排程：RM 和 EDF 同一組工作一起跑', subject: 'os', lessons: ['os-sched'],
+  desc: 'RM：週期短的優先權固定比較高；EDF：截止時間近的先做。先算使用率 U 對兩條界線，再看時間軸：RM 超過界線不一定失敗，EDF 只要 U ≤ 1 一定成功',
+  form: [{ id: 'ts', label: '工作（週期 執行時間，逗號分隔，最多 4 個）', value: '50 20, 100 35', wide: true }, { id: 'H', label: '畫到時間', type: 'number', value: '100', size: 4 }],
+  presets: [{ name: '上圖：50/20、100/35', v: { ts: '50 20, 100 35', H: '100' } }, { name: '填空的 A、B（對答案）', v: { ts: '20 5, 50 10', H: '100' } },
+    { name: 'RM 失敗、EDF 成功（剛剛的寫題）', v: { ts: '50 25, 80 35', H: '160' } }, { name: '例題：三個工作', v: { ts: '4 1, 6 2, 12 3', H: '12' } }, { name: 'U > 1：誰都救不了', v: { ts: '10 6, 15 8', H: '30' } }],
+  build(v) {
+    const T = (v.ts || '').split(',').map(x => x.trim()).filter(Boolean).map(x => nums(x));
+    if (!T.length || T.length > 4 || T.some(x => x.length !== 2 || !(x[0] > 0 && x[1] > 0 && x[1] <= x[0] && Number.isInteger(x[0]) && Number.isInteger(x[1])))) throw new Error('每個工作寫「週期 執行時間」（整數、執行 ≤ 週期），最多 4 個');
+    const H = Math.floor(+v.H); if (!(H >= 2 && H <= 400)) throw new Error('畫到時間 2 到 400');
+    const n = T.length, U = T.reduce((s, [p, t]) => s + t / p, 0), B = n * (2 ** (1 / n) - 1), f3 = x => (Math.round(x * 1000) / 1000).toString();
+    const sim = alg => {
+      const jobs = [], run = [], miss = [];
+      for (let t = 0; t < H; t++) {
+        T.forEach(([p, e], i) => { if (t % p === 0) jobs.push({ i, r: t, d: t + p, left: e, k: t / p + 1 }); });
+        jobs.forEach(j => { if (j.left > 0 && j.d <= t && !j.missed) { j.missed = true; miss.push({ i: j.i, t: j.d, k: j.k }); } });
+        const ready = jobs.filter(j => j.left > 0 && j.r <= t);
+        ready.sort(alg === 'rm' ? (a, b) => T[a.i][0] - T[b.i][0] || a.i - b.i || a.r - b.r : (a, b) => a.d - b.d || (run[t - 1] && run[t - 1].j === a ? -1 : run[t - 1] && run[t - 1].j === b ? 1 : a.i - b.i));
+        const j = ready[0]; run.push(j ? { i: j.i, j } : null); if (j) { j.left--; if (!j.left) j.done = t + 1; }
+      }
+      jobs.forEach(j => { if (j.left > 0 && j.d <= H && !j.missed) { j.missed = true; miss.push({ i: j.i, t: j.d, k: j.k }); } });
+      return { run, miss, jobs };
+    };
+    const R = { rm: sim('rm'), edf: sim('edf') }, F = [], P = i => `P${i + 1}`;
+    F.push({ T, H, R, now: 0, note: `U = ${T.map(([p, t]) => `${t}/${p}`).join(' + ')} = ${f3(U)}。RM 的保證線 n(2^(1/n) − 1) = ${f3(B)}：${U <= B + 1e-9 ? '在線下，RM 一定排得出來' : U <= 1 ? '超過了，RM 不保證，要畫時間軸看' : 'U > 1，CPU 根本不夠'}。EDF 的線是 1：${U <= 1 + 1e-9 ? 'EDF 一定可以' : 'EDF 也不行'}。` });
+    const ev = new Set(); T.forEach(([p]) => { for (let t = p; t < H; t += p) ev.add(t); }); ['rm', 'edf'].forEach(a => R[a].jobs.forEach(j => { if (j.done && j.done < H) ev.add(j.done); }));
+    const say = (a, t) => {
+      const run = R[a].run, cur = run[t], prev = run[t - 1], rem = j => run.slice(t).filter(x => x && x.j === j).length;
+      if (!cur) return 'CPU 閒著';
+      if (prev && prev.j !== cur.j && rem(prev.j) > 0) return `${P(cur.i)} 搶走 ${P(prev.i)}（${a === 'rm' ? `週期 ${T[cur.i][0]} < ${T[prev.i][0]}` : `截止 ${cur.j.d} < ${prev.j.d}`}；${P(prev.i)} 還剩 ${rem(prev.j)}）`;
+      if (cur.j.d <= t) return `${P(cur.i)} 已經過了截止 ${cur.j.d}，還在補做`;
+      const oth = T.map(([p], i) => t % p === 0 && i !== cur.i ? P(i) : '').filter(Boolean);
+      if (prev && prev.j === cur.j && oth.length) return `${oth.join('、')} 來了，但 ${P(cur.i)} 繼續（${a === 'rm' ? `${P(cur.i)} 週期 ${T[cur.i][0]} 比較短` : `${P(cur.i)} 截止 ${cur.j.d} 比較早`}）`;
+      return `跑 ${P(cur.i)}`;
+    };
+    [...ev].sort((a, b) => a - b).forEach(t => {
+      const arr = T.map(([p], i) => t % p === 0 ? `${P(i)} 第 ${t / p + 1} 次來` : '').filter(Boolean), fin = ['rm', 'edf'].map(a => R[a].jobs.filter(j => j.done === t).map(j => P(j.i))).map(x => x.join('、'));
+      const ms = ['rm', 'edf'].map(a => R[a].miss.filter(m => m.t === t).map(m => P(m.i)).join('、'));
+      F.push({ T, H, R, now: t, note: `t = ${t}：` + [arr.join('、'), fin[0] && `RM 做完 ${fin[0]}`, fin[1] && `EDF 做完 ${fin[1]}`].filter(Boolean).join('；') + `。RM：${say('rm', t)}；EDF：${say('edf', t)}。` + ['RM', 'EDF'].map((nm, x) => ms[x] ? `${nm} 的 ${ms[x]} 錯過截止！` : '').join('') });
+    });
+    const res = a => R[a].miss.length ? `錯過 ${R[a].miss.map(m => `${P(m.i)} 第 ${m.k} 次（截止 ${m.t}）`).join('、')}` : '全部趕上';
+    F.push({ T, H, R, now: H, end: true, note: `到 ${H} 為止：RM ${res('rm')}；EDF ${res('edf')}。` + (U > B + 1e-9 && U <= 1 + 1e-9 && !R.rm.miss.length ? 'RM 超過保證線卻排得出來：那條線只是充分條件。' : '') });
+    return F;
+  },
+  render(f, st) {
+    const W = 330, x0 = 40, sc = (W - x0 - 6) / f.H, X = t => x0 + t * sc, n = f.T.length;
+    let s = '';
+    ['rm', 'edf'].forEach((a, r) => {
+      const y = 22 + r * 56, run = f.R[a].run;
+      s += LM.text(x0 - 6, y + 18, a === 'rm' ? 'RM' : 'EDF', 'rt-l', 'end') + `<rect class="rt-bg" x="${x0}" y="${y}" width="${f.H * sc}" height="26"/>`;
+      for (let t = 0; t < Math.min(f.now, f.H);) { const c = run[t]; let u = t; while (u < f.now && u < f.H && run[u] && c && run[u].j === c.j) u++; if (!c) { t++; continue; } s += `<rect class="rt-seg cl-${c.i + 1}" x="${X(t)}" y="${y}" width="${(u - t) * sc}" height="26"/>` + ((u - t) * sc > 18 ? LM.text((X(t) + X(u)) / 2, y + 17, 'P' + (c.i + 1), 'rt-t') : ''); t = u; }
+      f.T.forEach(([p], i) => { for (let t = 0; t <= f.H; t += p) s += `<line class="rt-ar cl-${i + 1}" x1="${X(t)}" y1="${y - 4 - i * 4}" x2="${X(t)}" y2="${y}"/>`; });
+      f.R[a].miss.filter(m => m.t <= f.now).forEach(m => { s += `<line class="rt-miss" x1="${X(m.t)}" y1="${y - 2}" x2="${X(m.t)}" y2="${y + 30}"/>` + LM.text(X(m.t), y + 40, `P${m.i + 1} 錯過`, 'rt-mt', X(m.t) > W - 30 ? 'end' : X(m.t) < x0 + 24 ? 'start' : 'middle'); });
+    });
+    s += LM.text(x0, 136, 0, 'rt-a', 'start') + LM.text(X(f.H), 136, f.H, 'rt-a', 'end');
+    if (!f.end && f.now > 0) s += `<line class="rt-now" x1="${X(f.now)}" y1="8" x2="${X(f.now)}" y2="116"/>` + LM.text(X(f.now), 136, f.now, 'rt-a');
+    const U = f.T.reduce((q, [p, t]) => q + t / p, 0);
+    st.innerHTML = `<div class="wp-ctr">${f.T.map(([p, t], i) => `<span class="wp-c"><span class="cg-sw cl-${i + 1}"></span>P${i + 1} 週期 <b>${p}</b> 執行 <b>${t}</b></span>`).join('')}<span class="wp-c">U <b>${(Math.round(U * 1000) / 1000)}</b></span></div>` + LM.W(W, 142, s) + `<p class="lm-cap">上方小刻度：每個工作來的時間（也是上一次的截止）　紅線：錯過截止　虛線：現在</p>`;
+  },
+});
