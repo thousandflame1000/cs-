@@ -436,12 +436,84 @@ def kp_mins(G, k):
     return max(5, round(n['chmins'] / max(1, n['nsec'])))
 
 
+# ======================= 這一節會用到（前面學過的術語） =======================
+GENERIC_TERMS = {'graph', 'cache', 'pivot', 'rank', 'waiting', 'binomial', 'hashing', 'throughput', 'gcd'}
+
+
+def _md_texts(G, k):
+    kp = G['kp'].get(k)
+    return [x['text'] for x in (kp or {}).get('items') or [] if x['t'] == 'md']
+
+
+def _plain(s):
+    return re.sub(r'\s+', ' ', re.sub(r'\*\*|`', '', s)).strip()
+
+
+def define_sentence(G, term, k):
+    """在知識點 k 裡找 term 的定義句：「**term**（英文）：……」或句首的「**term** 是……」；找不到回 None"""
+    tl = term.lower()
+    for t in _md_texts(G, k):
+        t = re.sub(r'```.*?```', '', t, flags=re.S)
+        for m in re.finditer(r'\*\*([^*\n]+?)\*\*', t):
+            b = re.sub(r'[（(][^）)]*[）)]', '', m.group(1)).strip().lower()
+            if not (b == tl or (b.startswith(tl) and b[len(tl):] in ('法', '分析'))):
+                continue
+            seg = t[m.start():]
+            end = re.search(r'[。！？\n]', seg)
+            s = _plain(seg[:end.end() if end else len(seg)])
+            rest = re.sub(r'^[（(][^）)]*[）)]', '', _plain(seg[m.end() - m.start():])).lstrip()
+            pre = t[max(0, m.start() - 2):m.start()]
+            head = not pre or re.search(r'(^|[\n。：；>\-] ?)$', pre)
+            if not (re.match(r'([ $][^。，：:\n]{0,12})?[：:]', rest) or (head and re.match(r'就是|是|＝|=', rest))):
+                continue
+            if s.count('$') % 2 or re.search(r'[：:]$', s) or not (13 <= len(s) <= 120) or '這樣' in s:
+                continue
+            after = re.sub(r'\$[^$]*\$', '', re.split(r'[：:]', s, maxsplit=1)[-1]).strip(' 。')
+            if len(s) < 20 and len(after) < 2:      # 「投影矩陣：$p=Pb$。」只有公式、沒講意思的不算
+                continue
+            return s
+    return None
+
+
+def prior_terms(G, pi, anc, cap=3):
+    """每個知識點：內文用到、前面某一節教過的術語（最多 cap 個）→ [{t 術語, k 教它的那一節, d 一句定義}]
+    - 地基節點（f-*）教的（陣列、矩陣…）不提醒；太泛的英文字、公式片段不算
+    - 同一個術語教過好幾次：取最早教、而且寫得出定義句的那一節；找不到定義句就不提醒（寧缺勿濫）"""
+    pos = {k: i for i, k in enumerate(pi)}
+    cache, out = {}, {}
+    for k in pi:
+        if k not in G['kp']:
+            continue
+        seen, got = set(), []
+        for t, ds in G['terms'].match('\n'.join(_md_texts(G, k))):
+            cjk = len(re.findall(r'[一-鿿]', t))
+            if k in ds or re.search(r'[\\^_{}()=]', t) or t.lower() in GENERIC_TERMS or not (cjk >= 2 or (cjk == 0 and len(t) >= 3)):
+                continue
+            hit = None
+            for d in sorted((d for d in ds if d in anc[k] and not d.startswith('f-')), key=lambda x: pos[x]):
+                if (t, d) not in cache:
+                    cache[(t, d)] = define_sentence(G, t, d)
+                if cache[(t, d)]:
+                    hit = d
+                    break
+            if not hit or hit in seen:
+                continue
+            seen.add(hit)
+            got.append(dict(t=t, k=hit, d=cache[(t, hit)]))
+            if len(got) >= cap:
+                break
+        if got:
+            out[k] = got
+    return out
+
+
 def curriculum():
     """給 build.py：網站要用的知識點資料（DATA.kp）"""
     G = load()
     pi, cyc, anc, ch, need = topo(G)
     qa = assign(G, pi, anc)
     nodes = G['nodes']
+    uses = prior_terms(G, pi, anc)
     out_nodes = OrderedDict()
     for k in pi:
         n = nodes[k]
@@ -449,7 +521,7 @@ def curriculum():
         out_nodes[k] = dict(id=k, kind=n['kind'], ch=n['ch'], subject=n['subject'], idx=n['idx'],
                             title=(kp['title'] if kp and kp['title'] else n['title']), pre=G['pre'][k], mins=kp_mins(G, k),
                             items=kp['items'] if kp else None, examples=kp['examples'] if kp else None, goal=kp['goal'] if kp else '',
-                            notes=n['text'] if n['kind'] == 's' else '')
+                            notes=n['text'] if n['kind'] == 's' else '', uses=uses.get(k, []))
     vid = defaultdict(list)
     for clip, v in G['vmap'].items():
         k, a, b = vref(v)

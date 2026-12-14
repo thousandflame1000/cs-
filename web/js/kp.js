@@ -303,6 +303,25 @@ const KP = (() => {
     return `<div class="kp-blk kp-q${active ? ' kp-active' : ''}${done ? ' done' : ''}${st8}" data-idx="${idx}"><div class="kp-q-tag">${tag}</div><div class="kp-q-stem prose">${md(x.stem || '')}</div>${body}${fb}${selfBtns}</div>`;
   }
 
+  /* ---------- 這一節會用到：前面學過的術語，點了看一句定義、可以跳回去 ---------- */
+  function usesHtml(u) {
+    if (!u || !u.length) return '';
+    return `<div class="kp-uses"><span class="kp-uses-h">會用到</span>${u.map((x, i) => `<button type="button" class="kp-use" data-u="${i}" aria-expanded="false" aria-controls="kpUsePop">${esc(x.t)}</button>`).join('')}<div class="kp-use-pop" id="kpUsePop" hidden></div></div>`;
+  }
+  function bindUses(n) {
+    const pop = $('#kpUsePop'); if (!pop) return;
+    const bs = [...document.querySelectorAll('.kp-use')];
+    bs.forEach(b => b.onclick = () => {
+      const x = n.uses[+b.dataset.u], on = b.getAttribute('aria-expanded') !== 'true';
+      bs.forEach(o => o.setAttribute('aria-expanded', 'false'));
+      if (on) {
+        b.setAttribute('aria-expanded', 'true');
+        pop.innerHTML = `<p class="prose">${mdLine(x.d)}</p><a class="kp-use-go" href="${href(x.k)}">${ICON('back')}<span>回去看：${mdLine(title(x.k))}</span></a>`;
+      }
+      pop.hidden = !on;
+    });
+  }
+
   /* ---------- 頁面 ---------- */
   const View = {
     k: null, ui: {},
@@ -319,6 +338,7 @@ const KP = (() => {
             <span class="kp-bar-r"><button type="button" class="kp-hb" id="kpPadOpen" hidden>${ICON('pen')}<span>手寫板</span></button>${n.notes ? `<button type="button" class="kp-hb" id="kpNotesBtn" aria-expanded="false" aria-controls="kpDrawer">${ICON('notes')}<span>考試筆記</span></button>` : ''}</span></div>
           <h1>${mdLine(n.title)}</h1>
           ${n.goal ? kpGoalHtml(n.goal) : ''}
+          ${usesHtml(n.uses)}
           <ol class="kp-steps" id="kpSteps"></ol>
         </header>
         <div class="kp-grid"><div class="kp-main"><div id="kpStream" aria-live="polite"></div>
@@ -330,6 +350,7 @@ const KP = (() => {
       { const po = $('#kpPadOpen'); if (po) po.onclick = () => { Pad.user = true; this.placePad(); const a = $('.kp-active', $('#kpStream')); if (Pad.el) Pad.el.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); }; }
       if (!Pad.el) Pad.make();
       Pad.resetPaper(); if (Pad.cv) Pad.clear(); Pad.clearCode();
+      bindUses(n);
       $('#kpGo').onclick = () => this.go();
       if (!this._key) { this._key = e => { if (e.key !== 'Enter' || !this.k || !$('#kpGo')) return; const t = e.target; if (t && (t.tagName === 'TEXTAREA' || (t.tagName === 'BUTTON' && t.id !== 'kpGo' && !t.closest('.kp-opt, .kp-pool-i')))) return;   /* I10：選項選好直接 Enter＝主按鈕 */ e.preventDefault(); const b = $('#kpGo'); if (b && !b.disabled) b.click(); }; document.addEventListener('keydown', this._key); }
       if (!this._rs) { this._rs = () => { if (this.k && $('#kpStream')) { this.placePad(); } }; addEventListener('resize', debounce(this._rs, 150)); }

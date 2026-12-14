@@ -2182,3 +2182,16 @@ body.video-big { overflow: hidden; }
 .kp-lab .lab-presets .btn.sm { min-height: 40px; padding: 0 12px; font-size: 14px; }
 .kp-lab .lab-play, .kp-lab #lt-play { border-color: var(--accent); color: var(--accent); font-weight: 600; background: var(--surface); }
 .kp-lab .lab-play .ic { color: var(--accent); }
+
+/* 這一節會用到：前面學過的術語；點一個，下面展開一句定義＋回去看的連結（一次只開一個） */
+.kp-uses { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; margin: 0 0 12px; }
+.kp-uses-h { font-size: .8rem; letter-spacing: .08em; color: var(--ink-2); margin-right: 2px; }
+.kp-use { min-height: 36px; padding: 4px 12px; border: 1px dashed var(--line); border-radius: 999px; background: var(--surface); color: var(--ink); font: inherit; font-size: .9rem; cursor: pointer; }
+.kp-use:hover { border-color: var(--accent); }
+.kp-use[aria-expanded="true"] { border-style: solid; border-color: var(--accent); color: var(--accent); font-weight: 600; }
+.kp-use-pop { flex-basis: 100%; padding: 10px 14px; border-left: 3px solid var(--accent); background: var(--surface-2); border-radius: 0 8px 8px 0; }
+.kp-use-pop p { margin: 0 0 6px; line-height: 1.6; }
+.kp-use-go { display: inline-flex; align-items: center; gap: 6px; font-size: .88rem; color: var(--accent); text-decoration: none; }
+.kp-use-go:hover { text-decoration: underline; }
+.kp-use-go .ic { width: 16px; height: 16px; }
+.kp-use-pop { max-width: 760px; }
