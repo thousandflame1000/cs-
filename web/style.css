@@ -2340,3 +2340,24 @@ svg.lm.amat .am-l1 { fill: var(--surface-2); stroke: var(--line); }
 svg.lm.amat .am-l2 { fill: color-mix(in srgb, var(--accent) 45%, var(--surface)); stroke: var(--accent); }
 svg.lm.amat .am-mem { fill: color-mix(in srgb, var(--warn) 60%, var(--surface)); stroke: var(--warn); }
 svg.lm.amat .am-t { font: 700 11px var(--f-body); fill: var(--ink); text-anchor: middle; }
+/* tlb：位址翻譯 */
+.lab-tbl td.flt { background: color-mix(in srgb, var(--bad) 16%, var(--surface)); color: var(--bad); font-weight: 700; }
+.wp-c.tl-bad { border-color: var(--bad); background: color-mix(in srgb, var(--bad) 14%, var(--surface)); color: var(--ink); }
+b.tl-v { color: var(--accent); }
+svg.lm .tl-b { font: 600 11px var(--f-body); text-anchor: middle; fill: var(--ink); }
+svg.lm .tl-l { font: 600 12px var(--f-body); fill: var(--ink-2); }
+svg.lm .tl-cut { stroke: var(--ink); stroke-width: 1.5; stroke-dasharray: 4 3; }
+svg.lm .lm-cell.bad rect { fill: color-mix(in srgb, var(--bad) 16%, var(--surface)); stroke: var(--bad); }
+.wp-c.ok { border-color: var(--good); background: color-mix(in srgb, var(--good) 16%, var(--surface)); color: var(--ink); }
+.tl-wrap .wp-side { flex: 1 1 90px; }
+/* lis */
+svg.lm .lis-arc { fill: none; stroke: var(--accent); stroke-width: 2; }
+svg.lm .lis-arc.good { stroke: var(--good); }
+svg.lm .lis-L { font: 700 15px var(--f-mono); text-anchor: middle; fill: var(--ink); }
+svg.lm .lis-k { font: 600 11px var(--f-body); fill: var(--ink-2); }
+/* trie */
+svg.lm .tr-e { stroke: var(--line); stroke-width: 2; }
+svg.lm .tr-e.on { stroke: var(--accent); stroke-width: 2.5; }
+svg.lm .tr-e.good { stroke: var(--good); stroke-width: 2.5; }
+svg.lm .tr-ring { fill: none; stroke: var(--ink); stroke-width: 1.5; }
+svg.lm .tr-t { font: 700 14px var(--f-mono); text-anchor: middle; fill: var(--ink); }

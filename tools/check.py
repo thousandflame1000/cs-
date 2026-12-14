@@ -94,9 +94,10 @@ def main():
                 LF[m.group(1)] = set(re.findall(r"\{ ?id: '(\w+)'", fm.group(1))) if fm else None
                 LP[m.group(1)] = re.findall(r"name: '([^']+)'", pm.group(1)) if pm else []
     for k in pi:
-        ids = [x['id'] for x in ((G['kp'].get(k) or {}).get('items') or []) if x['t'] == 'lab']
+        # 同一個實驗、同一組參數放兩次才算重複（同一個實驗用不同參數示範兩件事是正常的）
+        ids = [x['id'] + ' ' + json.dumps(x.get('p'), sort_keys=True, ensure_ascii=False) for x in ((G['kp'].get(k) or {}).get('items') or []) if x['t'] == 'lab']
         for d in sorted({i for i in ids if ids.count(i) > 1}):
-            V['H6'].append(f'{k}：@玩 {d} 放了 {ids.count(d)} 次（多半是重複插入）')
+            V['H6'].append(f'{k}：@玩 {d.split(" ")[0]} 用同一組參數放了 {ids.count(d)} 次（多半是重複插入）')
         for x in ((G['kp'].get(k) or {}).get('items') or []):
             if x['t'] != 'lab':
                 continue

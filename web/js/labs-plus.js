@@ -1274,3 +1274,252 @@ Labs.reg({
     st.innerHTML = LM.W(W, by + 46, s, 'amat') + `<p class="lm-cap">上：100 次存取，一格一次　淡：L1 就命中　藍：去了 L2　橘：一路到記憶體　下：週期加起來（長度＝時間）</p>`;
   },
 });
+
+/* ============ 選擇問題：quickselect 和 median of medians（資結：ds-sort#5） ============ */
+Labs.reg({
+  id: 'select', title: '找第 i 小：切一刀，只走一邊', subject: 'ds', lessons: ['ds-sort'],
+  desc: 'quickselect：partition 後 pivot 排第 q；要找的比 q 小就只留左邊，比 q 大就只留右邊。median of medians：每 5 個一組挑 pivot，保證丟掉至少 3/10',
+  form: [{ id: 'mode', label: '做什麼', type: 'select', value: 'qs', options: [['qs', 'quickselect（pivot 取範圍最後一個）'], ['mom', 'median of medians 挑 pivot']] },
+    { id: 'a', label: '數列', value: '7 2 9 1 4', wide: true }, { id: 'i', label: '找第幾小', type: 'number', value: '2', size: 3 }],
+  presets: [{ name: '找第 2 小（上圖，pivot 4）', v: { mode: 'qs', a: '7 2 9 1 4', i: '2' } }, { name: '10 個找第 7 小（剛剛的選擇）', v: { mode: 'qs', a: '8 3 10 1 6 9 2 7 5 4', i: '7' } },
+    { name: '最壞：已經排好', v: { mode: 'qs', a: '1 2 3 4 5 6 7 8 9 10', i: '1' } }, { name: 'median of medians', v: { mode: 'mom', a: '12 3 25 8 17 1 22 14 6 19 10 23 4 16 9 21 2 13 24 7 18 11 5 20 15', i: '5' } }],
+  build(v) {
+    const a = nums(v.a), n = a.length, i = Math.floor(+v.i);
+    if (n < 2 || n > (v.mode === 'mom' ? 25 : 12)) throw new Error(v.mode === 'mom' ? '數列 5 到 25 個' : '數列 2 到 12 個');
+    if (new Set(a).size < n) throw new Error('數字不要重複（比較好看排第幾）'); if (!(i >= 1 && i <= n)) throw new Error(`找第 1 到 ${n} 小`);
+    const F = [];
+    if (v.mode === 'mom') {
+      const G = []; for (let s = 0; s < n; s += 5) G.push(a.slice(s, s + 5).sort((x, y) => x - y));
+      const med = G.map(g => g[Math.floor((g.length - 1) / 2)]), ms = med.slice().sort((x, y) => x - y), x = ms[Math.floor((ms.length - 1) / 2)];
+      const base = { mode: 'mom', G, med, x, n };
+      F.push(Object.assign({ k: 0, note: `${n} 個數，每 5 個一組，共 ${G.length} 組；每組自己排好（5 個排序是常數時間）。` }, base));
+      F.push(Object.assign({ k: 1, note: `每組中間那個是這組的中位數：${med.join('、')}。` }, base));
+      F.push(Object.assign({ k: 2, note: `遞迴找這 ${G.length} 個中位數的中位數（大小 n/5）：x = ${x}。用它當 pivot。` }, base));
+      const lo = G.filter((g, j) => med[j] <= x).reduce((s, g) => s + g.filter(y => y <= med[G.indexOf(g)]).length, 0), hi = G.filter((g, j) => med[j] >= x).reduce((s, g) => s + g.filter(y => y >= med[G.indexOf(g)]).length, 0);
+      F.push(Object.assign({ k: 3, lo, hi, note: `把各組照中位數由左到右排好（只是方便看）。中位數 ≤ ${x} 的組，上半（≤ 自己的中位數）一定 ≤ ${x}：藍色至少 ${lo} 個。同理虛線至少 ${hi} 個 ≥ ${x}。兩邊都至少約 3n/10。` }, base));
+      const L = a.filter(y => y < x).length, R = a.filter(y => y > x).length, q = L + 1;
+      F.push(Object.assign({ k: 4, lo, hi, end: true, note: `用 ${x} partition：左邊 ${L} 個、右邊 ${R} 個，都不超過 ${n} − ${Math.min(lo, hi)} = ${n - Math.min(lo, hi)}（約 7n/10）。${i === q ? `${x} 排第 ${q}，就是答案。` : i < q ? `第 ${i} 小在左邊，只遞迴左邊。` : `第 ${i} 小在右邊，只遞迴右邊找第 ${i - q} 小。`}所以 T(n) ≤ T(n/5) + T(7n/10) + O(n)。` }, base));
+      return F;
+    }
+    const A = a.slice(); let lo = 0, hi = n - 1, k = i, comps = 0;
+    const snap = (note, ex = {}) => F.push(Object.assign({ mode: 'qs', A: A.slice(), lo, hi, note }, ex));
+    snap(`找第 ${i} 小。像 quicksort 一樣切一刀，但只往答案在的那一邊繼續。`);
+    for (let guard = 0; guard < 20; guard++) {
+      if (lo === hi) { snap(`範圍只剩一個：${A[lo]}，就是第 ${i} 小。`, { p: lo, found: true }); break; }
+      const x = A[hi];
+      snap(`範圍 ${hi - lo + 1} 個（第 ${lo}～${hi} 格），pivot 取最後一個：${x}。`, { pv: hi });
+      let s = lo; for (let j = lo; j < hi; j++) if (A[j] <= x) { [A[s], A[j]] = [A[j], A[s]]; s++; } [A[s], A[hi]] = [A[hi], A[s]];
+      comps += hi - lo; const q = s - lo + 1;
+      snap(`partition 比了 ${hi - lo} 次：比 ${x} 小的 ${q - 1} 個放左邊、大的 ${hi - s} 個放右邊。${x} 在範圍裡排第 ${q}。`, { p: s, part: true, q });
+      if (k === q) { snap(`要找範圍裡的第 ${k} 小，剛好就是 ${x}：答案是 ${x}。`, { p: s, found: true }); break; }
+      if (k < q) { snap(`要找第 ${k} 小，${k} < ${q}：答案在左邊，${hi - s ? `右邊 ${hi - s} 個和 pivot 都丟掉` : '只丟掉 pivot'}。`, { p: s, keep: [lo, s - 1] }); hi = s - 1; }
+      else { snap(`要找第 ${k} 小，${k} > ${q}：答案在右邊，改找右邊的第 ${k} − ${q} = ${k - q} 小；${q - 1 ? `左邊 ${q - 1} 個和 pivot 丟掉` : '只丟掉 pivot'}。`, { p: s, keep: [s + 1, hi] }); k -= q; lo = s + 1; }
+    }
+    const nlg = Math.round(n * Math.log2(n));
+    F.push(Object.assign({ mode: 'qs', A: A.slice(), lo, hi, p: F[F.length - 1].p, found: true, end: true, note: `總共比了 ${comps} 次。${comps >= n * (n - 1) / 2 - 1e-9 && n > 3 ? `每次只少一個，是最壞的 n(n−1)/2 = ${n * (n - 1) / 2}：Θ(n²)。隨機挑 pivot 就很難一直這麼倒楣。` : `每輪只走一邊，期望 Θ(n)；排序要比約 n lg n ≈ ${nlg} 次。`}` }));
+    return F;
+  },
+  render(f, st) {
+    if (f.mode === 'mom') {
+      const G = f.G, c = 34, g = G.length, W = Math.max(360, g * (c + 10) + 40), x0 = (W - g * (c + 10)) / 2, mi = j => Math.floor((G[j].length - 1) / 2);
+      let s = '';
+      const ord = G.map((_, j) => j); if (f.k >= 3) ord.sort((p, q) => f.med[p] - f.med[q]);
+      ord.forEach((j, cx) => G[j].forEach((y, r) => {
+        const md = f.med[j], small = f.k >= 3 && md <= f.x && y <= md, big = f.k >= 3 && md >= f.x && y >= md;
+        const cls = f.k >= 2 && y === f.x ? 'on mid' : small ? 'on' : big ? 'rd' : f.k >= 1 && r === mi(j) ? 'on' : '';
+        s += `<g class="lm-cell ${cls}"><rect x="${x0 + cx * (c + 10)}" y="${10 + r * (c + 4)}" width="${c}" height="${c}" rx="5"/></g>` + LM.text(x0 + cx * (c + 10) + c / 2, 10 + r * (c + 4) + c / 2 + 5, y, 'mm-v');
+      }));
+      st.innerHTML = LM.W(W, 10 + 5 * (c + 4) + 6, s, 'matmul') + `<p class="lm-cap">直的一排是一組（上小下大）${f.k >= 3 ? '，各組照中位數左右排' : ''}　${f.k >= 3 ? '藍：一定 ≤ x　藍虛線：一定 ≥ x　綠：x' : f.k >= 2 ? '藍：各組中位數　綠：中位數的中位數 x' : f.k >= 1 ? '藍：各組中位數' : ''}</p>`;
+      return;
+    }
+    const keep = f.keep, cls = j => f.found && j === f.p ? 'on mid' : j === f.pv || (f.part && j === f.p) ? 'on' : (j < f.lo || j > f.hi) || (keep && (j < keep[0] || j > keep[1])) ? 'off' : '';
+    const lab = j => !f.part ? '' : j === f.p ? `第${f.q}` : j >= f.lo && j < f.p ? '小' : j > f.p && j <= f.hi ? '大' : '';
+    st.innerHTML = LF.cells(f.A, cls, { w: f.A.length > 8 ? 32 : 44, idx: true, lab }) + `<p class="lm-cap">藍：pivot　淡：已經丟掉的　綠：答案</p>`;
+  },
+});
+
+/* ============ TLB、頁表、cache 怎麼配合（計組：co-vm-coherence#1） ============
+   trace：一串虛擬位址逐個翻譯；藍＝這一步查到的那列、綠＝命中、紅＝缺頁。vipt：位元條對齊，看 index＋offset 有沒有超出頁內位移。 */
+Labs.reg({
+  id: 'tlb', title: '位址翻譯：先查 TLB，沒中查頁表，再查 cache', subject: 'co', lessons: ['co-vm-coherence'],
+  desc: '虛擬位址 = 虛擬頁號 ＋ 頁內位移。TLB 記最近的「頁號 → 頁框號」；沒中才查頁表；頁不在記憶體就缺頁。頁內位移翻譯前後不變，VIPT 就是靠這個',
+  form: [{ id: 'mode', label: '做什麼', type: 'select', value: 'trace', options: [['trace', '一串位址逐個翻譯'], ['vipt', 'VIPT：要幾路才不會有別名']] },
+    { id: 'va', label: '虛擬位址（16 進位，頁 4 KiB＝後 3 位是頁內位移）', value: '1A24 2F00 1A3C 3008 2F10 1A30', wide: true },
+    { id: 'pt', label: '頁表（頁號:頁框，- = 不在記憶體）', value: '1:5 2:7 3:-', wide: true }, { id: 'k', label: 'TLB 幾格', type: 'number', value: '2', size: 3 },
+    { id: 'cs', label: 'cache 大小 KiB', type: 'number', value: '32', size: 4 }, { id: 'w', label: '幾路', type: 'number', value: '4', size: 3 },
+    { id: 'ps', label: '頁大小 KiB', type: 'number', value: '4', size: 3 }, { id: 'bs', label: '每塊幾位元組', type: 'number', value: '64', size: 4 }],
+  presets: [{ name: 'TLB 中、沒中、缺頁', v: { mode: 'trace' } }, { name: 'TLB 太小一直被擠掉', v: { mode: 'trace', va: '1000 2000 3000 1000 2000 3000', pt: '1:5 2:7 3:4', k: '2' } },
+    { name: 'VIPT：32 KiB 要幾路（對答案）', v: { mode: 'vipt', cs: '32', w: '4', ps: '4', bs: '64' } }, { name: 'VIPT：例題 64 KiB、4 路、頁 8 KiB', v: { mode: 'vipt', cs: '64', w: '4', ps: '8', bs: '64' } }, { name: 'VIPT：剛好可以', v: { mode: 'vipt', cs: '32', w: '8', ps: '4', bs: '64' } }],
+  build(v) {
+    const lg = x => Math.log2(x), p2 = x => x > 0 && Number.isInteger(lg(x));
+    if (v.mode === 'vipt') {
+      const cs = +v.cs * 1024, w = +v.w, ps = +v.ps * 1024, bs = +v.bs;
+      if (![cs, w, ps, bs].every(p2)) throw new Error('四個數都要是 2 的次方');
+      if (w * bs > cs) throw new Error('路數 × 塊大小不能超過 cache 大小');
+      const o = lg(bs), s = lg(cs / w / bs), pg = lg(ps), need = o + s - pg, mw = Math.max(1, cs / ps);
+      const base = { mode: 'vipt', o, s, pg, A: Math.max(pg, o + s) + 5 };
+      const F = [Object.assign({ k: 0, note: `頁 ${v.ps} KiB = 2^${pg}：位址的後 ${pg} 位是頁內位移，翻譯前後一模一樣；前面是虛擬頁號，要查 TLB 才知道實體頁框。` }, base)];
+      F.push(Object.assign({ k: 1, note: `cache ${v.cs} KiB、${w} 路、每塊 ${bs} B：一路 ${v.cs}/${w} = ${cs / w / 1024} KiB，有 ${cs / w / bs} 組。offset ${o} 位、index ${s} 位，合起來 ${o + s} 位。` }, base));
+      F.push(Object.assign({ k: 2, end: true, bad: need > 0, note: need > 0 ? `index＋offset ${o + s} 位 > 頁內位移 ${pg} 位：index 借了虛擬頁號的 ${need} 位（紅）。同一個實體位址可能放進 2^${need} 個不同的組，會有別名。要改成至少 ${v.cs}/${v.ps} = ${mw} 路（或頁加大）。` : `index＋offset ${o + s} 位 ≤ 頁內位移 ${pg} 位：index 全在頁內位移裡，不用等 TLB 就能先選組，TLB 同時翻出頁框拿來比 tag。條件：cache 大小 / 路數 = ${cs / w / 1024} KiB ≤ 頁 ${v.ps} KiB。` }, base));
+      return F;
+    }
+    const va = (v.va || '').trim().split(/[\s,]+/).filter(Boolean).map(x => parseInt(x, 16));
+    if (!va.length || va.length > 12 || va.some(x => !(x >= 0 && x < 0x10000))) throw new Error('1 到 12 個位址，每個 0 到 FFFF');
+    const k = Math.floor(+v.k); if (!(k >= 1 && k <= 6)) throw new Error('TLB 1 到 6 格');
+    const PT = {}; for (const e of (v.pt || '').trim().split(/[\s,]+/).filter(Boolean)) { const m = e.match(/^([0-9a-f]+):(-|[0-9a-f]+)$/i); if (!m) throw new Error(`頁表寫成 頁號:頁框，看不懂「${e}」`); PT[parseInt(m[1], 16)] = m[2] === '-' ? null : parseInt(m[2], 16); }
+    const used = new Set(Object.values(PT).filter(x => x != null)); let nf = 1; const free = () => { while (used.has(nf)) nf++; used.add(nf); return nf; };
+    const hx = (x, n) => x.toString(16).toUpperCase().padStart(n, '0');
+    let tlb = [], cache = []; const C = 4, ct = { th: 0, tm: 0, pf: 0, ch: 0, cm: 0 }, F = [];
+    const snap = (o) => F.push(Object.assign({ mode: 'trace', tlb: tlb.map(x => x.slice()), pt: Object.assign({}, PT), cache: cache.slice(), ct: Object.assign({}, ct), k, C }, o));
+    snap({ note: `每個位址拆成：頁號（前面）＋ 頁內位移（後 3 個 16 進位數 = 12 位）。TLB 只有 ${k} 格，滿了換掉最久沒用的。` });
+    va.forEach((a, t) => {
+      const vpn = a >> 12, off = a & 0xfff, A = hx(a, 4), V = hx(vpn, 1), O = hx(off, 3);
+      const hit = tlb.findIndex(x => x[0] === vpn); let pfn, st, note;
+      if (hit >= 0) { pfn = tlb[hit][1]; tlb.push(tlb.splice(hit, 1)[0]); ct.th++; st = 'th'; note = `${A}：頁號 ${V}，TLB 有 → 頁框 ${hx(pfn, 1)}。不用查頁表。`; }
+      else if (PT[vpn] != null) { pfn = PT[vpn]; ct.tm++; st = 'tm'; note = `${A}：頁號 ${V}，TLB 沒有 → 查頁表（多讀一次記憶體）：頁框 ${hx(pfn, 1)}，填進 TLB。`; }
+      else { ct.tm++; ct.pf++; pfn = free(); st = 'pf'; note = `${A}：頁號 ${V}，TLB 沒有，頁表也說不在記憶體 → 缺頁（page fault）。OS 從磁碟載入到頁框 ${hx(pfn, 1)}，更新頁表、填 TLB。這頁剛進來，cache 裡不可能有它。`; }
+      const evict = st !== 'th' && tlb.length >= k ? tlb[0] : null;
+      if (st !== 'th') { if (evict) { tlb.shift(); note += `TLB 滿了，換掉頁號 ${hx(evict[0], 1)}。`; } tlb.push([vpn, pfn]); }
+      snap({ t, A, V, O, vpn, st, note, ev: evict && evict[0], pfOld: st === 'pf' });
+      if (st === 'pf') PT[vpn] = pfn;
+      const pa = (pfn << 12) | off, blk = pa >> 6, ci = cache.indexOf(blk), P = hx(pa, 4);
+      if (ci >= 0) { cache.splice(ci, 1); ct.ch++; } else { ct.cm++; if (cache.length >= C) cache.shift(); } cache.push(blk);
+      snap({ t, A, V, O, vpn, st, P, PF: hx(pfn, 1), blk, chit: ci >= 0, cs: true, end: t === va.length - 1,
+        note: `實體位址 = 頁框 ${hx(pfn, 1)} ＋ 同一個位移 ${O} = ${P}。用它查 cache（每塊 64 B，看第 ${hx(blk, 3)} 塊）：${ci >= 0 ? '命中' : st === 'pf' ? '沒中（剛缺頁，一定沒中）' : '沒中，去記憶體拿'}。` + (t === va.length - 1 ? `　共 ${va.length} 次：TLB 中 ${ct.th}、沒中 ${ct.tm}（其中缺頁 ${ct.pf}）；cache 中 ${ct.ch}。` + (ct.th === 0 && va.length > k ? `TLB 一次都沒中：用到的頁比 TLB 格子多，LRU 每次都剛好把下一個要用的擠掉。` : '') : '') });
+    });
+    return F;
+  },
+  render(f, st) {
+    if (f.mode === 'vipt') {
+      const A = f.A, u = Math.min(22, 270 / A), W = A * u + 100, x = b => 80 + (A - b) * u, bar = (y, parts) => parts.map(([hi, lo, lab, c]) => `<g class="lm-cell ${c}"><rect x="${x(hi)}" y="${y}" width="${(hi - lo) * u}" height="30" rx="4"/></g>` + LM.text((x(hi) + x(lo)) / 2, y + 20, lab, 'tl-b')).join('');
+      let s = LM.text(72, 30, '位址', 'tl-l', 'end') + bar(10, [[A, f.pg, '… 虛擬頁號', ''], [f.pg, 0, `頁內位移 ${f.pg} 位`, 'on mid']]);
+      if (f.k >= 1) { const t = f.o + f.s, ov = Math.max(0, t - f.pg); s += LM.text(72, 80, 'cache', 'tl-l', 'end') + bar(60, [[A, t, 'tag', ''], ...(ov && f.k >= 2 ? [[t, f.pg, '借', 'bad'], [f.pg, f.o, 'index', 'on']] : [[t, f.o, `index ${f.s}`, 'on']]), [f.o, 0, `off ${f.o}`, '']]); }
+      if (f.k >= 2) s += LM.line(x(f.pg), 4, x(f.pg), 98, 'tl-cut');
+      st.innerHTML = LM.W(W, 104, s, 'tlbv') + `<p class="lm-cap">綠：頁內位移（翻譯前後不變）　藍：cache index　紅：index 用到虛擬頁號</p>`;
+      return;
+    }
+    const hx = (x, n) => x.toString(16).toUpperCase().padStart(n, '0'), chip = (on, t, cls) => `<span class="wp-c${on ? ' ' + cls : ''}">${t}</span>`;
+    const tl = htmlTable(f.tlb.length ? f.tlb.map(([a, b]) => [hx(a, 1), hx(b, 1)]) : [['—', '—']], { head: ['頁號', '頁框'], cls: i => f.tlb[i] && f.tlb[i][0] === f.vpn && f.t != null ? (f.st === 'th' ? 'ok' : 'cur') : '' });
+    const keys = Object.keys(f.pt).map(Number).sort((a, b) => a - b);
+    const pt = htmlTable(keys.map(p => [hx(p, 1), f.pt[p] == null ? '不在' : hx(f.pt[p], 1)]), { head: ['頁號', '頁框'], cls: i => keys[i] === f.vpn && f.st !== 'th' && f.t != null ? (f.pfOld ? 'flt' : 'cur') : '' });
+    const ca = htmlTable(f.cache.length ? f.cache.map(b => [hx(b, 3)]) : [['—']], { head: ['塊'], cls: i => f.cs && f.cache[i] === f.blk ? (f.chit ? 'ok' : 'cur') : '' });
+    const addr = f.A ? `<p class="wp-op">虛擬 <b class="tl-v">${f.V}</b><b>${f.O}</b>${f.P ? `　→　實體 <b class="tl-v">${f.PF}</b><b>${f.O}</b>` : ''}</p>` : '';
+    const state = f.A ? `<div class="wp-ctr">${chip(f.st === 'th', 'TLB 中', 'ok')}${chip(f.st !== 'th', 'TLB 沒中', 'on')}${f.st !== 'th' ? chip(f.st === 'tm', '頁表有', 'on') + chip(f.st === 'pf', '缺頁', 'tl-bad') : ''}${f.cs ? chip(true, f.chit ? 'cache 中' : 'cache 沒中', f.chit ? 'ok' : 'on') : ''}</div>` : '';
+    st.innerHTML = addr + state + `<div class="wp-wrap tl-wrap"><div class="wp-side"><div class="wp-h">TLB<small>${f.k} 格</small></div><div class="lf-tight">${tl}</div></div><div class="wp-side"><div class="wp-h">頁表<small>在記憶體裡</small></div><div class="lf-tight">${pt}</div></div><div class="wp-side"><div class="wp-h">cache<small>最近 ${f.C} 塊</small></div><div class="lf-tight">${ca}</div></div></div>`
+      + `<div class="wp-ctr">${chip(false, `TLB 中 <b>${f.ct.th}</b>`)}${chip(false, `TLB 沒中 <b>${f.ct.tm}</b>`)}${chip(false, `缺頁 <b>${f.ct.pf}</b>`)}${chip(false, `cache 中 <b>${f.ct.ch}</b>`)}</div>`;
+  },
+});
+
+/* ============ 最長遞增子序列（演算法：al-dp#5） ============
+   dp：L[i]＝以第 i 個結尾的 LIS 長度；藍＝現在算的 i，藍虛線＝接在它後面的那個 j，淡＝比 a_i 大、接不上的。綠＝最後往回走出來的 LIS。
+   tail：tail[k]＝長度 k+1 的遞增子序列最小的結尾；每個數二分搜尋換掉第一個 ≥ 它的。 */
+Labs.reg({
+  id: 'lis', title: '最長遞增子序列：以誰結尾、最小的尾巴', subject: 'al', lessons: ['al-dp'],
+  desc: 'O(n²)：L[i] = 1 + 前面比 a_i 小的 L 最大值，記住從哪來，最後往回走。O(n lg n)：tail 陣列遞增，二分搜尋換掉第一個 ≥ x 的；長度對，但 tail 本身不一定是子序列',
+  form: [{ id: 'mode', label: '做法', type: 'select', value: 'dp', options: [['dp', 'O(n²)：L[i] 以第 i 個結尾'], ['tail', 'O(n lg n)：tail 陣列 + 二分搜尋']] },
+    { id: 'a', label: '數列', value: '3 1 4 1 5 9 2 6', wide: true }],
+  presets: [{ name: 'O(n²)：課本的例子', v: { mode: 'dp', a: '3 1 4 1 5 9 2 6' } }, { name: 'O(n²)：填空那題（對答案）', v: { mode: 'dp', a: '5 2 8 6 3 6 9' } },
+    { name: 'tail：課本的例子', v: { mode: 'tail', a: '3 1 4 1 5 9 2 6' } }, { name: 'tail：例題', v: { mode: 'tail', a: '10 9 2 5 3 7 101 18' } }],
+  build(v) {
+    const a = nums(v.a), n = a.length;
+    if (n < 2 || n > 12) throw new Error('數列 2 到 12 個');
+    const F = [];
+    if (v.mode === 'tail') {
+      const tail = [], ti = [], prev = Array(n).fill(-1);
+      F.push({ mode: 'tail', a, tail: [], note: `tail[k] 記「長度 k+1 的遞增子序列，結尾最小可以是多少」。結尾越小，後面越容易接。tail 一定由小到大。` });
+      a.forEach((x, i) => {
+        let lo = 0, hi = tail.length; while (lo < hi) { const m = (lo + hi) >> 1; if (tail[m] >= x) hi = m; else lo = m + 1; }
+        const app = lo === tail.length, old = tail[lo]; tail[lo] = x; ti[lo] = i; prev[i] = lo ? ti[lo - 1] : -1;
+        F.push({ mode: 'tail', a, tail: tail.slice(), cur: i, pos: lo, app, note: `讀 ${x}：` + (app ? (tail.length === 1 ? `tail 是空的，放進去。` : `比 tail 全部都大，接在最後：長度 ${tail.length} 的遞增子序列出現了。`) : old === x ? `二分搜尋：第一個 ≥ ${x} 的是 tail[${lo}] = ${old}，一樣大，沒變。` : `二分搜尋：第一個 ≥ ${x} 的是 tail[${lo}] = ${old}，換成 ${x}（長度 ${lo + 1} 的結尾變更小）。`) });
+      });
+      const path = []; for (let i = ti[tail.length - 1]; i >= 0; i = prev[i]) path.unshift(i);
+      const valid = tail.every((x, k) => x === a[path[k]]);
+      F.push({ mode: 'tail', a, tail: tail.slice(), path, end: true, note: `tail 長度 ${tail.length}，LIS 長度就是 ${tail.length}。` + (valid ? `這次 tail [${tail.join(', ')}] 剛好也是一個真的子序列。` : `但 tail [${tail.join(', ')}] 不是真的子序列（順序不對）。要拿到真的 LIS，每個數記「放進去時，前一格是誰」，往回走：${path.map(i => a[i]).join(', ')}（綠）。`) });
+      return F;
+    }
+    const L = Array(n).fill(null), P = Array(n).fill(-1);
+    F.push({ mode: 'dp', a, L: L.slice(), P: P.slice(), note: `L[i] = 以第 i 個結尾的最長遞增子序列長度。往前看所有比 a[i] 小的，挑 L 最大的接上去，再加 1。` });
+    for (let i = 0; i < n; i++) {
+      let b = -1; for (let j = 0; j < i; j++) if (a[j] < a[i] && (b < 0 || L[j] > L[b])) b = j;
+      L[i] = b < 0 ? 1 : L[b] + 1; P[i] = b;
+      const cand = [...Array(i).keys()].filter(j => a[j] < a[i]);
+      F.push({ mode: 'dp', a, L: L.slice(), P: P.slice(), cur: i, best: b, note: `第 ${i} 個 ${a[i]}：` + (b < 0 ? (i ? `前面沒有比 ${a[i]} 小的（淡掉的都接不上），L[${i}] = 1。` : `只有自己，L[0] = 1。`) : `前面比 ${a[i]} 小的有 ${cand.map(j => a[j]).join('、')}，L 最大的是 ${a[b]}（L = ${L[b]}），接在它後面：L[${i}] = ${L[b]} + 1 = ${L[i]}。`) });
+    }
+    let m = 0; L.forEach((x, i) => { if (x > L[m]) m = i; });
+    const path = []; for (let i = m; i >= 0; i = P[i]) path.unshift(i);
+    F.push({ mode: 'dp', a, L: L.slice(), P: P.slice(), path, end: true, note: `答案是 L 的最大值 ${L[m]}（在第 ${m} 個）。從那格順著「從哪來」往回走：${path.map(i => a[i]).join(', ')}。比了約 n²/2 次；換 tail 做法只要 O(n lg n)。` });
+    return F;
+  },
+  render(f, st) {
+    const n = f.a.length, w = Math.min(46, Math.floor(330 / n)), X = i => 10 + i * w + (w - 6) / 2, on = new Set(f.path || []);
+    if (f.mode === 'tail') {
+      const top = LF.cells(f.a, i => on.has(i) ? 'on mid' : i === f.cur ? 'on' : f.cur != null && i > f.cur ? 'off' : '', { w, idx: true });
+      const tl = f.tail.length ? LF.cells(f.tail, k => k === f.pos ? 'on' : f.end && f.tail[k] !== f.a[f.path[k]] ? 'bad' : '', { w, lab: k => `長 ${k + 1}` }) : '<p class="lm-cap">tail：空</p>';
+      st.innerHTML = `<div class="wp-h">數列</div>${top}<div class="wp-h">tail</div>${tl}<p class="lm-cap">藍：這一步讀的數、tail 裡被換掉或新接上的那格　綠：真的 LIS　紅：tail 裡跟真的 LIS 不一樣的</p>`;
+      return;
+    }
+    let s = '';
+    const y = 60, done = i => f.L[i] != null;
+    if (f.cur != null && f.best >= 0) { const x1 = X(f.best), x2 = X(f.cur), h = Math.min(46, 14 + (x2 - x1) / 5); s += `<path class="lis-arc" d="M${x1} ${y - 2} C ${x1} ${y - 2 - h}, ${x2} ${y - 2 - h}, ${x2} ${y - 4}" ${LP.me('lis', 'ps-on')}/>`; }
+    if (f.path) for (let k = 1; k < f.path.length; k++) { const x1 = X(f.path[k - 1]), x2 = X(f.path[k]), h = Math.min(46, 14 + (x2 - x1) / 5); s += `<path class="lis-arc good" d="M${x1} ${y - 2} C ${x1} ${y - 2 - h}, ${x2} ${y - 2 - h}, ${x2} ${y - 4}" ${LP.me('lis', 'good')}/>`; }
+    f.a.forEach((v, i) => {
+      const c = on.has(i) ? 'on mid' : i === f.cur ? 'on' : i === f.best ? 'rd' : f.cur != null && i < f.cur && f.a[i] >= f.a[f.cur] ? 'off' : '';
+      s += `<g class="lm-cell ${c}"><rect x="${10 + i * w}" y="${y}" width="${w - 6}" height="40" rx="6"/><text class="v" x="${X(i)}" y="${y + 27}" style="font-size:16px">${v}</text></g>`;
+      s += LM.text(X(i), y + 58, done(i) ? f.L[i] : '', 'lis-L') + LM.text(X(i), y + 76, i, 'am');
+    });
+    s = LP.mk('lis') + LM.text(4, y + 58, 'L', 'lis-k', 'start') + s;
+    st.innerHTML = LM.W(n * w + 20, y + 86, s) + `<p class="lm-cap">藍：現在算的　藍虛線：接在它後面的那個　淡：比它大、接不上　綠：往回走出來的 LIS</p>`;
+  },
+});
+
+/* ============ Trie（資結：ds-btree#4） ============
+   兩圈＝這裡是一個字的結尾（不一定是葉子）。藍＝這一步走過的路、藍虛線＝這一步新長出來的節點、綠＝查到、紅＝走不下去。 */
+Labs.reg({
+  id: 'trie', title: 'Trie：一個字母走一步', subject: 'ds', lessons: ['ds-btree'],
+  desc: '一個字母一個字母往下長，共用開頭就共用路。查長度 m 的字只走 m 步，跟存了幾個字無關；走到前綴那個節點，下面整棵就是所有候選',
+  form: [{ id: 'w', label: '要放的字（空白分隔，最多 8 個）', value: 'cat car dog', wide: true }, { id: 'q', label: '查詢（ten＝整個字，te*＝前綴）', value: 'ca* cow', wide: true }],
+  presets: [{ name: 'cat、car、dog（上圖）', v: { w: 'cat car dog', q: 'ca* cow' } }, { name: 'to、tea、ten、in（對答案）', v: { w: 'to tea ten in', q: 'te* te' } },
+    { name: 'car、cat、cart、dog（剛剛的寫題）', v: { w: 'car cat cart dog', q: 'car ca*' } }, { name: 'banana 的所有後綴', v: { w: 'banana anana nana ana na a', q: 'nan* nab*' } }],
+  build(v) {
+    const W = (v.w || '').trim().toLowerCase().split(/[\s,]+/).filter(Boolean), Q = (v.q || '').trim().toLowerCase().split(/[\s,]+/).filter(Boolean);
+    if (!W.length || W.length > 8 || W.some(x => !/^[a-z]{1,7}$/.test(x))) throw new Error('1 到 8 個字，每個 1 到 7 個小寫英文字母');
+    if (Q.length > 4 || Q.some(x => !/^[a-z]{1,7}\*?$/.test(x))) throw new Error('查詢最多 4 個，像 ten 或 te*');
+    const N = [{ id: 0, ch: '根', kids: [], par: -1, born: -1, end: Infinity }];
+    const kid = (u, c) => N[u].kids.map(k => N[k]).find(x => x.ch === c);
+    const ins = W.map((w, t) => { let u = 0; const path = [0], fresh = []; for (const c of w) { let x = kid(u, c); if (!x) { x = { id: N.length, ch: c, kids: [], par: u, born: t, end: Infinity }; N.push(x); N[u].kids.push(x.id); N[u].kids.sort((a, b) => N[a].ch < N[b].ch ? -1 : 1); fresh.push(x.id); } u = x.id; path.push(u); } const dup = N[u].end <= t; N[u].end = Math.min(N[u].end, t); return { path, fresh, dup }; });
+    const F = [], cnt = t => N.filter(x => x.born <= t).length;
+    F.push({ N, t: -1, note: `從只有一個根開始。每個字一個字母一個字母往下走：有這個孩子就走過去，沒有就長一個新的。` });
+    ins.forEach((r, t) => F.push({ N, t, path: r.path, fresh: r.fresh, note: `放 ${W[t]}：` + (r.fresh.length ? (r.fresh.length < W[t].length ? `前 ${W[t].length - r.fresh.length} 個字母的路已經有了，共用；新長 ${r.fresh.length} 個節點。` : `沒有共用的開頭，新長 ${r.fresh.length} 個節點。`) : `路全部都有了，只要在最後那個節點做結尾記號（兩圈）。`) + `現在連根共 ${cnt(t)} 個節点。`.replace('節点', '節點') }));
+    const T = W.length - 1, words = u => { const out = [], go = (x, s) => { if (N[x].end <= T) out.push(s); N[x].kids.forEach(k => go(k, s + N[k].ch)); }; go(u, W.length ? '' : ''); return out; };
+    for (const q of Q) {
+      const pre = q.endsWith('*'), s = pre ? q.slice(0, -1) : q; let u = 0; const path = [0]; let miss = -1;
+      for (let i = 0; i < s.length; i++) { const x = kid(u, s[i]); if (!x) { miss = i; break; } u = x.id; path.push(u); }
+      if (miss >= 0) { F.push({ N, t: T, path, bad: u, note: `查 ${q}：走了 ${miss} 步到「${s.slice(0, miss) || '根'}」，沒有 ${s[miss]} 這個孩子 → ${pre ? '沒有字用這個開頭' : '不在'}。最多只走 ${s.length} 步，跟存了幾個字無關。` }); continue; }
+      if (!pre) { const ok = N[u].end <= T; F.push({ N, t: T, path, hit: ok ? u : -1, bad: ok ? -1 : u, note: `查 ${q}：走 ${s.length} 步到了，` + (ok ? `這個節點有結尾記號 → 在。` : `但這個節點沒有結尾記號 → ${q} 不是存進去的字（只是別的字的開頭）。`) }); continue; }
+      const sub = []; (function go(x) { sub.push(x); N[x].kids.forEach(go); })(u);
+      const ws = words(u).map(t => s + t);
+      F.push({ N, t: T, path, sub, note: `查開頭是 ${s} 的字：走 ${s.length} 步到這個節點，下面整棵子樹（綠）就是答案：${ws.join('、')}。雜湊表只能一個一個試。` });
+    }
+    // Patricia：只有一個孩子、又不是結尾的節點，跟孩子併成一條
+    const C = [], mk = (x, lab, par) => { const id = C.length; C.push({ id, ch: lab, kids: [], par, end: N[x].end <= T ? 0 : Infinity, born: -1 }); return id; };
+    (function go(x, cid) { for (const k of N[x].kids) { let y = k, lab = N[k].ch; while (N[y].kids.length === 1 && !(N[y].end <= T)) { y = N[y].kids[0]; lab += N[y].ch; } const nid = mk(y, lab, cid); C[cid].kids.push(nid); go(y, nid); } })(0, mk(0, '根', -1));
+    F.push({ N: C, t: T, end: true, wide: true, note: `壓縮成 Patricia：只有一個孩子、又不是結尾的節點，跟孩子併成一條邊（存一段字串）。節點從 ${cnt(T)} 個變 ${C.length} 個。` });
+    return F;
+  },
+  render(f, st) {
+    const N = f.N, live = x => x.born <= f.t, L = {}, lw = x => Math.max(26, 9 * x.ch.length + 12);
+    let leaf = 0; const dy = 46, sx = 44;
+    (function lay(u, d) { const ks = N[u].kids.filter(k => live(N[k])); if (!ks.length) { const un = Math.max(1, (lw(N[u]) + 14) / sx); L[u] = { x: leaf + (un - 1) / 2, y: d }; leaf += un; return; } ks.forEach(k => lay(k, d + 1)); L[u] = { x: (L[ks[0]].x + L[ks[ks.length - 1]].x) / 2, y: d }; })(0, 0);
+    const X = u => 30 + L[u].x * sx, Y = u => 22 + L[u].y * dy, ps = new Set(f.path || []), fr = new Set(f.fresh || []), sb = new Set(f.sub || []);
+    let e = '', s = '', maxD = 0;
+    N.forEach(x => { if (!live(x) || x.par < 0) return; const on = ps.has(x.id) && ps.has(x.par), g = sb.has(x.id) && sb.has(x.par) || (on && f.hit === x.id); e += LM.line(X(x.par), Y(x.par), X(x.id), Y(x.id), 'tr-e' + (g || (on && sb.has(x.id)) ? ' good' : on ? ' on' : '')); });
+    N.forEach(x => {
+      if (!live(x)) return; maxD = Math.max(maxD, L[x.id].y);
+      const c = x.id === f.bad ? 'bad' : sb.has(x.id) || x.id === f.hit ? 'on mid' : fr.has(x.id) ? 'rd' : ps.has(x.id) ? 'on' : '', w = lw(x), en = x.end <= f.t;
+      if (en) s += `<rect class="tr-ring" x="${X(x.id) - w / 2 - 4}" y="${Y(x.id) - 17}" width="${w + 8}" height="34" rx="11"/>`;
+      s += `<g class="lm-cell ${c}"><rect x="${X(x.id) - w / 2}" y="${Y(x.id) - 13}" width="${w}" height="26" rx="8"/></g>` + LM.text(X(x.id), Y(x.id) + 5, x.ch, 'tr-t');
+    });
+    const Wd = 60 + (leaf - 1) * sx;
+    st.innerHTML = LM.W(Math.max(200, Wd), 44 + maxD * dy, e + s) + `<p class="lm-cap">兩圈：字的結尾　藍：走過的路　藍虛線：新長的　綠：查到　紅：走不下去</p>`;
+  },
+});
