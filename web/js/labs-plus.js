@@ -3521,3 +3521,78 @@ Labs.reg({
       + `<p class="lm-cap">藍：這個週期發生　<span class="sb-w">橘</span>：卡住的原因　…：還在算</p>`;
   },
 });
+
+/* ============ 陣列走訪順序與缺頁（作業系統：os-vm#4） ============ */
+const AW = {
+  // LRU：fr 由舊到新；回傳每次存取的結果，或只算缺頁數
+  run(n, order, k, pg, keep = true) {
+    const fr = [], out = []; let faults = 0;
+    for (let a = 0; a < n; a++) for (let b = 0; b < n; b++) {
+      const [i, j] = order === 'row' ? [a, b] : [b, a], p = Math.floor((i * n + j) / pg), at = fr.indexOf(p);
+      let ev = null;
+      if (at >= 0) fr.splice(at, 1); else { faults++; if (fr.length >= k) ev = fr.shift(); }
+      fr.push(p);
+      if (keep) out.push({ i, j, p, f: at < 0, ev, fr: fr.slice(), faults });
+    }
+    return keep ? out : faults;
+  },
+};
+Labs.reg({
+  id: 'arrwalk', title: '陣列走訪順序：缺頁差多少', subject: 'os', lessons: ['os-vm'],
+  desc: 'C 的二維陣列按列擺放。照擺放的順序掃，一頁用完才換下一頁；反過來掃，每次都跳到別的頁',
+  form: [
+    { id: 'n', label: '陣列大小 n×n', type: 'select', value: '8', options: [['4', '4×4'], ['6', '6×6'], ['8', '8×8'], ['10', '10×10']] },
+    { id: 'order', label: '走訪順序', type: 'select', value: 'row', options: [['row', '外層 i、內層 j（按列）'], ['col', '外層 j、內層 i（按欄）']] },
+    { id: 'k', label: '頁框數', value: '1', size: 4 },
+    { id: 'rpp', label: '一頁放多少', type: 'select', value: '1', options: [['1', '一頁一列'], ['2', '一頁兩列'], ['0.5', '一頁半列']] },
+  ],
+  presets: [
+    { name: '按列掃（C 的順序）', v: { n: '8', order: 'row', k: '1', rpp: '1' } },
+    { name: '按欄掃', v: { n: '8', order: 'col', k: '1', rpp: '1' } },
+    { name: '按欄掃、頁框夠 8 個', v: { n: '8', order: 'col', k: '8', rpp: '1' } },
+    { name: '按欄掃、一頁兩列', v: { n: '8', order: 'col', k: '1', rpp: '2' } },
+  ],
+  build(v) {
+    const n = +v.n, k = parseInt(v.k, 10), rpp = +v.rpp, pg = n * rpp;
+    if (![4, 6, 8, 10].includes(n)) throw new Error('n 只能 4、6、8、10');
+    if (!(k >= 1 && k <= 20)) throw new Error('頁框數 1～20');
+    if (![1, 2, 0.5].includes(rpp)) throw new Error('一頁一列、兩列或半列');
+    const R = AW.run(n, v.order, k, pg), pages = n * n / pg, F = [];
+    const pname = p => rpp === 1 ? `第 ${p} 頁（第 ${p} 列）` : rpp === 2 ? `第 ${p} 頁（第 ${2 * p}、${2 * p + 1} 列）` : `第 ${p} 頁（第 ${Math.floor(p / 2)} 列的${p % 2 ? '後' : '前'}半）`;
+    const loop = v.order === 'row' ? 'for i { for j { a[i][j] } }' : 'for j { for i { a[i][j] } }';
+    const base = { n, pg, k, order: v.order };
+    F.push({ ...base, t: -1, R, note: `${loop}。陣列共 ${pages} 頁，只有 ${k} 個頁框（LRU）。一開始記憶體是空的。`, tag: '開始' });
+    R.forEach((r, t) => F.push({ ...base, t, R, tag: `缺頁 ${r.faults}`,
+      note: `讀 a[${r.i}][${r.j}]：在${pname(r.p)}。${r.f ? `不在記憶體 → 缺頁${r.ev != null ? `，換掉第 ${r.ev} 頁` : ''}` : '已經在記憶體 → 命中'}。到現在 ${t + 1} 次存取、缺頁 ${r.faults} 次。` }));
+    const tot = R[R.length - 1].faults, big = AW.run(128, v.order, k, 128 * rpp, false);
+    F.push({ ...base, t: R.length - 1, R, done: true, tag: `缺頁 ${tot} / ${n * n}`,
+      note: `${n}×${n} 共 ${n * n} 次存取，缺頁 ${tot} 次${tot === pages ? '：每頁只缺一次，最少了' : tot === n * n ? '：每次都缺頁' : ''}。放大到 128×128（每頁 ${128 * rpp} 個 int、${k} 個頁框）：缺頁 ${big.toLocaleString('en-US')} 次${tot < n * n && big === 128 * 128 ? `。128×128 有 ${128 / rpp} 頁，${k} 個頁框又裝不下了` : ''}。` });
+    return F;
+  },
+  render(f, st) {
+    const { n, pg, R, t } = f, cs = Math.min(26, Math.floor(184 / n)), sc = Math.max(7, Math.floor(84 / n)), L = 18, T = 18;
+    const gx = L, sx = L + n * cs + 26, W = sx + n * (sc + 1) + 4, H = T + Math.max(n * cs, n * (sc + 1)) + 6;
+    const cur = t >= 0 ? R[t] : null, res = new Set(cur ? cur.fr : []), seen = new Set(R.slice(0, t + 1).map(r => r.i * n + r.j));
+    let b = '';
+    for (let i = 0; i < n; i++) {
+      b += LM.text(gx - 6, T + i * cs + cs / 2 + 4, i, 'aw-ix', 'end');
+      for (let j = 0; j < n; j++) {
+        const id = i * n + j, p = Math.floor(id / pg), here = cur && cur.i === i && cur.j === j;
+        const c = ['aw-c', res.has(p) ? 'res' : '', here ? 'cur' : '', here && !f.done ? (cur.f ? 'f' : 'h') : ''].join(' ');
+        b += `<rect class="${c}" x="${gx + j * cs}" y="${T + i * cs}" width="${cs - 1}" height="${cs - 1}" rx="2"/>`;
+        if (seen.has(id) && !here) b += `<circle class="aw-dot" cx="${gx + j * cs + cs / 2 - .5}" cy="${T + i * cs + cs / 2 - .5}" r="2"/>`;
+      }
+    }
+    for (let j = 0; j < n; j++) b += LM.text(gx + j * cs + cs / 2, T - 5, j, 'aw-ix');
+    R.forEach((r, s) => {
+      const row = Math.floor(s / n), col = s % n;
+      b += `<rect class="aw-s ${s <= t ? (r.f ? 'f' : 'h') : ''} ${s === t && !f.done ? 'now' : ''}" x="${sx + col * (sc + 1)}" y="${T + row * (sc + 1)}" width="${sc}" height="${sc}" rx="1.5"/>`;
+    });
+    b += LM.text(sx + n * (sc + 1) / 2, T - 5, '每次存取', 'aw-ix');
+    const fr = cur ? cur.fr : [];
+    st.innerHTML = LM.W(W, H, b, 'aw')
+      + `<p class="lm-cap">頁框${f.k > 1 ? '（左舊右新）' : ''}：${fr.length ? fr.map(p => `<b class="aw-fr">頁 ${p}</b>`).join(' ') : '空'}</p>`
+      + `<p class="lm-cap">缺頁 <b>${cur ? cur.faults : 0}</b>／存取 <b>${t + 1}</b></p>`
+      + `<p class="lm-cap">淺藍：在記憶體的頁　藍：這次讀的　右圖一排＝外層一輪<span class="aw-k f"></span>缺頁<span class="aw-k h"></span>命中</p>`;
+  },
+});

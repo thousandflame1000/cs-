@@ -2577,3 +2577,20 @@ svg.lm .sh-p { font: 11px var(--f-mono); fill: var(--ink-2); text-anchor: middle
 .sb-n { display: inline-block; min-width: 1.3em; color: var(--ink-2); }
 .sb-w { color: var(--warn); font-weight: 600; }
 .sb-run { color: var(--ink-2); }
+
+/* 陣列走訪：淺藍＝在記憶體的頁、藍＝這次讀的格子；紅＝缺頁、綠＝命中 */
+.aw .aw-c { fill: var(--surface); stroke: var(--line); stroke-width: 1; }
+.aw .aw-c.res { fill: color-mix(in srgb, var(--accent) 16%, var(--surface)); }
+.aw .aw-c.cur { fill: var(--accent); }
+.aw .aw-c.cur.f { stroke: var(--bad); stroke-width: 2.5; }
+.aw .aw-c.cur.h { stroke: var(--good); stroke-width: 2.5; }
+.aw .aw-dot { fill: var(--ink-2); opacity: .55; }
+.aw .aw-ix { font-size: 10px; fill: var(--ink-2); }
+.aw .aw-s { fill: none; stroke: var(--line); stroke-width: 1; }
+.aw .aw-s.f { fill: var(--bad); stroke: none; }
+.aw .aw-s.h { fill: var(--good); stroke: none; }
+.aw .aw-s.now { stroke: var(--ink); stroke-width: 1.5; }
+.aw-fr { display: inline-block; padding: 0 6px; border-radius: 4px; background: color-mix(in srgb, var(--accent) 16%, var(--surface)); font-weight: 600; }
+.aw-k { display: inline-block; width: 9px; height: 9px; border-radius: 2px; margin: 0 3px 0 6px; vertical-align: -1px; }
+.aw-k.f { background: var(--bad); }
+.aw-k.h { background: var(--good); }
