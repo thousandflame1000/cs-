@@ -460,8 +460,9 @@ Labs.reg({
       if (c === 'f') { const r = find(A); snap(`Find(${A}) → 根 ${r.root}${v.pc && r.path.length > 1 ? `；路徑上 ${r.path.join(',')} 直接接到根（path compression）` : ''}`, [A, r.root]); }
       else { const ra = find(A).root, rb = find(B).root; if (ra === rb) { snap(`${A}、${B} 已在同一集合`); continue; }
         let x = ra, y = rb; if (v.rank && rk[x] < rk[y]) [x, y] = [y, x];
-        p[y] = x; if (v.rank && rk[x] === rk[y]) rk[x]++;
-        snap(`Union(${A},${B})：根 ${y} 接到根 ${x} 底下${v.rank ? `（rank ${rk[y]} 接到 rank ${rk[x]}）` : ''}`, [x, y]); }
+        const tie = rk[x] === rk[y], r0 = rk[x];
+        p[y] = x; if (v.rank && tie) rk[x]++;
+        snap(`Union(${A},${B})：根 ${y} 接到根 ${x} 底下${v.rank ? (tie ? `（rank 一樣都是 ${r0}，根 ${x} 的 rank 變 ${r0 + 1}）` : `（rank ${rk[y]} 接到 rank ${rk[x]}）`) : ''}`, [x, y]); }
     }
     return F;
   },
@@ -562,6 +563,26 @@ const GraphSim = {
         for (const { v, e } of A[u]) { indeg[v]--; es.set(e, 'tree'); if (vs[v] !== 'black') lab[v] = 'in' + indeg[v]; if (indeg[v] === 0) { Q.push(v); Q.sort(); } }
         snap(`輸出 ${u}，順序：${order.join(' → ')}`, { q: Q.slice() }); }
       snap(order.length === V.length ? `拓撲排序：${order.join(' → ')}` : '有點始終入度 > 0 → 圖中有環，不是 DAG');
+    } else if (alg === 'dagsp') {
+      const indeg = Object.fromEntries(V.map(v => [v, 0])); for (const e of G.E) indeg[e.v]++;
+      const Q = V.filter(v => indeg[v] === 0).sort(), order = [];
+      while (Q.length) { const u = Q.shift(); order.push(u); for (const { v } of A[u]) if (--indeg[v] === 0) { Q.push(v); Q.sort(); } }
+      if (!G.directed || order.length !== V.length) snap('有環（或不是有向圖），不是 DAG，不能用這個方法');
+      else {
+        V.forEach(v => lab[v] = inf); lab[s] = 0; const pi = {};
+        snap(`先排出拓撲順序 ${order.join(' → ')}。d[${s}] = 0，其餘 ∞。照這個順序，每個點把出去的邊各鬆弛一次。`);
+        for (const u of order) {
+          vs[u] = 'black';
+          if (lab[u] === inf) { snap(`輪到 ${u}：d = ∞（從 ${s} 走不到），跳過`); continue; }
+          const parts = [];
+          for (const { v, w, e } of A[u]) {
+            if (lab[v] === inf || lab[u] + w < lab[v]) { const old = lab[v]; lab[v] = lab[u] + w; if (pi[v]) es.set(pi[v], 'dim'); pi[v] = e; es.set(e, 'tree'); if (vs[v] !== 'black') vs[v] = 'gray'; parts.push(`(${u},${v})：${old} → ${lab[v]}`); }
+            else { if (!es.has(e)) es.set(e, 'dim'); parts.push(`(${u},${v})：${lab[u] + w} ≥ ${lab[v]}，不更新`); }
+          }
+          snap(`輪到 ${u}（d = ${lab[u]}，前面的點都排完了，它的 d 不會再變）：${parts.length ? parts.join('；') : '沒有出去的邊'}`);
+        }
+        snap(`完成：每條邊只鬆弛一次，O(V + E)；有負邊也沒關係。${V.map(v => `${v} = ${lab[v]}`).join('、')}`);
+      }
     } else if (alg === 'floyd') {
       const n = V.length, I = Object.fromEntries(V.map((v, i) => [v, i]));
       const d = Array.from({ length: n }, (_, i) => Array.from({ length: n }, (_, j) => i === j ? 0 : Infinity));
@@ -611,7 +632,7 @@ const GraphSim = {
 };
 Labs.reg({
   id: 'graph', title: '圖演算法', subject: 'al', lessons: ['ds-graph', 'al-sp', 'al-mst-flow'], desc: 'BFS、DFS（d/f 時間與邊分類）、Dijkstra、Bellman-Ford、Floyd-Warshall、Prim、Kruskal、拓撲排序',
-  form: [{ id: 'alg', label: '演算法', type: 'select', value: 'dijkstra', options: [['bfs', 'BFS'], ['dfs', 'DFS（邊分類）'], ['dijkstra', 'Dijkstra'], ['bellman', 'Bellman-Ford'], ['floyd', 'Floyd-Warshall'], ['prim', 'Prim'], ['kruskal', 'Kruskal'], ['topo', '拓撲排序（Kahn）']] },
+  form: [{ id: 'alg', label: '演算法', type: 'select', value: 'dijkstra', options: [['bfs', 'BFS'], ['dfs', 'DFS（邊分類）'], ['dijkstra', 'Dijkstra'], ['bellman', 'Bellman-Ford'], ['floyd', 'Floyd-Warshall'], ['prim', 'Prim'], ['kruskal', 'Kruskal'], ['topo', '拓撲排序（Kahn）'], ['dagsp', 'DAG 最短路徑（拓撲順序鬆弛）']] },
     { id: 'src', label: '起點', value: 's', size: 4 }, { id: 'dir', label: '有向圖', type: 'check', value: true },
     { id: 'edges', label: '邊（u v w，一行一條）', type: 'area', rows: 5, value: 's t 10\ns y 5\nt x 1\nt y 2\ny t 3\ny x 9\ny z 2\nx z 4\nz x 6\nz s 7', wide: true }],
   presets: [

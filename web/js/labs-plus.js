@@ -858,7 +858,7 @@ Labs.reg({
     } else if (mode === 'half') {
       F.push({ mode, n, k: 0, note: '一個 2 × 1 的長方形，面積是 2。一塊一塊放：1、½、¼……' });
       for (let k = 1; k <= n; k++) { const s = 2 - 2 ** (1 - k); const q = k === 1 ? '1' : `1/${2 ** (k - 1)}`; F.push({ mode, n, k, note: `放 ${q}：剛好是剩下空位的一半。總和 ${r3(s)}，還差 ${q}。` }); }
-      F.push({ mode, n, k: n, end: true, note: `每次只補剩下的一半，空位永遠留一半：加再多項都不到 2。所以 1 + ½ + ¼ + … < 2 = 1 ÷ (1 − ½)。` });
+      F.push({ mode, n, k: n, end: true, note: `每次只補剩下的一半，空位永遠留一半：加再多項都不到 2；加到無限多項剛好是 2 = 1 ÷ (1 − ½)。` });
     } else if (mode === 'dbl') {
       if (n > 8) throw new Error('加倍最多 8 項（畫得下）');
       F.push({ mode, n, k: 0, note: `1 + 2 + 4 + … + ${2 ** (n - 1)}：每一項是前一項的 2 倍。` });
@@ -970,7 +970,7 @@ Labs.reg({
       const R = []; for (let i = 0; i < 1000; i++) R.push(die());
       const avgs = []; let s = 0; R.forEach((x, i) => { s += x; avgs.push(s / (i + 1)); });
       F.push({ mode: 'avg', k: 0, R, avgs, note: '公平的骰子，每一面機率 1/6。期望值 = (1 + 2 + … + 6) ÷ 6 = 3.5。真的擲擲看。' });
-      [1, 2, 3, 4, 5, 6, 10, 20, 50, 100, 300, 1000].forEach(k => F.push({ mode: 'avg', k, R, avgs, note: k <= 6 ? `第 ${k} 次擲出 ${R[k - 1]}。到目前平均 ${r2(avgs[k - 1])}。` : `擲了 ${k} 次，平均 ${r2(avgs[k - 1])}，離 3.5 差 ${r2(Math.abs(avgs[k - 1] - 3.5))}。` }));
+      [1, 2, 3, 4, 5, 6, 10, 20, 50, 100, 300, 1000].forEach(k => F.push({ mode: 'avg', k, R, avgs, note: k <= 6 ? `第 ${k} 次擲出 ${R[k - 1]}。到目前平均 ${r2(avgs[k - 1])}。` : `擲了 ${k} 次，平均 ${r2(avgs[k - 1])}，離 3.5 差 ${r2(Math.abs(+r2(avgs[k - 1]) - 3.5))}。` }));
       F.push({ mode: 'avg', k: 1000, R, avgs, end: true, note: `前幾次平均亂跳，擲越多次越貼近 3.5：期望值就是「做很多次的平均」。但沒有哪一次會擲出 3.5。` });
     }
     return F;
@@ -1749,7 +1749,7 @@ Labs.reg({
       if (prev && prev.j !== cur.j && rem(prev.j) > 0) return `${P(cur.i)} 搶走 ${P(prev.i)}（${a === 'rm' ? `週期 ${T[cur.i][0]} < ${T[prev.i][0]}` : `截止 ${cur.j.d} < ${prev.j.d}`}；${P(prev.i)} 還剩 ${rem(prev.j)}）`;
       if (cur.j.d <= t) return `${P(cur.i)} 已經過了截止 ${cur.j.d}，還在補做`;
       const oth = T.map(([p], i) => t % p === 0 && i !== cur.i ? P(i) : '').filter(Boolean);
-      if (prev && prev.j === cur.j && oth.length) return `${oth.join('、')} 來了，但 ${P(cur.i)} 繼續（${a === 'rm' ? `${P(cur.i)} 週期 ${T[cur.i][0]} 比較短` : `${P(cur.i)} 截止 ${cur.j.d} 比較早`}）`;
+      if (prev && prev.j === cur.j && oth.length) return `${oth.join('、')} 來了，但 ${P(cur.i)} 繼續（${a === 'rm' ? (T.some(([p], i) => t % p === 0 && i !== cur.i && p === T[cur.i][0]) ? `週期都是 ${T[cur.i][0]}，一樣就不搶` : `${P(cur.i)} 週期 ${T[cur.i][0]} 比較短`) : (T.some(([p], i) => t % p === 0 && i !== cur.i && t + p === cur.j.d) ? `截止都是 ${cur.j.d}，一樣就不搶` : `${P(cur.i)} 截止 ${cur.j.d} 比較早`)}）`;
       return `跑 ${P(cur.i)}`;
     };
     [...ev].sort((a, b) => a - b).forEach(t => {
@@ -3110,5 +3110,185 @@ Labs.reg({
       body += `<text class="sc-l" x="${(x + ux * (R + 5)).toFixed(1)}" y="${(y + uy * (R + 12) + 4).toFixed(1)}" style="text-anchor:${side ? (ux > 0 ? 'start' : 'end') : 'middle'}">${lab}</text>`;
     }
     st.innerHTML = LM.W(G.W, G.H, body, 'sc') + `<p class="lm-cap">${f.wh ? '邊上的數字是新權重 ŵ' : '邊上的數字是原本的權重 w'}${f.q ? '　虛線：q 連到每個點（0）' : ''}${f.tag ? `　<b>${f.tag}</b>` : ''}</p>`;
+  },
+});
+
+/* ============ Prüfer 數列（離散：dm-graph#3）：樹 ↔ 長 n−2 的數列，所以 n 個點有 nⁿ⁻² 棵樹 ============ */
+const PF = {
+  adj(n, E) { const A = Array.from({ length: n + 1 }, () => []); E.forEach(([u, v]) => { A[u].push(v); A[v].push(u); }); A.forEach(a => a.sort((x, y) => x - y)); return A; },
+  tree(s) {
+    const tok = String(s || '').trim().split(/[\s,，、]+/).filter(Boolean), E = [], V = new Set();
+    for (const t of tok) {
+      const m = t.match(/^(\d+)[-–](\d+)$/); if (!m) throw new Error(`看不懂「${t}」：邊寫成 1-2`);
+      const u = +m[1], v = +m[2]; if (u === v) throw new Error('不要自己連自己'); E.push([u, v]); V.add(u); V.add(v);
+    }
+    const n = V.size; if (n < 3) throw new Error('至少 3 個點'); if (n > 10) throw new Error('最多 10 個點');
+    for (let i = 1; i <= n; i++) if (!V.has(i)) throw new Error(`點要編號 1 到 ${n}（少了 ${i}）`);
+    if (E.length !== n - 1) throw new Error(`${n} 個點的樹剛好 ${n - 1} 條邊（現在 ${E.length} 條）`);
+    const A = PF.adj(n, E), seen = new Set([1]), st = [1];
+    while (st.length) { const u = st.pop(); for (const v of A[u]) if (!seen.has(v)) { seen.add(v); st.push(v); } }
+    if (seen.size !== n) throw new Error('這些邊沒有連成一棵樹（有環，或斷成好幾塊）');
+    return { n, E };
+  },
+  seq(s) {
+    const a = String(s || '').trim().split(/[\s,，、()（）]+/).filter(Boolean).map(Number);
+    if (!a.length) throw new Error('數列至少 1 個數'); if (a.length > 8) throw new Error('數列最多 8 個數（10 個點）');
+    const n = a.length + 2; a.forEach(x => { if (!Number.isInteger(x) || x < 1 || x > n) throw new Error(`數列長 ${a.length}，所以有 ${n} 個點：每個數要在 1～${n}`); });
+    return { n, a };
+  },
+  /* 版面：以 1 為根，葉子由左到右排，爸爸在孩子中間 */
+  layout(n, E) {
+    const A = PF.adj(n, E), par = { 1: 0 }, dep = { 1: 0 }, kids = {}, order = [1];
+    for (let i = 0; i < order.length; i++) { const u = order[i]; kids[u] = A[u].filter(v => v !== par[u]); kids[u].forEach(v => { par[v] = u; dep[v] = dep[u] + 1; order.push(v); }); }
+    let x = 0; const Q = {};
+    const place = u => { if (!kids[u].length) { Q[u] = x++; return; } kids[u].forEach(place); Q[u] = (Q[kids[u][0]] + Q[kids[u][kids[u].length - 1]]) / 2; };
+    place(1);
+    const D = Math.max(...Object.values(dep)), sx = x > 1 ? Math.min(58, 300 / (x - 1)) : 0, W = Math.max(200, 60 + (x - 1) * sx), off = (W - (60 + (x - 1) * sx)) / 2, P = [];
+    for (let u = 1; u <= n; u++) P[u] = [off + 30 + Q[u] * sx, 26 + dep[u] * 60];
+    return { P, W, H: 52 + D * 60 };
+  },
+};
+Labs.reg({
+  id: 'prufer', title: 'Prüfer 數列：樹和數列一對一', subject: 'dm', lessons: ['dm-graph'],
+  desc: '每次拿掉編號最小的葉子、寫下它的鄰居，n 個點的樹變成長 n − 2 的數列；反過來也能把數列變回唯一一棵樹。所以樹有 nⁿ⁻² 棵',
+  form: [
+    { id: 'mode', label: '方向', type: 'select', value: 'enc', options: [['enc', '樹 → 數列'], ['dec', '數列 → 樹']] },
+    { id: 'e', label: '樹的邊（樹 → 數列用）', value: '1-2 1-3 2-4 2-5', wide: true },
+    { id: 's', label: '數列（數列 → 樹用）', value: '4 4 2', size: 12 },
+  ],
+  presets: [
+    { name: '圖上的樹', v: { mode: 'enc', e: '1-2 1-3 2-4 2-5' } },
+    { name: '一條路 1–2–3–4–5', v: { mode: 'enc', e: '1-2 2-3 3-4 4-5' } },
+    { name: '星形：中心是 1', v: { mode: 'enc', e: '1-2 1-3 1-4 1-5' } },
+    { name: '數列 (4, 4, 2) 變回樹', v: { mode: 'dec', s: '4 4 2' } },
+  ],
+  build(v) {
+    const F = [];
+    if (v.mode === 'dec') {
+      const { n, a } = PF.seq(v.s), deg = Array(n + 1).fill(1), E = [];
+      a.forEach(x => deg[x]++);
+      const d0 = deg.slice(), dd = deg.slice();
+      /* 先算出整棵樹（決定版面），再一步一步畫 */
+      for (const x of a) { let u = 1; while (dd[u] !== 1) u++; E.push([u, x]); dd[u]--; dd[x]--; }
+      { const r = []; for (let u = 1; u <= n; u++) if (dd[u] === 1) r.push(u); E.push(r); }
+      const L = PF.layout(n, E), snap = (note, o = {}) => F.push(Object.assign({ mode: 'dec', n, a, E, L, k: 0, deg: deg.slice(), cur: 0, nb: 0, at: -1, tag: '' }, o, { note }));
+      snap(`數列長 ${a.length}，所以有 n = ${a.length} + 2 = ${n} 個點。每個點的度數 = 在數列出現幾次 + 1：${Array.from({ length: n }, (_, i) => `${i + 1} 是 ${d0[i + 1]}`).join('、')}。`, { tag: '先算度數' });
+      a.forEach((x, i) => {
+        let u = 1; while (deg[u] !== 1) u++;
+        const ones = []; for (let w = 1; w <= n; w++) if (deg[w] === 1) ones.push(w);
+        snap(`讀到 ${x}。度數是 1 的點有 ${ones.join('、')}，最小的是 ${u}：連 ${u} — ${x}。${u} 的度數用完了；${x} 的度數減 1。`, { k: i + 1, cur: u, nb: x, at: i, deg: (deg[u]--, deg[x]--, deg.slice()), tag: `第 ${i + 1} 個數` });
+      });
+      const r = E[E.length - 1];
+      deg[r[0]]--; deg[r[1]]--;
+      snap(`數列讀完，剩下 ${r[0]}、${r[1]} 兩個點度數是 1：把它們連起來。`, { k: n - 1, cur: r[0], nb: r[1], deg: deg.slice(), tag: '最後一條' });
+      snap(`${n} 個點、${n - 1} 條邊、連通：是一棵樹。把這棵樹拿去「樹 → 數列」，會得到同一個數列 (${a.join(', ')})。`, { k: n - 1, deg: deg.slice(), tag: '一對一' });
+      return F;
+    }
+    const { n, E } = PF.tree(v.e), L = PF.layout(n, E), deg = Array(n + 1).fill(0), d0 = [];
+    E.forEach(([x, y]) => { deg[x]++; deg[y]++; }); for (let u = 1; u <= n; u++) d0[u] = deg[u];
+    const gone = [], goneE = [], seq = [];
+    const snap = (note, o = {}) => F.push(Object.assign({ mode: 'enc', n, E, L, gone: gone.slice(), goneE: goneE.slice(), seq: seq.slice(), cur: 0, nb: 0, ce: -1, tag: '' }, o, { note }));
+    snap(`${n} 個點的樹。規則：每次拿掉「編號最小的葉子」，寫下它的鄰居；剩 2 個點就停，所以數列有 n − 2 = ${n - 2} 個數。`, { tag: '開始' });
+    for (let t = 0; t < n - 2; t++) {
+      const leaves = []; for (let u = 1; u <= n; u++) if (!gone.includes(u) && deg[u] === 1) leaves.push(u);
+      const leaf = leaves[0], ei = E.findIndex(([x, y], i) => !goneE.includes(i) && (x === leaf || y === leaf)), nb = E[ei][0] === leaf ? E[ei][1] : E[ei][0];
+      seq.push(nb);
+      snap(`葉子有 ${leaves.join('、')}，最小的是 ${leaf}。它的鄰居是 ${nb}：寫下 ${nb}，拿掉 ${leaf}。`, { cur: leaf, nb, ce: ei, tag: `第 ${t + 1} 個數` });
+      gone.push(leaf); goneE.push(ei); deg[leaf]--; deg[nb]--;
+    }
+    const rest = []; for (let u = 1; u <= n; u++) if (!gone.includes(u)) rest.push(u);
+    const cnt = u => seq.filter(x => x === u).length;
+    snap(`剩下 ${rest.join('、')}，停。數列 = (${seq.join(', ')})。每個點在數列裡出現「度數 − 1」次，葉子不會出現：${Array.from({ length: n }, (_, i) => i + 1).filter(u => cnt(u)).map(u => `${u} 的度數 ${d0[u]}，出現 ${cnt(u)} 次`).join('；')}。`, { tag: '數列', done: true });
+    snap(`反過來，任何一個長 ${n - 2}、每個數在 1～${n} 的數列，都能變回唯一一棵樹（換「數列 → 樹」看）。所以 ${n} 個點的樹的個數 = 數列的個數 = ${n}${'⁰¹²³⁴⁵⁶⁷⁸⁹'[n - 2]} = ${n ** (n - 2)}（Cayley 公式）。`, { tag: 'nⁿ⁻²', done: true });
+    return F;
+  },
+  render(f, st) {
+    const { n, E, L } = f, R = 15, P = L.P;
+    let body = '';
+    const edge = (x, y, cls) => { const [x1, y1] = P[x], [x2, y2] = P[y]; return `<line class="sc-e ${cls}" x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}"/>`; };
+    const node = (u, cls, g) => { const [x, y] = P[u]; return `<g class="${g}"><circle class="sc-n ${cls}" cx="${x}" cy="${y}" r="${R}"/>${LM.text(x, y + 5, String(u), 'sc-t')}</g>`; };
+    let row = '';
+    if (f.mode === 'enc') {
+      E.forEach(([x, y], i) => { body += edge(x, y, i === f.ce ? 'on' : f.goneE.includes(i) ? 'fd' : ''); });
+      for (let u = 1; u <= n; u++) body += node(u, u === f.cur ? 'cur' : u === f.nb ? 'vis' : '', f.gone.includes(u) && u !== f.cur ? 'pf-gone' : '');
+      const cells = Array.from({ length: n - 2 }, (_, i) => (i < f.seq.length ? f.seq[i] : ''));
+      row = `<p class="lm-cap">Prüfer 數列（${n - 2} 格）</p>` + svgArray(cells, { base: 1, cls: i => (i === f.seq.length - 1 && f.cur ? 'hl' : i >= f.seq.length ? 'pf-empty' : '') });
+    } else {
+      E.slice(0, f.k).forEach(([x, y], i) => { body += edge(x, y, i === f.k - 1 && f.cur ? 'on' : ''); });
+      for (let u = 1; u <= n; u++) body += node(u, u === f.cur ? 'cur' : u === f.nb ? 'vis' : '', f.deg[u] === 0 && u !== f.cur ? 'pf-gone' : '');
+      row = `<p class="lm-cap">數列</p>` + svgArray(f.a, { base: 1, cls: i => (i === f.at ? 'hl' : i < f.at || f.k > f.a.length ? 'pf-used' : '') })
+        + htmlTable([['還剩的度數', ...Array.from({ length: n }, (_, i) => f.deg[i + 1])]], { head: ['點', ...Array.from({ length: n }, (_, i) => i + 1)], cls: (i, j) => (j && j === f.cur ? 'cur' : '') });
+    }
+    st.innerHTML = LM.W(L.W, L.H, body, 'sc') + `<p class="lm-cap">${f.mode === 'enc' ? '藍：這一步拿掉的葉子　粗框：它的鄰居（寫進數列）　淡：已經拿掉' : '藍：這一步連上的點　粗框：數列裡讀到的數　淡：度數用完'}${f.tag ? `　<b>${f.tag}</b>` : ''}</p>` + row;
+  },
+});
+
+/* ============ 最近點對（演算法：al-dc#3）：帶子裡每點只看上面 δ×2δ 的長方形（8 小格） ============ */
+const CP = {
+  parse(s) {
+    const tok = String(s || '').trim().split(/\s+/).filter(Boolean), P = [];
+    for (const t of tok) { const m = t.replace(/[()（）]/g, '').match(/^(-?\d+(?:\.\d+)?)[,，](-?\d+(?:\.\d+)?)$/); if (!m) throw new Error(`看不懂「${t}」：點寫成 x,y（例如 3.6,3.2）`); P.push([+m[1], +m[2]]); }
+    if (P.length < 4) throw new Error('至少 4 個點'); if (P.length > 16) throw new Error('最多 16 個點');
+    P.sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+    for (let i = 1; i < P.length; i++) if (P[i][0] === P[i - 1][0] && P[i][1] === P[i - 1][1]) throw new Error('有兩個點重疊');
+    return P.map((p, i) => ({ x: p[0], y: p[1], id: 'ABCDEFGHIJKLMNOP'[i] }));
+  },
+  d: (p, q) => Math.hypot(p.x - q.x, p.y - q.y),
+  f: x => (Math.round(x * 100) / 100).toString(),
+  brute(P) { let b = [Infinity, null, null]; for (let i = 0; i < P.length; i++) for (let j = i + 1; j < P.length; j++) { const d = CP.d(P[i], P[j]); if (d < b[0] - 1e-12) b = [d, P[i], P[j]]; } return b; },
+};
+Labs.reg({
+  id: 'cpair', title: '最近點對：帶子裡每點只看上面 8 小格', subject: 'al', lessons: ['al-dc'],
+  desc: '照 x 切兩半，兩半各自的最近距離取小的當 δ；跨中線的只看寬 2δ 的帶子，帶子依 y 排好，每點只跟上面 δ × 2δ 長方形裡的點比（8 小格、每格最多 1 點）',
+  form: [{ id: 'p', label: '點（x,y，用空白隔開）', value: '1,1 2,4 3,2 3.6,3.2 4.6,3.8 5,1 6.5,5 7,2', wide: true }],
+  presets: [
+    { name: '圖上的 8 個點', v: { p: '1,1 2,4 3,2 3.6,3.2 4.6,3.8 5,1 6.5,5 7,2' } },
+    { name: '答案在半邊裡', v: { p: '1,1 1.5,1.4 3,4 3.9,1 4.6,1.5 6,5 6.5,1 7.5,3' } },
+    { name: '帶子很擠：每點還是只比一兩個', v: { p: '0.5,0.5 1,3.5 3.4,0 3.4,1.1 3.4,2.2 3.4,3.3 4.3,0.5 4.3,1.6 4.3,2.7 4.3,3.8 7,0.5 7.5,3' } },
+  ],
+  build(v) {
+    const P = CP.parse(v.p), n = P.length, h = n >> 1, L = P.slice(0, h), R = P.slice(h), mid = (L[h - 1].x + R[0].x) / 2, f = CP.f, F = [];
+    const snap = (note, o = {}) => F.push(Object.assign({ P, mid, dl: null, dr: null, del: null, strip: null, cur: null, cmp: [], best: null, box: false, tag: '' }, o, { note }));
+    snap(`${n} 個點依 x 排好（A～${P[n - 1].id}），中線 x = ${f(mid)}，左右各 ${h}、${n - h} 個。暴力法要比 C(${n}, 2) = ${n * (n - 1) / 2} 對。`, { tag: '切兩半' });
+    const bl = CP.brute(L), br = CP.brute(R);
+    snap(`遞迴算左半：最近的是 ${bl[1].id}${bl[2].id}，δ_L = ${f(bl[0])}。`, { dl: bl, tag: '左半' });
+    snap(`遞迴算右半：最近的是 ${br[1].id}${br[2].id}，δ_R = ${f(br[0])}。`, { dl: bl, dr: br, tag: '右半' });
+    const del = Math.min(bl[0], br[0]); let best = bl[0] <= br[0] ? bl : br;
+    const S = P.filter(p => Math.abs(p.x - mid) < del).sort((a, b) => a.y - b.y || a.x - b.x);
+    snap(`δ = min(${f(bl[0])}, ${f(br[0])}) = ${f(del)}。跨中線而且比 δ 近的一對，兩點離中線都不到 δ：只看帶子 ${f(mid - del)} < x < ${f(mid + del)}，裡面 ${S.length} 個點；其他的淡掉。`, { dl: bl, dr: br, del, strip: S, best, tag: '帶子' });
+    snap(`帶子裡的點依 y 由下往上排：${S.map(p => `${p.id}(${f(p.x)}, ${f(p.y)})`).join('、') || '（沒有點）'}。`, { dl: bl, dr: br, del, strip: S, best, tag: '依 y 排' });
+    let total = 0;
+    S.forEach((p, i) => {
+      const cmp = [];
+      for (let j = i + 1; j < S.length && S[j].y - p.y < del; j++) cmp.push(S[j]);
+      total += cmp.length;
+      const got = cmp.map(q => [CP.d(p, q), p, q]).filter(c => c[0] < best[0] - 1e-12).sort((a, b) => a[0] - b[0])[0];
+      const old = best; if (got) best = got;
+      snap((i ? `${p.id} 往上看（虛線框）：` : `${p.id} 往上看：上面 δ 高、2δ 寬的長方形切成 8 個 δ/2 小格，每格最多 1 點（同一格的兩點在同一半，距離至少 δ；但同一格裡距離 ≤ δ/√2 < δ，矛盾）。所以框裡連自己最多 8 點，最多比 7 次。`) + (cmp.length ? `裡面有 ${cmp.map(q => q.id).join('、')}，比 ${cmp.length} 次：${cmp.map(q => `${p.id}${q.id} = ${f(CP.d(p, q))}`).join('、')}。` : '裡面沒有點，不用比。') + (got ? `更近了！最近點對換成 ${got[1].id}${got[2].id}（${f(got[0])}）。` : cmp.length ? `都沒有比 ${f(old[0])} 近。` : ''), { dl: bl, dr: br, del, strip: S, cur: p, cmp, best, box: true, tag: `${p.id} 比 ${cmp.length} 次` });
+    });
+    snap(`最近點對是 ${best[1].id}${best[2].id}，距離 ${f(best[0])}${best === bl || best === br ? '（在半邊裡，跨中線沒有更近的）' : '（跨中線）'}。這一層合併只比了 ${total} 次（每點最多 7 次）；暴力法要 ${n * (n - 1) / 2} 次。`, { dl: bl, dr: br, del, strip: S, best, tag: '答案', done: true });
+    return F;
+  },
+  render(f, st) {
+    const P = f.P, xs = P.map(p => p.x), ys = P.map(p => p.y), x0 = Math.min(...xs) - 0.6, x1 = Math.max(...xs) + 0.6, y0 = Math.min(...ys) - 0.6, y1 = Math.max(...ys) + 0.6;
+    const s = Math.min(300 / (x1 - x0), 240 / (y1 - y0)), W = (x1 - x0) * s + 20, H = (y1 - y0) * s + 20, X = x => 10 + (x - x0) * s, Y = y => H - 10 - (y - y0) * s, fx = v => v.toFixed(1);
+    let b = `<rect class="cp-bg" x="10" y="10" width="${fx(W - 20)}" height="${fx(H - 20)}"/>`;
+    if (f.del != null) b += `<rect class="cp-strip" x="${fx(X(f.mid - f.del))}" y="10" width="${fx(2 * f.del * s)}" height="${fx(H - 20)}"/>`;
+    b += `<line class="cp-mid" x1="${fx(X(f.mid))}" y1="6" x2="${fx(X(f.mid))}" y2="${fx(H - 6)}"/>`;
+    if (f.box && f.cur) {
+      const bx = X(f.mid - f.del), by = Y(f.cur.y + f.del), bw = 2 * f.del * s, bh = f.del * s;
+      b += `<rect class="cp-box" x="${fx(bx)}" y="${fx(by)}" width="${fx(bw)}" height="${fx(bh)}"/>`;
+      for (const k of [1, 2, 3]) b += `<line class="cp-grid" x1="${fx(bx + bw * k / 4)}" y1="${fx(by)}" x2="${fx(bx + bw * k / 4)}" y2="${fx(by + bh)}"/>`;
+      b += `<line class="cp-grid" x1="${fx(bx)}" y1="${fx(by + bh / 2)}" x2="${fx(bx + bw)}" y2="${fx(by + bh / 2)}"/>`;
+    }
+    const seg = (p, q, cls) => `<line class="cp-pair ${cls}" x1="${fx(X(p.x))}" y1="${fx(Y(p.y))}" x2="${fx(X(q.x))}" y2="${fx(Y(q.y))}"/>`;
+    for (const c of [f.dl, f.dr]) if (c && c !== f.best) b += seg(c[1], c[2], '');
+    for (const q of f.cmp) b += seg(f.cur, q, 'on');
+    if (f.best) b += seg(f.best[1], f.best[2], 'ok');
+    for (const p of P) {
+      const out = f.strip && !f.strip.includes(p) && !(f.best && (f.best[1] === p || f.best[2] === p)), cls = f.cur === p ? 'cur' : f.cmp.includes(p) ? 'look' : out ? 'out' : '';
+      b += `<circle class="cp-pt ${cls}" cx="${fx(X(p.x))}" cy="${fx(Y(p.y))}" r="${f.cur === p ? 6 : 4.5}"/>` + `<text class="cp-id${out ? ' out' : ''}" x="${fx(X(p.x) + 7)}" y="${fx(Y(p.y) - 6)}">${p.id}</text>`;
+    }
+    st.innerHTML = LM.W(W, H, b, 'cp') + `<p class="lm-cap">${f.del != null ? `灰底：帶子（中線左右 δ = ${CP.f(f.del)}）　` : ''}${f.box ? '虛線框：δ × 2δ，8 小格　藍：這一步在比的　' : ''}綠：目前最近的一對${f.tag ? `　<b>${f.tag}</b>` : ''}</p>`;
   },
 });

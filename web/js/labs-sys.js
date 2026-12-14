@@ -150,11 +150,19 @@ const Sim = {
           const p = R[j]; let t;
           if (!fwd) t = p.WB; else if (x.br) t = ins[j].load ? p.MEM + 1 : p.EX + 1; else t = ins[j].load ? p.MEM : p.EX;
           if (t > need) { need = t; }
-          why.push({ j, r, t, kind: !fwd ? 'WB 寫入前半、讀取後半' : ins[j].load ? (x.br ? 'load→分支：等 MEM 結束再轉送到 ID' : 'load-use：MEM/WB 轉送到 EX') : (x.br ? 'ALU→分支（ID 比較）：EX/MEM 轉送到 ID' : 'EX/MEM 轉送到 EX') });
+          why.push({ j, r, t });
           break;
         }
       }
       const idE = need; const EX = idE + 1, MEM = EX + 1, WB = MEM + 1;
+      /* 先排好時間，再看資料實際從哪裡來：ID 在生產者 WB 之後，早就寫好了（不用說）；剛好同一拍是「前半寫、後半讀」；不然才是轉送 */
+      for (const w of why) {
+        const p = R[w.j], ld = ins[w.j].load;
+        if (idE > p.WB) { w.kind = null; continue; }
+        if (idE === p.WB) { w.kind = (ld && x.br ? 'load→分支：等到 load 的 WB，' : '') + '暫存器檔：WB 前半寫入、ID 後半讀出（不用轉送）'; w.at = idE; continue; }
+        if (x.br) { w.kind = 'ALU→分支（ID 比較）：EX/MEM 轉送到 ID'; w.at = idE; continue; }
+        w.kind = (ld && w.j === i - 1 ? 'load-use：' : '') + (EX === p.EX + 1 ? 'EX/MEM 轉送到 EX' : 'MEM/WB 轉送到 EX'); w.at = EX;
+      }
       R.push({ IF, idS, idE, EX, MEM, WB, stall: idE - idS, why });
     });
     return { R, cycles: R.length ? R[R.length - 1].WB : 0, stalls: R.reduce((s, r) => s + r.stall, 0) };
@@ -309,7 +317,7 @@ Labs.reg({
     const F = [];
     for (let c = 1; c <= r.cycles; c++) {
       const ev = [];
-      r.R.forEach((x, i) => { if (x.stall && c >= x.idS && c < x.idE) ev.push(`第 ${i + 1} 條在 ID stall`); x.why.forEach(w => { if ((v.fwd ? x.EX : x.idE) === c || (v.fwd && ins[i].br && x.idE === c)) ev.push(`第 ${i + 1} 條用 $${w.r}（來自第 ${w.j + 1} 條）：${w.kind}`); }); });
+      r.R.forEach((x, i) => { if (x.stall && c >= x.idS && c < x.idE) ev.push(`第 ${i + 1} 條在 ID stall`); x.why.forEach(w => { if (w.kind && w.at === c) ev.push(`第 ${i + 1} 條用 $${w.r}（來自第 ${w.j + 1} 條）：${w.kind}`); }); });
       F.push({ ins, r, c, note: `Cycle ${c}${ev.length ? '：' + ev.join('；') : ''}` + (c === r.cycles ? `。共 ${r.cycles} cycles，stall ${r.stalls} 次，CPI = ${r.cycles} / ${ins.length} 條 ≈ ${(r.cycles / ins.length).toFixed(2)}（含填滿管線的 4 cycle）` : '') });
     }
     return F;

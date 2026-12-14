@@ -69,7 +69,7 @@ Labs.reg({
   id: 'amort', title: '動態陣列：滿了就加倍', subject: 'ds', lessons: ['ds-amortized'],
   desc: '偶爾一次很貴（整個搬家），但平均每次插入只要常數',
   form: [{ id: 'n', label: '插入幾次', type: 'number', value: '17', size: 4 }, { id: 'g', label: '滿了變成幾倍', type: 'select', value: '2', options: [['2', '2 倍'], ['1.5', '1.5 倍'], ['add', '每次 +4（不加倍）']] }],
-  presets: [{ name: '加倍 17 次', v: { n: '17', g: '2' } }, { name: '每次 +4', v: { n: '17', g: 'add' } }],
+  presets: [{ name: '加倍 17 次', v: { n: '17', g: '2' } }, { name: '加倍 30 次', v: { n: '30', g: '2' } }, { name: '每次 +4（30 次）', v: { n: '30', g: 'add' } }],
   build(v) {
     const n = Math.max(1, Math.min(40, +v.n || 17)), F = []; let cap = 1, size = 0, total = 0; const cost = [];
     for (let i = 1; i <= n; i++) {
@@ -196,8 +196,8 @@ Labs.reg({
 Labs.reg({
   id: 'vcover', title: '頂點覆蓋：找很難，驗證很快', subject: 'al', lessons: ['al-np'],
   desc: '暴力法要試 C(n, k) 組；但給你一組答案，看每條邊就能 O(E) 驗證——這就是「在 NP」',
-  form: [{ id: 'e', label: '邊（u-v）', value: '1-2 1-3 2-3 2-4 3-5 4-5 4-6 5-6', wide: true }, { id: 'k', label: 'k', type: 'number', value: '3', size: 3 }],
-  presets: [{ name: '6 點 8 邊、k = 3', v: { e: '1-2 1-3 2-3 2-4 3-5 4-5 4-6 5-6', k: '3' } }, { name: 'k = 2（找不到）', v: { e: '1-2 1-3 2-3 2-4 3-5 4-5 4-6 5-6', k: '2' } }, { name: '星形', v: { e: '1-2 1-3 1-4 1-5 1-6', k: '1' } }],
+  form: [{ id: 'e', label: '邊（u-v）', value: '1-2 1-3 2-3 2-4 3-5 4-5 4-6 5-6', wide: true }, { id: 'k', label: 'k', type: 'number', value: '4', size: 3 }],
+  presets: [{ name: '6 點 8 邊、k = 4', v: { e: '1-2 1-3 2-3 2-4 3-5 4-5 4-6 5-6', k: '4' } }, { name: 'k = 3（找不到）', v: { e: '1-2 1-3 2-3 2-4 3-5 4-5 4-6 5-6', k: '3' } }, { name: '星形', v: { e: '1-2 1-3 1-4 1-5 1-6', k: '1' } }],
   build(v) {
     const E = String(v.e).trim().split(/[\s,，]+/).map(s => s.split('-').map(Number)); if (E.some(p => p.length !== 2 || p.some(isNaN))) throw new Error('格式：1-2 2-3 …');
     const V = [...new Set(E.flat())].sort((a, b) => a - b), k = +v.k; if (V.length > 10) throw new Error('最多 10 個點');
