@@ -5241,46 +5241,47 @@ Labs.reg({
     if (!(n >= 3 && n <= 8)) throw new Error('緩衝區用 3～8 格');
     if (!ops.length || ops.length > 14 || ops.some(o => o !== 'P' && o !== 'C')) throw new Error('只用 P 和 C，最多 14 個');
     const buf = Array(n).fill(''), F = [], shm = mode === 'shm';
-    let inP = 0, out = 0, next = 0, sys = shm ? 1 : 0, waitP = null, waitC = false;
+    let inP = 0, out = 0, next = 0, sys = shm ? 1 : 0, waitP = null, waitC = false, ran = 0;
     const full = () => (inP + 1) % n === out, empty = () => inP === out, L = () => String.fromCharCode(65 + (next++ % 26));
     const put = x => { buf[inP] = x; const at = inP; inP = (inP + 1) % n; return at; }, take = () => { const x = buf[out], at = out; buf[out] = ''; out = (out + 1) % n; return [x, at]; };
     const snap = (note, tag, hl = {}) => F.push({ buf: buf.slice(), inP, out, n, mode, sys, waitP, waitC, hl, note, tag });
-    snap(shm ? `OS 先開一塊兩個行程都能直接讀寫的共享記憶體（系統呼叫 1 次），之後放、拿都不經過核心。緩衝區 ${n} 格，最多放 ${n - 1} 個（留一格分辨空和滿）。` : `緩衝區在核心裡（信箱）。每次 send、receive 都是系統呼叫。${mode === 'nb' ? 'receive 是非阻塞的：沒訊息就馬上回來。' : 'send、receive 都是阻塞的：滿了、空了就睡。'}`, '開始');
+    snap(shm ? `OS 先開一塊兩個行程都能直接讀寫的共享記憶體（系統呼叫 1 次），之後放、拿都不經過核心。緩衝區 ${n} 格，最多放 ${n - 1} 個（留一格分辨空和滿）。` : `緩衝區在核心裡（信箱）。每次 send、receive 都是系統呼叫。${mode === 'nb' ? 'receive 是非阻塞的：沒訊息就馬上回來。' : `send、receive 都是阻塞的：信箱滿了（這裡最多 ${n - 1} 封）send 就睡，空了 receive 就睡。`}`, '開始');
     ops.forEach(o => {
       const via = shm ? '' : '（系統呼叫）';
-      if (!shm && !(o === 'P' ? waitP : waitC)) sys++;
+      if (!(o === 'P' ? waitP : waitC)) { ran++; if (!shm) sys++; }
       if (o === 'P') {
         if (waitP) { snap(`生產者還在等，這個 P 先不算。`, '還在等'); return; }
         const x = L();
-        if (full()) { waitP = x; snap(`生產者要放 ${x}${shm ? '' : '：send' + via}，但緩衝區滿了（(in + 1) % ${n} == out）。${shm ? '共享記憶體要自己寫等待：生產者得先停下來（例如用號誌）。' : '阻塞的 send：生產者睡著，等有空位。'}`, '滿了：等', { full: true }); return; }
+        if (full()) { waitP = x; snap(`生產者要放 ${x}${shm ? '' : '：send' + via}，但${shm ? '緩衝區' : '信箱'}滿了（(in + 1) % ${n} == out）。${shm ? '共享記憶體要自己處理：生產者得自己停下來等（用號誌的話，號誌操作也是系統呼叫，這裡沒算）。' : '阻塞的 send：生產者睡著，等有空位。'}`, '滿了：等', { full: true }); return; }
         const at = put(x);
-        if (waitC) { waitC = false; const [y, a2] = take(); snap(`生產者放 ${x}${shm ? '' : '：send' + via}。消費者正在等，被叫醒，馬上拿走 ${y}。`, `放 ${x}，叫醒消費者`, { cell: a2, took: y }); return; }
+        if (waitC) { waitC = false; const [y, a2] = take(); snap(`生產者放 ${x} 到第 ${at} 格${shm ? '' : '：send' + via}。消費者正在等，被叫醒，馬上拿走 ${y}。`, `放 ${x}，叫醒消費者`, { cell: a2, took: y }); return; }
         snap(`生產者放 ${x} 到第 ${at} 格${shm ? '：直接寫共享記憶體，不經過核心' : '：send' + via}。in = ${inP}。`, `放 ${x}`, { cell: at });
       } else {
         if (waitC) { snap('消費者還在等，這個 C 先不算。', '還在等'); return; }
         if (empty()) {
           if (mode === 'nb') { snap(`消費者 receive${via}：沒有訊息，非阻塞，馬上回傳「沒有訊息」，消費者繼續做別的事。`, '沒訊息：馬上回來', { none: true }); return; }
-          waitC = true; snap(`${shm ? '消費者要拿，但緩衝區' : `消費者 receive${via}，但信箱`}是空的（in == out）。${shm ? '共享記憶體要自己寫等待（例如用號誌）。' : '阻塞的 receive：消費者睡著（waiting），有訊息才回到 ready。'}`, '空了：等', { empty: true }); return;
+          waitC = true; snap(`${shm ? '消費者要拿，但緩衝區' : `消費者 receive${via}，但信箱`}是空的（in == out）。${shm ? '共享記憶體要自己處理：消費者得自己停下來等（號誌操作也是系統呼叫，這裡沒算）。' : '阻塞的 receive：消費者睡著（waiting），有訊息才回到 ready。'}`, '空了：等', { empty: true }); return;
         }
         const [x, at] = take();
         let extra = '';
-        if (waitP) { const y = waitP; waitP = null; put(y); extra = `生產者等到空位，放進 ${y}。`; }
-        snap(`消費者拿走第 ${at} 格的 ${x}${shm ? '：直接讀共享記憶體' : '：receive' + via}。out = ${out}。${extra}`, `拿 ${x}`, { cell: at, took: x });
+        let at2 = null;
+        if (waitP) { const y = waitP; waitP = null; at2 = put(y); extra = `生產者等到空位，把 ${y} 放進第 ${at2} 格。`; }
+        snap(`消費者拿走第 ${at} 格的 ${x}${shm ? '：直接讀共享記憶體' : '：receive' + via}。out = ${out}。${extra}`, `拿 ${x}`, { cell: at, cell2: at2, took: x });
       }
     });
     F.push({ ...F[F.length - 1], done: true, tag: `系統呼叫 ${sys} 次`,
-      note: shm ? `共 ${ops.length} 次放／拿，系統呼叫只有開共享區的 1 次：快。但滿了、空了要等，都得自己寫同步。` : `共 ${ops.length} 次放／拿，系統呼叫 ${sys} 次：每次都進核心，比較慢；但等待由 OS 處理${mode === 'nb' ? '（非阻塞的 receive 不等，要自己再試）' : ''}。` });
+      note: shm ? `真正做了 ${ran} 次放／拿，系統呼叫只有開共享區的 1 次：快。但滿了、空了要等，都得自己寫同步。` : `真正做了 ${ran} 次放／拿，系統呼叫 ${sys} 次：每次都進核心，比較慢；但等待由 OS 處理${mode === 'nb' ? '（非阻塞的 receive 不等，要自己再試）' : ''}。` });
     return F;
   },
   render(f, st) {
     const row = f.buf.map(x => x || '·');
     const mark = f.buf.map((_, i) => [i === f.out ? 'out' : '', i === f.inP ? 'in' : ''].filter(Boolean).join(' '));
-    const cls = (i, j) => (i === 0 && j === f.hl.cell ? 'cur' : i === 0 && f.hl.full ? 'ipc-w' : '');
+    const cls = (i, j) => (!j ? '' : i === 0 && (j - 1 === f.hl.cell || j - 1 === f.hl.cell2) ? 'cur' : i === 0 && f.hl.full ? 'ipc-w' : '');
     const who = [['生產者', f.waitP ? `等（手上有 ${f.waitP}）` : '在跑', f.waitP], ['消費者', f.waitC ? '等' : '在跑', f.waitC]];
     st.innerHTML = `<div class="mn-h">${f.mode === 'shm' ? '緩衝區：共享記憶體（兩個行程直接讀寫）' : '緩衝區：核心裡的信箱'}</div>`
-      + `<div class="sb-tbl">${htmlTable([row, mark], { head: f.buf.map((_, i) => i), cls })}</div>`
+      + `<div class="sb-tbl">${htmlTable([['內容', ...row], ['指標', ...mark]], { head: ['格', ...f.buf.map((_, i) => i)], cls })}</div>`
       + `<div class="rb-line">${who.map(([a, b, w]) => `<span class="mn-t ${w ? 'zz' : ''}">${a}：${b}</span>`).join('')}<span class="mn-t">系統呼叫 ${f.sys}</span>${f.hl.took ? `<span class="mn-t ok">拿到 ${f.hl.took}</span>` : ''}${f.hl.none ? '<span class="mn-t">沒有訊息</span>' : ''}</div>`
-      + `<p class="lm-cap">藍：這一步動到的格子　橘：滿了／在等　綠：消費者拿到的</p>`;
+      + `<p class="lm-cap">${[f.hl.cell != null || f.hl.cell2 != null ? '藍：這一步動到的格子' : '', f.hl.full || f.waitP || f.waitC ? '橘：滿了／在等' : '', f.hl.took ? '綠：消費者拿到的' : '', '點：空格'].filter(Boolean).join('　')}</p>`;
   },
 });
 
@@ -5325,8 +5326,8 @@ Labs.reg({
     if (!(blk >= 1 && blk <= 6)) throw new Error('等 1～6 格');
     const R = THM.run(mode, nT, cores, blk), F = [], name = THM.MODES.find(m => m[0] === mode)[1], T = k => `T${k + 1}`;
     const all = THM.MODES.map(([k, l]) => [k, l, THM.run(k, nT, cores, blk).T]);
-    const kdesc = mode === 'm1' ? '只有 1 條核心執行緒：一次只能用 1 顆 CPU' : mode === 'mm' ? '4 個使用者執行緒共用 2 條核心執行緒' : '每個使用者執行緒各有一條核心執行緒';
-    F.push({ R, upto: 0, mode, note: `${name}：${kdesc}。T2 算 1 格後呼叫 read()，要等 ${blk} 格；其他執行緒各算 3 格。`, tag: name });
+    const kdesc = mode === 'm1' ? '只有 1 條核心執行緒，一次只能用 1 顆 CPU' : mode === 'mm' ? '4 個使用者執行緒共用 2 條核心執行緒' : '每個使用者執行緒各有一條核心執行緒';
+    F.push({ R, upto: 0, mode, note: `${name}：${kdesc}。T2 算 1 格後呼叫 read()，要等 ${blk} 格，回來再算 2 格；其他執行緒各算 3 格。`, tag: name });
     R.cols.forEach((c, t) => {
       const b = c.blocked.map((x, i) => (x ? i : -1)).filter(i => i >= 0);
       let s = c.run.length ? `第 ${t + 1} 格：${c.run.map(T).join('、')} 在跑` : `第 ${t + 1} 格：沒人能跑`;
@@ -5334,7 +5335,7 @@ Labs.reg({
       if (c.ev.length) s += `。${c.ev.map(T).join('、')} 呼叫 read()，從下一格開始等 ${blk} 格`;
       F.push({ R, upto: t + 1, mode, note: s + '。', tag: `第 ${t + 1} 格` });
     });
-    F.push({ R, upto: R.cols.length, mode, all, done: true, tag: `${R.T} 格`, note: `${name}共用了 ${R.T} 格。${mode === 'm1' ? '核心只看到一條執行緒：T2 一阻塞，全部停；而且永遠只用 1 顆 CPU。' : mode === 'mm' ? 'T2 阻塞時還有另一條核心執行緒能跑別人，只是少了一半。' : 'T2 阻塞不影響別人，兩顆 CPU 一直有事做。'}` });
+    F.push({ R, upto: R.cols.length, mode, all, done: true, tag: `${R.T} 格`, note: `${name}總共花了 ${R.T} 格。${mode === 'm1' ? '核心只看到一條執行緒：T2 一阻塞，全部停；而且永遠只用 1 顆 CPU。' : mode === 'mm' ? 'T2 阻塞時還有另一條核心執行緒能跑別人，只是少了一半。' : R.cols.every(c => c.run.length === cores) ? 'T2 阻塞不影響別人，兩顆 CPU 一直有事做。' : 'T2 阻塞不影響別人，其他執行緒照跑；CPU 閒著只是因為剩下的工作不夠分。'}` });
     return F;
   },
   render(f, st) {
@@ -5349,8 +5350,9 @@ Labs.reg({
       return j === f.upto && !f.done ? 'cur' : '';
     };
     let h = `<div class="sb-tbl th-g">${htmlTable([...cpuRows, wait], { head, cls })}</div>`;
-    if (f.all) { const best = Math.min(...f.all.map(x => x[2])); h += `<div class="sb-tbl sb-fu">${htmlTable(f.all.map(([k, l, T]) => [`${l}${k === f.mode ? '（這次）' : ''}`, `${T} 格`]), { head: ['同樣的工作', '做完要幾格'], cls: i => (f.all[i][2] === best ? 'ok' : '') })}</div>`; }
-    const lg = [f.done ? '' : '藍：這一格', '點：CPU 閒著', f.mode === 'm1' ? '紅：整個行程被卡住' : '', '橘：在等 read()', f.all ? '綠：最快' : ''].filter(Boolean).join('　');
+    if (f.all) { const best = Math.min(...f.all.map(x => x[2])); h += `<div class="sb-tbl sb-fu">${htmlTable(f.all.map(([k, l, T]) => [`${l.replace(/（(.+)）/, ' $1')}${k === f.mode ? '（這次）' : ''}`, `${T} 格`]), { head: ['同樣的工作', '做完要幾格'], cls: i => (f.all[i][2] === best ? 'ok' : '') })}</div>`; }
+    const seen = cols.slice(0, f.upto), last = seen[seen.length - 1];
+    const lg = [!f.done && last && last.run.length ? '藍：這一格' : '', seen.some(c => c.run.length < 2) ? '點：CPU 閒著' : '', f.mode === 'm1' && seen.some(c => c.blocked.some(Boolean)) ? '紅：整個行程被卡住' : '', seen.some(c => c.blocked.some(Boolean)) ? '橘：在等 read()' : '', f.all ? '綠：最快' : ''].filter(Boolean).join('　');
     st.innerHTML = h + `<p class="lm-cap">${lg}</p>`;
   },
 });
@@ -5366,6 +5368,7 @@ const VSB = {
     ['d1', 'T(n) = T(n−1) + n'],
     ['d2', 'T(n) = 2T(n−1) + 1'],
   ],
+  TEX: { r2: 'T(n)=2T(\\sqrt n)+\\lg n', r1: 'T(n)=T(\\sqrt n)+1', d1: 'T(n)=T(n-1)+n', d2: 'T(n)=2T(n-1)+1' },
   // 每一層：size 字串、m（√ 型才有）、個數、每個花多少
   levels(rec, k, n) {
     const L = [];
@@ -5404,12 +5407,12 @@ Labs.reg({
     const rec = VSB.RECS.some(r => r[0] === v.rec) ? v.rec : 'r2', sq = rec[0] === 'r';
     const k = [4, 8, 16].includes(+v.k) ? +v.k : 16, n = Math.floor(+v.n);
     if (!sq && !(n >= 2 && n <= 10)) throw new Error('n 用 2～10');
-    const name = VSB.RECS.find(r => r[0] === rec)[1], L = VSB.levels(rec, k, n), F = [];
+    const name = `$${VSB.TEX[rec]}$`, L = VSB.levels(rec, k, n), F = [];
     const base = { rec, sq, k, n, L };
     const total = L.reduce((s, l) => s + l.cnt * l.each, 0);
     if (sq) {
-      const sm = rec === 'r2' ? 'S(m) = 2S(m/2) + m' : 'S(m) = S(m/2) + 1';
-      F.push({ ...base, upto: 0, note: `${name}，n = 2${VSB.sup(k)}。令 m = lg n = ${k}：√n = 2${VSB.sup(k / 2)}，位數 m 變成 m/2。所以這棵遞迴樹就是 ${sm} 的樹。基底：n = 2（m = 1）花 1。`, tag: sm });
+      const sm = rec === 'r2' ? '$S(m)=2S(m/2)+m$' : '$S(m)=S(m/2)+1$';
+      F.push({ ...base, upto: 0, note: `${name}，n = 2${VSB.sup(k)}。令 m = lg n = ${k}：√n = 2${VSB.sup(k / 2)}，位數 m 變成 m/2。所以這棵遞迴樹就是 ${sm} 的樹。基底：n = 2（m = 1）花 1。`, tag: rec === 'r2' ? 'S(m) = 2S(m/2) + m' : 'S(m) = S(m/2) + 1' });
     } else {
       F.push({ ...base, upto: 0, note: `${name}，n = ${n}，T(1) = 1。沒有「切一半」，子問題每次只少 1：直接一層一層展開。`, tag: `n = ${n}` });
     }
@@ -5431,7 +5434,7 @@ Labs.reg({
     if (rec === 'r2') end = `共 ${L.length} 層、每層都是 ${k}：總共 ${total} = m·lg m + m。換回 n：Θ(lg n · lg lg n)。對照 T(n/2) 要切 ${k} 次才到底，√n 只要 lg m = ${depth} 次。`;
     else if (rec === 'r1') end = `每層花 1，共 ${L.length} 層：總共 ${total}。開根號 ${depth} 次就到底（${depth} = lg m = lg lg n），所以 Θ(lg lg n)。`;
     else if (rec === 'd1') end = `共 ${n} 層，花費 ${L.map(l => l.each).join(' + ')} = ${total} = n(n+1)/2：Θ(n²)。`;
-    else end = `共 ${n} 層，每層翻倍：1 + 2 + … + 2${VSB.sup(n - 1)} = ${total} = 2${VSB.sup(n)} − 1：Θ(2ⁿ)。n 每多 1，總花費就多一倍。`;
+    else end = `共 ${n} 層，每層翻倍：${n <= 4 ? L.map(l => l.cnt).join(' + ') : `1 + 2 + … + 2${VSB.sup(n - 1)}`} = ${total} = 2${VSB.sup(n)} − 1：Θ(2ⁿ)。n 每多 1，總花費就多一倍。`;
     F.push({ ...base, upto: L.length, total, done: true, note: end, tag: `總共 ${total}` });
     return F;
   },
@@ -5442,7 +5445,7 @@ Labs.reg({
     const cls = (i, j) => (f.done && i === last && j === rows[0].length - 1 ? 'ok' : !f.done && i === f.upto - 1 ? 'cur' : '');
     const head = f.sq ? ['層', '大小 n', 'm = lg n', '幾個', '每個花', '這層'] : ['層', '大小', '幾個', '每個花', '這層'];
     st.innerHTML = `<div class="sb-tbl vs-t${mc > 0 ? ' vs-sq' : ''}">${rows.length ? htmlTable(rows, { head, cls }) : htmlTable([], { head })}</div>`
-      + `<p class="lm-cap">${f.done ? '綠：總花費' : '藍：剛展開的這一層'}</p>`;
+      + `<p class="lm-cap">${f.done ? '綠：總花費' : f.upto ? '藍：剛展開的這一層' : '按下一步，一層一層展開'}</p>`;
   },
 });
 
@@ -5463,7 +5466,7 @@ Labs.reg({
   id: 'pseudo', title: '偽多項式：Subset-sum 的 n·W 表', subject: 'al', lessons: ['al-np'],
   desc: '用 DP 判斷能不能挑幾個數湊出 W：表有 (n+1)·(W+1) 格。看起來是多項式，但 W 只要 lg W 個位元就寫得下，W 多 1 個位元表就寬一倍',
   form: [
-    { id: 'a', label: '數字（空白隔開，1～15）', type: 'text', value: '3 5 7 2', size: 14 },
+    { id: 'a', label: '數字（空白隔開，最多 6 個，每個 1～15）', type: 'text', value: '3 5 7 2', size: 14 },
     { id: 'W', label: '目標 W（1～15）', type: 'number', value: 12, size: 3 },
   ],
   presets: [
@@ -5471,7 +5474,8 @@ Labs.reg({
     { name: '湊不到：4 6 8，W = 11', v: { a: '4 6 8', W: 11 } },
   ],
   build(v) {
-    const a = String(v.a).trim().split(/[\s,，]+/).filter(Boolean).map(Number), W = Math.floor(+v.W);
+    const z = t => String(t).replace(/[０-９]/g, d => String.fromCharCode(d.charCodeAt(0) - 0xfee0));
+    const a = z(v.a).trim().split(/[\s,，、]+/).filter(Boolean).map(Number), W = Math.floor(+z(v.W));
     if (!a.length || a.length > 6 || a.some(x => !Number.isInteger(x) || x < 1 || x > 15)) throw new Error('數字：1～6 個整數，每個 1～15');
     if (!(W >= 1 && W <= 15)) throw new Error('W 用 1～15（表才放得下）');
     const n = a.length, { R, pick } = PSP.run(a, W), F = [], cells = (n + 1) * (W + 1);
@@ -5479,12 +5483,12 @@ Labs.reg({
     F.push({ ...base, upto: 1, note: `數字 ${a.join('、')}，能不能挑幾個加起來剛好 ${W}？表的第 i 列第 s 欄：用前 i 個數能不能湊出 s。第 0 列：什麼都不挑，只湊得出 0。`, tag: '第 0 列' });
     a.forEach((x, i) => {
       const nw = R[i + 1].map((ok, s) => ok && !R[i][s]).reduce((l, b, s) => (b ? [...l, s] : l), []);
-      F.push({ ...base, upto: i + 2, cur: i + 1, note: `第 ${i + 1} 列加入 ${x}：上一列湊得出的，這列照抄；上一列的 s 湊得出，這列的 s + ${x} 也湊得出。${nw.length ? `新增 ${nw.join('、')}（藍）。` : '沒有新增。'}`, tag: `加入 ${x}` });
+      F.push({ ...base, upto: i + 2, cur: i + 1, nw: nw.length, note: `第 ${i + 1} 列加入 ${x}：上一列湊得出的，這列照抄；上一列的 s 湊得出，這列的 s + ${x} 也湊得出。${nw.length ? `新增 ${nw.join('、')}（藍）。` : '沒有新增。'}`, tag: `加入 ${x}` });
     });
     const ok = R[n][W];
-    F.push({ ...base, upto: n + 1, ans: true, note: ok ? `最後一列第 ${W} 欄是 ✓：湊得到，挑 ${pick.map(i => a[i]).join(' + ')} = ${W}。整張表 ${n + 1} × ${W + 1} = ${cells} 格，每格 O(1)：O(nW)。` : `最後一列第 ${W} 欄是空的：湊不到。整張表 ${n + 1} × ${W + 1} = ${cells} 格，每格 O(1)：O(nW)。`, tag: ok ? '湊得到' : '湊不到' });
+    F.push({ ...base, upto: n + 1, ans: true, note: ok ? `最後一列第 ${W} 欄是 ✓：湊得到，${pick.length > 1 ? `挑 ${pick.map(i => a[i]).join(' + ')} = ${W}` : `只挑 ${a[pick[0]]} 就剛好`}。整張表 ${n + 1} × ${W + 1} = ${cells} 格，每格 O(1)：O(nW)。` : `最後一列第 ${W} 欄是空的：湊不到。整張表 ${n + 1} × ${W + 1} = ${cells} 格，每格 O(1)：O(nW)。`, tag: ok ? '湊得到' : '湊不到' });
     const bits = [4, 8, 16, 32].map(b => ({ b, Wm: 2 ** b - 1, len: (n + 1) * b, cells: (n + 1) * 2 ** b }));
-    F.push({ ...base, upto: n + 1, ans: true, bits, done: true, note: `O(nW) 不算多項式：輸入的長度是位元數。W 寫成二進位只要 lg W 個位元，位數多 1，W 就大一倍，表也寬一倍。下表：位數每多 1，格數就翻倍；位數從 16 變 32，輸入只長一倍，格數卻多了 65,536 倍。所以 Subset-sum、0/1 背包是「弱」NPC；TSP 這種「強」NPC 連這種解法都沒有。`, tag: '位數 vs 格數' });
+    F.push({ ...base, upto: n + 1, ans: true, bits, done: true, note: `O(nW) 不算多項式：輸入的長度是位元數。W 寫成二進位只要 lg W 個位元，位數多 1，W 就大一倍，表也寬一倍。下表每列位數加倍：輸入只長一倍，格數卻變成平方（16 → 32 位元，格數多了 65,536 倍）。所以 Subset-sum、0/1 背包是「弱」NPC；TSP 這種「強」NPC 連這種偽多項式解法都沒有（除非 P = NP）。`, tag: '位數 vs 格數' });
     return F;
   },
   render(f, st) {
@@ -5499,7 +5503,7 @@ Labs.reg({
     };
     let h = `<div class="sb-tbl ps-t">${htmlTable(rows, { head: ['', ...Array.from({ length: W + 1 }, (_, s) => s)], cls })}</div>`;
     if (f.bits) h += `<div class="sb-tbl sb-fu">${htmlTable(f.bits.map(x => [`${x.b} 位元`, PSP.big(x.Wm), `${x.len} 位元`, PSP.big(x.cells)]), { head: ['W 的位數', 'W 最大', '輸入長度', '表的格數'], cls: (i, j) => (j === 3 && i === f.bits.length - 1 ? 'flt' : '') })}</div>`;
-    const lg = [f.cur ? '藍：這列新湊出的' : '', f.ans ? (f.R[last][W] ? '綠：湊得到' : '紅：湊不到') : '', f.bits ? '紅：格數爆掉' : ''].filter(Boolean);
+    const lg = [f.cur && f.nw ? '藍：這列新湊出的' : '', f.ans ? (f.R[last][W] ? '綠：湊得到' : '紅：湊不到') : '', f.bits ? '紅：格數爆掉' : ''].filter(Boolean);
     st.innerHTML = h + `<p class="lm-cap">${['✓：湊得出這個和', ...lg].join('　')}</p>`;
   },
 });
@@ -5508,7 +5512,7 @@ Labs.reg({
    功耗：P ∝ 核心數 · C · V² · f，一個因素一個因素乘上去。
    成本：同一片晶圓、同一批缺陷，晶粒面積加倍：切得少、又更容易被缺陷打中。 */
 const PWR = {
-  f: x => (Math.abs(x - Math.round(x)) < 1e-9 ? String(Math.round(x)) : x.toFixed(3).replace(/0+$/, '')),
+  f: x => (Math.abs(x - Math.round(x)) < 1e-9 ? String(Math.round(x)) : x.toFixed(3).replace(/\.?0+$/, '')),
   // 晶圓：直徑 300 mm；缺陷位置固定（同一批缺陷），比較才公平
   defects(k) {
     let s = 12345; const r = () => ((s = (s * 1103515245 + 12345) % 2147483648) / 2147483648), D = [];
@@ -5558,11 +5562,11 @@ Labs.reg({
       const base = { mode: 'cost', w1, w2, D }, c1 = 5000 / w1.good, c2 = 5000 / w2.good;
       F.push({ ...base, show: 1, note: `同一片 300 mm 晶圓，晶粒 ${A} mm² 對 ${2 * A} mm²。只算完整落在圓裡的：左邊切出 ${w1.dies.length} 顆，右邊 ${w2.dies.length} 顆。面積兩倍，顆數${w2.dies.length * 2 < w1.dies.length ? '比一半還少' : '大約一半'}（邊緣浪費得更多）。`, tag: '每片幾顆' });
       F.push({ ...base, show: 2, note: `晶圓上有 ${D.length} 個缺陷（紅點），碰到缺陷的晶粒就壞掉。左邊壞 ${w1.dies.length - w1.good} 顆，良率 ${(w1.yld * 100).toFixed(0)}%；右邊壞 ${w2.dies.length - w2.good} 顆，良率 ${(w2.yld * 100).toFixed(0)}%。晶粒越大，越容易被打中。`, tag: '良率' });
-      F.push({ ...base, show: 3, c1, c2, done: true, note: `一片晶圓 $5,000，成本 = 晶圓成本 ÷ 好的顆數：左邊 $${c1.toFixed(1)}，右邊 $${c2.toFixed(1)}，是 ${(c2 / c1).toFixed(1)} 倍。顆數變少、良率又下降，兩個效果相乘，超過兩倍。`, tag: `${(c2 / c1).toFixed(1)} 倍` });
+      F.push({ ...base, show: 3, c1, c2, done: true, note: `一片晶圓 5,000 美元，成本 = 晶圓成本 ÷ 好的顆數：左邊 ${c1.toFixed(1)} 美元，右邊 ${c2.toFixed(1)} 美元，是 ${(c2 / c1).toFixed(1)} 倍。顆數變少、良率又下降，兩個效果相乘，超過兩倍。`, tag: `${(c2 / c1).toFixed(1)} 倍` });
       return F;
     }
     const C = +v.C, V = +v.V, f = +v.f, n = [1, 2, 4].includes(+v.n) ? +v.n : 1;
-    for (const [x, nm] of [[C, 'C'], [V, 'V'], [f, 'f']]) if (!(x > 0 && x <= 3)) throw new Error(`${nm} 的倍數用 0～3`);
+    for (const [x, nm] of [[C, 'C'], [V, 'V'], [f, 'f']]) if (!(x >= 0.1 && x <= 3)) throw new Error(`${nm} 的倍數用 0.1～3`);
     const steps = [['原本', 1, '']];
     let p = 1;
     if (C !== 1) { p *= C; steps.push([`C × ${PWR.f(C)}`, p, `電容是 ${PWR.f(C)} 倍：功耗也是 ${PWR.f(C)} 倍。`]); }
@@ -5573,8 +5577,8 @@ Labs.reg({
     F.push({ ...base, upto: 1, note: `動態功耗 P ∝ 核心數 · C · V² · f。從原本的 1 開始，一個因素一個因素乘上去。`, tag: 'P = 1' });
     steps.slice(1).forEach((s, i) => F.push({ ...base, upto: i + 2, note: `${s[2]}現在是原本的 ${PWR.f(s[1])} 倍。`, tag: `× ${PWR.f(s[1] / steps[i][1])}` }));
     const perf = f * n, pp = p / perf;
-    const end = `功耗是原本的 ${PWR.f(p)} 倍${p < 1 ? `，省了 ${((1 - p) * 100).toFixed(0)}%` : ''}。效能${n > 1 ? `最多是 ${PWR.f(perf)} 倍（程式要能平行，${n} 顆核心都有事做）` : `大約跟時脈一樣是 ${PWR.f(perf)} 倍`}，每份效能要花的功耗是 ${PWR.f(pp)} 倍。`
-      + (V > 1 && f > 1 && n === 1 ? '提高時脈要跟著拉電壓，功耗是三次方成長——這就是功耗牆。' : n > 1 && V === 1 && f === 1 ? '功耗跟效能一起線性成長：所以業界改放多核。' : V < 1 ? '電壓降一點，功耗降很多：平方的威力。' : '');
+    const end = `功耗是原本的 ${PWR.f(p)} 倍${p < 1 ? `，省了 ${((1 - p) * 100).toFixed(0)}%` : ''}。效能${n > 1 ? `最多是 ${PWR.f(perf)} 倍（程式要能平行，${n} 顆核心都有事做）` : `大約跟時脈一樣是 ${PWR.f(perf)} 倍`}，每份效能要花的功耗${Math.abs(pp - 1) < 1e-9 ? '跟原本一樣' : `是 ${PWR.f(pp)} 倍`}。`
+      + (V === f && V > 1 && C === 1 && n === 1 ? '提高時脈要跟著拉電壓，功耗是三次方成長——這就是功耗牆。' : n > 1 && V === 1 && f === 1 && C === 1 ? '功耗跟效能一起線性成長：所以業界改放多核。' : V < 1 && p < 1 ? '電壓降一點，功耗降很多：平方的威力。' : '');
     F.push({ ...base, upto: steps.length, p, perf, done: true, note: end, tag: `P × ${PWR.f(p)}` });
     return F;
   },
@@ -5586,19 +5590,19 @@ Labs.reg({
         const rows = [f.w1, f.w2].map((w, i) => [`${w.A} mm²`, w.dies.length, w.good, `${(w.yld * 100).toFixed(0)}%`, f.c1 ? `$${(i ? f.c2 : f.c1).toFixed(1)}` : '']);
         h += `<div class="sb-tbl sb-fu">${htmlTable(rows, { head: ['晶粒', '每片', '好的', '良率', '每顆成本'], cls: (i, j) => (f.done && j === 4 ? (i ? 'flt' : 'ok') : '') })}</div>`;
       }
-      st.innerHTML = h + `<p class="lm-cap">${['灰：完整的晶粒', f.show >= 2 ? '紅：被缺陷打中的' : '', f.done ? '綠：每顆比較便宜' : ''].filter(Boolean).join('　')}</p>`;
+      st.innerHTML = h + `<p class="lm-cap">${['灰：完整的晶粒', f.show >= 2 ? '紅：被缺陷打中的' : '', f.done ? '表：綠＝每顆比較便宜　紅＝比較貴' : ''].filter(Boolean).join('　')}</p>`;
       return;
     }
     const S = f.steps.slice(0, f.upto), mx = Math.max(1, ...f.steps.map(s => s[1]));
     const last = f.upto - 1;
     const rows = S.map((s, i) => {
-      const c = i === last ? (f.done ? (s[1] <= 1 ? 'ok' : 'bad') : 'cur') : '';
+      const c = i === last && i ? (f.done ? (s[1] < 1 - 1e-9 ? 'ok' : s[1] > 1 + 1e-9 ? 'bad' : '') : 'cur') : '';
       return `<div class="pw-row"><span class="pw-l">${s[0]}</span><span class="pw-bar ${c}"><i style="width:${(s[1] / mx * 100).toFixed(1)}%"></i></span><span class="pw-v">${PWR.f(s[1])}</span></div>`;
     }).join('');
     const one = `<span class="pw-one" style="left:${(1 / mx * 100).toFixed(1)}%"></span>`;
     const pp = f.done ? f.p / f.perf : 0;
     const tb = f.done ? `<div class="sb-tbl sb-fu">${htmlTable([[PWR.f(f.p), PWR.f(f.perf), PWR.f(pp)]], { head: ['功耗 ×', '效能 ×（最多）', '每份效能的功耗 ×'], cls: (i, j) => (j === 2 ? (pp <= 1 + 1e-9 ? 'ok' : 'flt') : '') })}</div>` : '';
-    const lg = f.done ? [f.p <= 1 ? '綠：比原本省電' : '紅：比原本耗電', pp <= 1 + 1e-9 ? '綠：每份效能沒有更耗電' : '紅：每份效能更耗電'] : ['藍：剛乘上去的這一步'];
+    const lg = f.done ? [f.p < 1 - 1e-9 ? '綠：比原本省電' : f.p > 1 + 1e-9 ? '紅：比原本耗電' : '灰：跟原本一樣', pp <= 1 + 1e-9 ? '綠：每份效能沒有更耗電' : '紅：每份效能更耗電'] : f.upto > 1 ? ['藍：剛乘上去的這一步'] : ['灰：原本的功耗'];
     st.innerHTML = `<div class="pw-g"><div class="pw-hd"><span></span><span class="pw-ax">${one}功耗（原本 = 1）</span><span></span></div>${rows}</div>` + tb
       + `<p class="lm-cap">${[...new Set(lg)].join('　')}　虛線：原本的 1</p>`;
   },
@@ -5784,5 +5788,134 @@ Labs.reg({
     const l1 = f.baseShow ? `箭頭：綠＝推得過去　紅＝推不過去（最左邊是基底${f.linkShow ? '，上面是歸納步驟' : ''}）` : '第 n 張骨牌＝第 n 個式子';
     const l2 = [f.fell && !f.done ? '藍：剛倒下' : '', f.fell ? '綠：倒下了' : '', f.done && f.fell < N ? '淡：沒倒' : '', X.L && f.done ? ((a, b) => (a && b ? '表：綠＝成立　紅＝不成立' : a ? '表：綠＝成立' : '表：紅＝不成立'))([...Array(N).keys()].some(i => IND.ok(f.c, i + 1)), [...Array(N).keys()].some(i => !IND.ok(f.c, i + 1))) : ''].filter(Boolean).join('　');
     st.innerHTML = h2 + `<p class="lm-cap">${l1}${l2 ? '<br>' + l2 : ''}</p>`;
+  },
+});
+
+/* ============ 一般生成函數：一個因式一個因式乘上去（離散：dm-recur-gf#5） ============
+   每個變數（或每種硬幣）寫成一個多項式，乘起來，xⁿ 的係數就是方法數。只算到 xⁿ 為止。 */
+const GFO = {
+  sup: k => String(k).split('').map(d => '⁰¹²³⁴⁵⁶⁷⁸⁹'[d]).join(''),
+  xp: k => (k === 0 ? '1' : k === 1 ? 'x' : `x${GFO.sup(k)}`),
+  // 一個因式：可以用的次方
+  exps(f, n) { const E = []; for (let e = f.lo; e <= Math.min(f.hi, n); e += f.st) E.push(e); return E; },
+  poly(f, n) {
+    const E = GFO.exps(f, n), inf = f.hi === Infinity;
+    if (E.length <= 4 && !inf) return E.map(GFO.xp).join(' + ');
+    return `${E.slice(0, 3).map(GFO.xp).join(' + ')} + ⋯${inf ? '' : ` + ${GFO.xp(f.hi)}`}`;
+  },
+  mul(a, b, n) { const c = Array(n + 1).fill(0); a.forEach((x, i) => { if (x) b.forEach((y, j) => { if (y && i + j <= n) c[i + j] += x * y; }); }); return c; },
+};
+Labs.reg({
+  id: 'ogf', title: '一般生成函數：乘開找 xⁿ 的係數', subject: 'dm', lessons: ['dm-recur-gf'],
+  desc: '每個變數（每種硬幣）寫成一個多項式，能用幾個就放哪些次方。一個一個乘上去，次方相加＝總數；最後 xⁿ 的係數就是方法數',
+  form: [
+    { id: 'mode', label: '', type: 'select', options: [['eq', '整數解 e₁ + e₂ + … = n'], ['coin', '硬幣湊 n 元（每種不限個數）']], value: 'eq' },
+    { id: 'spec', label: '整數解：每個變數的範圍（2-5 或 0-，空白隔開）；硬幣：面額', type: 'text', value: '0- 0- 0-', size: 16 },
+    { id: 'n', label: 'n', type: 'number', value: 5, size: 3 },
+  ],
+  presets: [
+    { name: '剛剛的寫：e₁ + e₂ + e₃ = 5', v: { mode: 'eq', spec: '0- 0- 0-', n: 5 } },
+    { name: '剛剛的選擇：1 元、2 元硬幣湊 6 元', v: { mode: 'coin', spec: '1 2', n: 6 } },
+    { name: '例題：有上下限，湊 17', v: { mode: 'eq', spec: '2-5 3-6 4-7', n: 17 } },
+  ],
+  build(v) {
+    const coin = v.mode === 'coin', n = Math.floor(+v.n), toks = String(v.spec).trim().split(/[\s,，]+/).filter(Boolean);
+    if (!(n >= 1 && n <= 18)) throw new Error('n 用 1～18（表才放得下）');
+    if (!toks.length || toks.length > 4) throw new Error('1～4 個因式');
+    const fs = toks.map(t => {
+      if (coin) { const c = +t; if (!Number.isInteger(c) || c < 1 || c > 10) throw new Error('面額用 1～10 的整數'); return { lo: 0, hi: Infinity, st: c, lab: `${c} 元` }; }
+      const m = /^(\d+)-(\d*)$/.exec(t); if (!m) throw new Error(`範圍寫成 2-5（2 到 5）或 0-（0 以上）：${t}`);
+      const lo = +m[1], hi = m[2] === '' ? Infinity : +m[2]; if (hi < lo) throw new Error(`${t}：上限比下限小`);
+      return { lo, hi, st: 1, lab: '' };
+    });
+    fs.forEach((f, i) => { if (!coin) f.lab = `e${'₁₂₃₄'[i]}`; });
+    const vec = f => { const a = Array(n + 1).fill(0); GFO.exps(f, n).forEach(e => { a[e] = 1; }); return a; };
+    const rows = [], F = [], base = { n, fs, coin, rows };
+    F.push({ ...base, upto: 0, note: `${coin ? `每種硬幣用 j 個，就貢獻 x 的 (面額 × j) 次方` : '每個變數能取哪些值，就放哪些次方'}：${fs.map(f => `${f.lab} → (${GFO.poly(f, n)})`).join('，')}。全部乘起來，找 ${GFO.xp(n)} 的係數。`, tag: `${fs.length} 個因式` });
+    let cur = vec(fs[0]); rows.push(cur);
+    F.push({ ...base, upto: 1, cur: 0, note: `第 1 列是 ${fs[0].lab} 自己：能取的次方，係數都是 1。表只算到 ${GFO.xp(n)}，更高次用不到。`, tag: fs[0].lab });
+    for (let i = 1; i < fs.length; i++) {
+      cur = GFO.mul(cur, vec(fs[i]), n); rows.push(cur);
+      const nz = cur.map((c, k) => [c, k]).filter(([c]) => c);
+      F.push({ ...base, upto: i + 1, cur: i, note: `再乘 (${GFO.poly(fs[i], n)})（${fs[i].lab}）：每一項跟每一項相乘、次方相加，同次方的加起來。${nz.length ? `現在 ${GFO.xp(n)} 的係數是 ${cur[n]}。` : ''}`, tag: `× ${fs[i].lab}` });
+    }
+    // 直接列出所有解，對答案
+    const sols = [], go = (i, left, acc) => { if (sols.length > 400) return; if (i === fs.length) { if (!left) sols.push(acc.slice()); return; } GFO.exps(fs[i], left).forEach(e => go(i + 1, left - e, [...acc, coin ? e / fs[i].st : e])); };
+    go(0, n, []);
+    const ans = cur[n];
+    F.push({ ...base, upto: fs.length, done: true, sols, ans, note: `${GFO.xp(n)} 的係數是 ${ans}：${ans} ${coin ? '種湊法' : '組解'}。下面直接列出來對答案，${sols.length === ans ? '一樣 ✓' : `列出 ${sols.length} 個`}。${coin ? '每組數字是每種硬幣各用幾個。' : ''}`, tag: `${ans} ${coin ? '種' : '組'}` });
+    return F;
+  },
+  render(f, st) {
+    const n = f.n, R = f.rows.slice(0, f.upto);
+    const tbl = R.map((r, i) => [i ? `× ${f.fs[i].lab}` : f.fs[0].lab, ...r.map(c => c || '')]);
+    const cls = (i, j) => (j === n + 1 && i === R.length - 1 ? (f.done ? 'ok' : 'cur') : !f.done && i === f.cur && j && tbl[i][j] !== '' ? 'ps-on' : '');
+    let h = R.length ? `<div class="sb-tbl ps-t">${htmlTable(tbl, { head: ['', ...Array.from({ length: n + 1 }, (_, k) => k)], cls })}</div>` : `<div class="rb-line">${f.fs.map(x => `<span class="mn-t">${x.lab}：${GFO.poly(x, n)}</span>`).join('')}</div>`;
+    if (f.done) h += `<div class="rb-line"><span class="mn-h">${f.coin ? f.fs.map(x => x.lab).join('、') + ' 各幾個' : `(${f.fs.map(x => x.lab).join(', ')})`}</span> ${f.sols.slice(0, 12).map(s => `<span class="mn-t ok">(${s.join(', ')})</span>`).join('')}${f.sols.length > 12 ? `<span class="mn-h">…共 ${f.sols.length} 組</span>` : ''}</div>`;
+    st.innerHTML = h + `<p class="lm-cap">表頭：x 的次方　格子：係數（空白＝0）　${f.done ? '綠：xⁿ 的係數＝答案' : '藍：目前 xⁿ 的係數'}</p>`;
+  },
+});
+
+/* ============ 指數生成函數：字串有順序（離散：dm-recur-gf#6） ============
+   每個字母的限制 → 一個 EGF（eˣ 的組合），乘起來展開成 Σ cⱼ e^{jx}，答案是 Σ cⱼ jⁿ。
+   n 小的時候直接列出所有字串對答案，順便算「不管順序」只有幾種。 */
+const EGF = {
+  K: { any: '沒有限制', even: '偶數次', odd: '奇數次', one: '至少一次' },
+  // 各限制寫成 {j: 係數}，代表 Σ 係數·e^{jx}
+  M: { any: { 1: 1 }, even: { 1: 0.5, '-1': 0.5 }, odd: { 1: 0.5, '-1': -0.5 }, one: { 1: 1, 0: -1 } },
+  T: { any: 'e^x', even: '\\frac{e^x+e^{-x}}{2}', odd: '\\frac{e^x-e^{-x}}{2}', one: 'e^x-1' },
+  ok: (c, m) => (c === 'any' ? true : c === 'even' ? m % 2 === 0 : c === 'odd' ? m % 2 === 1 : m >= 1),
+  mul(A, B) { const C = {}; for (const a in A) for (const b in B) { const k = +a + +b; C[k] = (C[k] || 0) + A[a] * B[b]; } for (const k in C) if (Math.abs(C[k]) < 1e-12) delete C[k]; return C; },
+  fr(x) { for (const q of [1, 2, 4, 8]) { const p = Math.round(x * q); if (Math.abs(p / q - x) < 1e-9) return [p, q]; } return [x, 1]; },
+  ej: j => (j === 0 ? '1' : j === 1 ? 'e^{x}' : j === -1 ? 'e^{-x}' : `e^{${j}x}`),
+  // Σ cⱼ e^{jx} 的 TeX（j 由大到小）
+  tex(C) {
+    return Object.keys(C).map(Number).sort((a, b) => b - a).map((j, i) => {
+      const [p, q] = EGF.fr(C[j]), a = Math.abs(p), neg = p < 0;
+      const co = q === 1 ? (a === 1 && j !== 0 ? '' : String(a)) : `\\frac{${a}}{${q}}`;
+      return `${neg ? '-' : i ? '+' : ''}${co}${j === 0 ? (co ? '' : '1') : EGF.ej(j)}`;
+    }).join('') || '0';
+  },
+};
+Labs.reg({
+  id: 'egf', title: '指數生成函數：字串有順序', subject: 'dm', lessons: ['dm-recur-gf'],
+  desc: '每個字母的出現次數限制對應一個 EGF，乘起來展開成 eᵏˣ 的組合；eᵏˣ 的 xⁿ/n! 係數是 kⁿ。n 小的時候直接列出所有字串對答案',
+  form: [
+    { id: 'k', label: '字母', type: 'select', options: [['2', 'a、b'], ['3', 'a、b、c']], value: '3' },
+    { id: 'ca', label: 'a', type: 'select', options: Object.entries(EGF.K), value: 'even' },
+    { id: 'cb', label: 'b', type: 'select', options: Object.entries(EGF.K), value: 'any' },
+    { id: 'cc', label: 'c', type: 'select', options: Object.entries(EGF.K), value: 'any' },
+    { id: 'n', label: '長度 n（1 到 6）', type: 'number', value: 2, size: 3 },
+  ],
+  presets: [
+    { name: '剛剛的寫：a 偶數次，n = 2', v: { k: '3', ca: 'even', cb: 'any', cc: 'any', n: 2 } },
+    { name: '剛剛的填空：a、b 長度 3', v: { k: '2', ca: 'any', cb: 'any', cc: 'any', n: 3 } },
+    { name: '例題：每個字母至少一次', v: { k: '3', ca: 'one', cb: 'one', cc: 'one', n: 4 } },
+    { name: 'a 奇數次、b 偶數次', v: { k: '2', ca: 'odd', cb: 'even', cc: 'any', n: 3 } },
+  ],
+  build(v) {
+    const k = v.k === '2' ? 2 : 3, n = Math.floor(+v.n), L = 'abc'.slice(0, k).split('');
+    if (!(n >= 1 && n <= 6)) throw new Error('n 用 1～6');
+    const cs = [v.ca, v.cb, v.cc].slice(0, k).map(c => (EGF.M[c] ? c : 'any'));
+    const F = [], base = { k, n, L, cs };
+    F.push({ ...base, show: 1, note: `長度 ${n} 的字串，用 ${L.join('、')}，${L.map((l, i) => `${l} ${EGF.K[cs[i]]}`).join('、')}。字串有順序（ab 和 ba 不一樣），所以用指數生成函數：每個字母寫一個 EGF，$${L.map((l, i) => EGF.T[cs[i]]).map(t => (/[+-]/.test(t) && !/^\\frac/.test(t) ? `(${t})` : t)).join('\\cdot ')}$。`, tag: 'EGF' });
+    let C = { 0: 1 }; cs.forEach(c => { C = EGF.mul(C, EGF.M[c]); });
+    F.push({ ...base, show: 2, C, note: `乘開，整理成 $e^{jx}$ 的組合：$${EGF.tex(C)}$。`, tag: '乘開' });
+    const terms = Object.keys(C).map(Number).sort((a, b) => b - a), ans = Math.round(terms.reduce((s, j) => s + C[j] * (j === 0 ? 0 : j ** n), 0));
+    const rd = terms.filter(j => j !== 0).map(j => { const [p, q] = EGF.fr(C[j]); const a = Math.abs(p); return `${p < 0 ? '-' : '+'}${q === 1 ? (a === 1 ? '' : a + '\\cdot ') : `\\frac{${a}}{${q}}\\cdot `}${j < 0 ? `(${j})` : j}^{${n}}`; }).join('').replace(/^\+/, '');
+    F.push({ ...base, show: 3, C, ans, note: `$e^{jx}$ 的 $\\frac{x^{${n}}}{${n}!}$ 係數是 $j^{${n}}$${C[0] ? '（常數項沒有 $x^n$，不算）' : ''}：$${rd}=${ans}$。`, tag: `${ans} 個` });
+    const all = [], go = s => { if (s.length === n) { all.push(s); return; } L.forEach(l => go(s + l)); };
+    go('');
+    const good = all.filter(s => L.every((l, i) => EGF.ok(cs[i], s.split(l).length - 1)));
+    const combos = new Set(good.map(s => s.split('').sort().join(''))).size;
+    F.push({ ...base, show: 4, C, ans, all, good, combos, done: true, note: `直接列出全部 ${all.length} 個字串，符合的有 ${good.length} 個${good.length === ans ? '，跟 EGF 一樣 ✓' : ''}。如果不管順序（只看每個字母用幾個），只有 ${combos} 種：這是一般生成函數在數的東西。`, tag: good.length === ans ? '對上了' : '對不上' });
+    return F;
+  },
+  render(f, st) {
+    const U = { any: 'eˣ', even: '(eˣ + e⁻ˣ)/2', odd: '(eˣ − e⁻ˣ)/2', one: 'eˣ − 1' };
+    let h = `<div class="sb-tbl">${htmlTable(f.L.map((l, i) => [l, EGF.K[f.cs[i]], U[f.cs[i]]]), { head: ['字母', '限制', 'EGF'] })}</div>`;
+    if (f.ans != null) h += `<div class="rb-line"><span class="mn-h">EGF 算出</span> <span class="mn-t ok">${f.ans} 個</span>${f.done ? ` <span class="mn-h">直接數</span> <span class="mn-t ${f.good.length === f.ans ? 'ok' : 'bad'}">${f.good.length} 個</span> <span class="mn-h">不管順序</span> <span class="mn-t">${f.combos} 種</span>` : ''}</div>`;
+    if (f.done) h += f.all.length <= 81 ? `<div class="eg-g">${f.all.map(s => `<span class="mn-t ${f.good.includes(s) ? 'ok' : 'rb-x'}">${s}</span>`).join('')}</div>` : `<p class="lm-cap">字串太多（${f.all.length} 個），只列數量</p>`;
+    st.innerHTML = h + `<p class="lm-cap">${f.done ? '綠：符合限制的字串　淡：不符合' : f.ans != null ? '綠：EGF 算出的答案' : '每個字母的限制 → 一個 EGF，全部相乘'}</p>`;
   },
 });

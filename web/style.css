@@ -2738,7 +2738,7 @@ svg.lm .lm-t.ss-lab { font: 600 13px var(--f-mono); }
 /* 執行緒對應：CPU 閒著＝淡點（沿用 .sl-e 的意思），等 I/O 那列橘字 */
 .th-g .lab-tbl td.sl-e { color: var(--ink-2); opacity: .55; border-style: dashed; }
 .th-g .lab-tbl td.th-w { color: var(--warn); font-weight: 700; }
-.th-g .lab-tbl th, .th-g .lab-tbl td { min-width: 1.6em; padding: 5px 3px; }
+.th-g .lab-tbl th, .th-g .lab-tbl td { min-width: 1.4em; padding: 4px 2px; font-size: 12px; }
 /* 變數變換：m 欄加粗，讓「每層除以 2」一眼看出來 */
 .vs-sq .lab-tbl td:nth-child(3) { font-weight: 700; }
 /* 偽多項式：表很寬，格子縮小 */
@@ -2779,3 +2779,7 @@ svg.lm.id-w .id-lk { stroke-width: 2; }
 svg.lm.id-w .id-lk.rl { stroke: var(--good); }
 svg.lm.id-w .id-lk.bad { stroke: var(--bad); stroke-dasharray: 4 3; }
 svg.lm.id-w .id-x { fill: var(--bad); font-weight: 700; }
+/* 指數生成函數：所有字串排成小方塊，綠＝符合、淡＝不符合 */
+.eg-g { display: flex; flex-wrap: wrap; gap: 4px; margin: 8px 0 4px; }
+.eg-g .mn-t { font-family: var(--f-mono); font-size: 12px; padding: 1px 5px; }
+.eg-g .mn-t.rb-x { opacity: .4; }
