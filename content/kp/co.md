@@ -359,6 +359,8 @@ $$\text{CPI}=\sum_i \text{CPI}_i\times(\text{第 }i\text{ 類占的比例})$$
 !! 比較 $\text{CPI}/f$。
 >> 時脈高不一定快——這就是考試最愛的陷阱。
 
+@玩 perf | 按播放，看 CPU 時間是長方形的面積：寬是指令數，高是 CPI × 週期。到「換數字」選「MIPS 會騙人」、「時脈陷阱（剛剛的寫題）」；做完例題，再選「例題（對答案）」。
+
 @例題 機器 A：時脈 2 GHz、CPI 2.0；機器 B：時脈 3 GHz、CPI 3.6。同一個程式（IC 相同），哪台快？快幾倍？
 @寫 寫出兩台的 CPU 時間（用 IC 表示） | A：$\text{IC}\times2.0/(2\times10^9)=\text{IC}\times10^{-9}$；B：$\text{IC}\times3.6/(3\times10^9)=\text{IC}\times1.2\times10^{-9}$。
 @寫 相除 | $\frac{1.2}{1.0}=1.2$。

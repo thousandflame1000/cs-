@@ -2331,3 +2331,7 @@ svg.lm.latency .lt-h { font: 600 12px var(--f-body); fill: var(--ink-2); }
 .wp-c.on { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 16%, var(--surface)); color: var(--ink); }
 .wp-d { color: var(--warn); }
 .wp-op { text-align: center; margin: 0 0 8px; font-family: var(--f-mono); }
+/* 效能鐵律（perf） */
+svg.lm.perf .pf-t { font: 800 14px var(--f-mono); fill: var(--ink); text-anchor: middle; }
+svg.lm.perf .pf-s { font: 11px var(--f-mono); fill: var(--ink-2); text-anchor: middle; }
+svg.lm.perf .pf-n { font: 700 12px var(--f-body); fill: var(--ink); text-anchor: middle; }

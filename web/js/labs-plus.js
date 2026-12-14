@@ -1192,3 +1192,42 @@ Labs.reg({
     st.innerHTML = (f.op ? `<p class="wp-op"><b>${f.op === 'W' ? '寫' : '讀'} ${f.a}</b>　塊 ${Math.floor(f.a / f.B)} → 第 ${f.ln} 行</p>` : '') + `<div class="wp-wrap">${side('write-back<small>＋write-allocate</small>', f.wb.c, [['rd', '讀塊', f.wb.rd], ['wbk', '寫回塊', f.wb.wbk]], ch.wb, true)}${side('write-through<small>＋no-write-allocate</small>', f.wt.c, [['rd', '讀塊', f.wt.rd], ['ww', '寫字', f.wt.ww]], ch.wt, false)}</div><p class="lm-cap">藍框：這次動到的那一行　藍底：這一步增加的記憶體傳輸　dirty：改過、跟記憶體不一樣</p>`;
   },
 });
+
+/* ============ 效能鐵律：CPU 時間 = IC × CPI × T（計組：co-perf#1） ============
+   長方形：寬＝指令數、高＝CPI × 週期（每條指令平均花多久），面積＝CPU 時間。 */
+Labs.reg({
+  id: 'perf', title: '效能鐵律：時間是長方形的面積', subject: 'co', lessons: ['co-perf'],
+  desc: 'CPU 時間 = 指令數 × CPI × 時脈週期。寬是指令數、高是每條指令平均花的時間；只看時脈或 MIPS 會被騙',
+  form: [{ id: 'ia', label: 'A：指令數（億條）', type: 'number', value: '10', size: 5 }, { id: 'ca', label: 'A：CPI', type: 'number', value: '1.5', size: 5 }, { id: 'fa', label: 'A：時脈（GHz）', type: 'number', value: '2', size: 5 },
+    { id: 'ib', label: 'B：指令數（億條）', type: 'number', value: '8', size: 5 }, { id: 'cb', label: 'B：CPI', type: 'number', value: '2', size: 5 }, { id: 'fb', label: 'B：時脈（GHz）', type: 'number', value: '2.5', size: 5 }],
+  presets: [{ name: '兩台機器', v: { ia: '10', ca: '1.5', fa: '2', ib: '8', cb: '2', fb: '2.5' } }, { name: 'MIPS 會騙人', v: { ia: '10', ca: '1', fa: '2', ib: '6', cb: '1.5', fb: '2' } },
+    { name: '時脈陷阱（剛剛的寫題）', v: { ia: '10', ca: '1.5', fa: '2', ib: '10', cb: '2.4', fb: '3' } }, { name: '例題（對答案）', v: { ia: '10', ca: '2', fa: '2', ib: '10', cb: '3.6', fb: '3' } }],
+  build(v) {
+    const M = [['A', +v.ia, +v.ca, +v.fa], ['B', +v.ib, +v.cb, +v.fb]];
+    M.forEach(([n, i, c, f]) => { if (!(i > 0 && i <= 1000) || !(c > 0 && c <= 20) || !(f > 0 && f <= 10)) throw new Error(`${n}：指令數 0 到 1000 億、CPI 0 到 20、時脈 0 到 10 GHz`); });
+    const r = x => +x.toPrecision(3), F = [];
+    const D = M.map(([n, i, c, f]) => ({ n, i, c, f, cyc: i * c, t: i * c / (10 * f), mips: f * 1000 / c }));   // 億條 × CPI ÷ (GHz × 10⁹) → 秒
+    const base = { D };
+    F.push(Object.assign({ k: 0, note: 'CPU 時間 = 指令數 × CPI × 時脈週期。畫成長方形：寬是指令數，高是「每條指令平均花多久」= CPI × 週期，面積就是時間。' }, base));
+    D.forEach((d, j) => F.push(Object.assign({ k: j + 1, note: `${d.n}：${r(d.i)} 億條 × CPI ${r(d.c)} = ${r(d.cyc)} 億個週期；時脈 ${r(d.f)} GHz，一個週期 ${r(1 / d.f)} 奈秒；時間 = ${r(d.cyc)} 億 × ${r(1 / d.f)} 奈秒 = ${r(d.t)} 秒。` }, base)));
+    const [A, B] = D, fast = A.t <= B.t ? A : B, slow = fast === A ? B : A, same = Math.abs(A.t - B.t) < 1e-9;
+    F.push(Object.assign({ k: 3, win: same ? null : fast.n, note: same ? `兩台一樣快：${r(A.t)} 秒。` : `${fast.n} 比較快：${r(slow.t)} ÷ ${r(fast.t)} = ${r(slow.t / fast.t)} 倍（面積比）。` }, base));
+    const fm = A.f === B.f ? null : (A.f > B.f ? A : B), mm = A.mips === B.mips ? null : (A.mips > B.mips ? A : B), traps = [];
+    if (!same && fm && fm !== fast) traps.push(`${fm.n} 時脈比較高（${r(fm.f)} GHz），卻比較慢：CPI 也變大了`);
+    if (!same && mm && mm !== fast) traps.push(`${mm.n} 的 MIPS 比較高（${Math.round(mm.mips)} 對 ${Math.round((mm === A ? B : A).mips)}），卻比較慢：MIPS 不管指令數`);
+    F.push(Object.assign({ k: 3, win: same ? null : fast.n, end: true, trap: traps.length > 0, note: traps.length ? `陷阱：${traps.join('；')}。三個數要乘在一起才是時間。` : `這次時脈和 MIPS 沒有騙人，但還是要三個數乘起來比，才確定。MIPS：A ${Math.round(A.mips)}、B ${Math.round(B.mips)}。` }, base));
+    return F;
+  },
+  render(f, st) {
+    const D = f.D, W = 360, H = 236, top = 34, maxW = Math.max(...D.map(d => d.i)), maxH = Math.max(...D.map(d => d.c / d.f)), sx = 150 / maxW, sy = 140 / maxH, r = x => +x.toPrecision(3);
+    let s = '';
+    D.forEach((d, j) => {
+      if (f.k <= j && f.k < 3) return;
+      const w = d.i * sx, h = d.c / d.f * sy, cx = 90 + j * 180, x0 = cx - w / 2, y0 = top + 140 - h, cls = f.k === j + 1 ? 'on' : f.win === d.n ? 'on mid' : '';
+      s += `<g class="lm-cell ${cls}"><rect x="${x0}" y="${y0}" width="${w}" height="${h}" rx="3"/></g>`;
+      s += LM.text(cx, y0 - 6, `CPI ${r(d.c)} × ${r(1 / d.f)} ns`, 'pf-s') + LM.text(cx, y0 + h / 2 + 5, `${r(d.t)} 秒`, 'pf-t');
+      s += LM.text(cx, top + 156, `${r(d.i)} 億條`, 'am') + LM.text(cx, top + 178, `${d.n}：${r(d.f)} GHz`, 'pf-n');
+    });
+    st.innerHTML = LM.W(W, H, s, 'perf') + `<p class="lm-cap">寬：指令數　高：CPI × 週期（每條指令平均花多久）　面積：CPU 時間　藍：這一步算的　綠：比較快的</p>`;
+  },
+});
