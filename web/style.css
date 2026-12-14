@@ -2637,3 +2637,17 @@ svg.lm .sc-l.gm-cur { fill: var(--accent); font-weight: 700; }
 .fh .fh-t { font: 600 12px var(--f-mono); fill: var(--ink); }
 .fh .fh-e { stroke: var(--ink-2); stroke-width: 1.4; }
 .fh .fh-rl { stroke: var(--ink-2); stroke-width: 1.4; stroke-dasharray: 3 4; }
+
+/* 日誌：藍＝這一步寫的、紅＝不一致、綠＝重放補上；舊內容淡掉 */
+.jr-row { display: flex; align-items: stretch; gap: 6px; margin: 6px 0; flex-wrap: wrap; }
+.jr-h { width: 64px; font-size: 12px; color: var(--ink-2); display: flex; align-items: center; }
+.jr-b { border: 1.5px solid var(--line); border-radius: 8px; padding: 4px 8px; min-width: 64px; text-align: center; }
+.jr-b.old { opacity: .55; }
+.jr-b.new { border-color: var(--ink-2); }
+.jr-b.cur { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 14%, var(--surface)); opacity: 1; }
+.jr-b.bad { border-color: var(--bad); background: color-mix(in srgb, var(--bad) 10%, var(--surface)); opacity: 1; }
+.jr-b.fix { border-color: var(--good); background: color-mix(in srgb, var(--good) 14%, var(--surface)); }
+.jr-k { font-size: 12px; color: var(--ink-2); }
+.jr-v { font: 700 14px var(--f-mono); }
+.jr-crash { text-align: center; font-weight: 700; color: var(--bad); border: 1.5px solid var(--bad); border-radius: 8px; padding: 2px 0; margin-bottom: 6px; }
+.jr-at { color: var(--accent); font-weight: 700; }

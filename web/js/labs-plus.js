@@ -3954,3 +3954,74 @@ Labs.reg({
       + `<p class="lm-cap">藍：這步動到的　綠：最小　橘框：有記號　虛線：根串列</p>`;
   },
 });
+
+/* ============ 當機與日誌（作業系統：os-storage#5） ============ */
+const JR = {
+  P: { B: '位元圖', I: 'inode', D: '資料區塊' },
+  // 在檔案尾巴加一個區塊：位元圖標記區塊 5 已用、inode 指向區塊 5、區塊 5 寫進資料
+  check(s) {
+    const out = [];
+    if (s.B && !s.I) out.push(['B', '位元圖說區塊 5 被用了，卻沒有 inode 指向它：空間漏掉']);
+    if (s.I && !s.B) out.push(['I', 'inode 指向區塊 5，位元圖卻說它是空的：之後可能被別的檔案拿走']);
+    if (s.I && !s.D) out.push(['D', 'inode 指向區塊 5，裡面卻還是舊的垃圾：讀到垃圾（metadata 一致，fsck 也看不出來）']);
+    return out;
+  },
+};
+Labs.reg({
+  id: 'journal', title: '寫到一半當機：fsck 和日誌', subject: 'os', lessons: ['os-storage'],
+  desc: '在檔案尾巴加一個區塊要寫三個地方。沒有日誌，當機就可能不一致；有日誌，看有沒有 commit：有就重放，沒有就丟掉',
+  form: [
+    { id: 'mode', label: '做法', type: 'select', value: 'log', options: [['none', '沒有日誌（直接寫）'], ['log', '日誌（先寫日誌、commit、再套用）']] },
+    { id: 'crash', label: '寫完第幾步當機（0 = 不當機）', value: '4', size: 4 },
+  ],
+  presets: [
+    { name: '沒有日誌：寫完位元圖就當機', v: { mode: 'none', crash: '1' } },
+    { name: '沒有日誌：寫完 inode 就當機', v: { mode: 'none', crash: '2' } },
+    { name: '日誌：commit 前當機', v: { mode: 'log', crash: '1' } },
+    { name: '日誌：套用到一半當機（例題的 T2）', v: { mode: 'log', crash: '4' } },
+  ],
+  build(v) {
+    const log = v.mode !== 'none', crash = parseInt(v.crash, 10), K = ['B', 'I', 'D'];
+    const steps = log ? [['log'], ['commit'], ['B'], ['I'], ['D'], ['free']] : [['B'], ['I'], ['D']];
+    if (!(crash >= 0 && crash <= steps.length)) throw new Error(`0～${steps.length}`);
+    const disk = { B: false, I: false, D: false }, J = { has: false, commit: false }, F = [];
+    const snap = (note, ex = {}) => F.push({ log, disk: { ...disk }, J: { ...J }, steps, at: ex.at ?? -1, crashed: !!ex.crashed, bad: ex.bad || [], fix: ex.fix || [], note, tag: ex.tag, done: ex.done });
+    snap(`要在檔案尾巴加一個區塊：${log ? '先寫日誌、commit，再改' : '直接改'}位元圖、inode、資料區塊三個地方。${crash ? `寫完第 ${crash} 步會當機。` : '這次不當機。'}`, { tag: '開始' });
+    const say = { log: '把三個新內容（位元圖、inode、資料）循序寫進日誌', commit: '在日誌寫下 commit：這筆交易完整了', free: '三個都套用完，回收這筆日誌', B: '位元圖標記區塊 5 已用', I: 'inode 加一個指標指向區塊 5', D: '資料寫進區塊 5' };
+    let i = 0;
+    for (; i < steps.length; i++) {
+      const s = steps[i][0];
+      if (s === 'log') J.has = true; else if (s === 'commit') J.commit = true; else if (s === 'free') { J.has = false; J.commit = false; } else disk[s] = true;
+      snap(`第 ${i + 1} 步　${log && 'BID'.includes(s) ? '套用到真正位置：' : ''}${say[s]}。`, { at: i, tag: `第 ${i + 1} 步` });
+      if (crash && i + 1 === crash) break;
+    }
+    if (!crash) { snap('沒有當機，全部寫完：三個地方一致。', { done: true, tag: '一致' }); return F; }
+    snap(`當機！寫完第 ${crash} 步，後面都沒寫到。`, { crashed: true, at: crash - 1, tag: '當機' });
+    if (!log) {
+      const bad = JR.check(disk);
+      snap(bad.length ? `重開機。沒有日誌，不知道哪裡寫到一半，只能跑 fsck 掃整個磁碟。${bad.map(b => b[1]).join('；')}。` : '重開機。三個地方剛好一致。', { crashed: true, bad: bad.map(b => b[0]), tag: 'fsck' });
+      snap(bad.length ? `${bad.some(b => b[0] === 'D') ? '這種情況 fsck 也看不出來。' : 'fsck 可以修，但要掃整個磁碟，磁碟越大越慢。'}改用日誌就不會這樣。` : '這次運氣好。', { crashed: true, bad: bad.map(b => b[0]), done: true, tag: bad.length ? '不一致' : '一致' });
+      return F;
+    }
+    if (!J.has) { snap('重開機，看日誌：是空的（已經回收）。三個地方都已經寫好，不用做事。', { done: true, tag: '一致' }); return F; }
+    if (!J.commit) {
+      snap('重開機，只看日誌（不用掃整個磁碟）：這筆沒有 commit → 丟掉。真正位置一個都還沒改，維持舊的，一致。', { done: true, tag: '丟掉' });
+      return F;
+    }
+    const todo = K.filter(k => !disk[k]);
+    K.forEach(k => { disk[k] = true; }); J.has = false; J.commit = false;
+    snap(`重開機，只看日誌：這筆有 commit → 照日誌重放三個地方${todo.length ? `（沒寫到的${todo.map(k => JR.P[k]).join('、')}補上；已經寫過的再寫一次也一樣）` : '（都已經寫過，再寫一次也一樣）'}。一致。`, { fix: K, done: true, tag: '重放' });
+    return F;
+  },
+  render(f, st) {
+    const box = (k) => {
+      const cls = ['jr-b', f.disk[k] ? 'new' : 'old', f.bad.includes(k) ? 'bad' : '', f.fix.includes(k) ? 'fix' : '', f.steps[f.at] && f.steps[f.at][0] === k && !f.crashed ? 'cur' : ''].join(' ');
+      return `<div class="${cls}"><div class="jr-k">${JR.P[k]}</div><div class="jr-v">${f.disk[k] ? '新' : '舊'}</div></div>`;
+    };
+    const cur = f.steps[f.at] && !f.crashed ? f.steps[f.at][0] : '';
+    const jl = f.log ? `<div class="jr-row"><div class="jr-h">日誌</div><div class="jr-b ${f.J.has ? 'new' : 'old'} ${cur === 'log' || cur === 'free' ? 'cur' : ''}"><div class="jr-k">三個新內容</div><div class="jr-v">${f.J.has ? '有' : '—'}</div></div><div class="jr-b ${f.J.commit ? 'new' : 'old'} ${cur === 'commit' ? 'cur' : ''}"><div class="jr-k">commit</div><div class="jr-v">${f.J.commit ? '有' : '—'}</div></div></div>` : '';
+    st.innerHTML = `${f.crashed ? '<div class="jr-crash">當機</div>' : ''}${jl}<div class="jr-row"><div class="jr-h">真正位置</div>${['B', 'I', 'D'].map(box).join('')}</div>`
+      + `<p class="lm-cap">${f.steps.map((s, i) => `<span class="${i === f.at ? 'jr-at' : ''}">${i + 1} ${({ log: '日誌', commit: 'commit', free: '回收', B: '位元圖', I: 'inode', D: '資料' })[s[0]]}</span>`).join('  ')}</p>`
+      + `<p class="lm-cap">藍：這一步寫的　紅：不一致　綠：重放補上</p>`;
+  },
+});
