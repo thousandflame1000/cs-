@@ -2662,3 +2662,9 @@ svg.lm .sc-l.gm-cur { fill: var(--accent); font-weight: 700; }
 .rb-t { display: block; }
 .rb-t .rb-d { fill: var(--surface-2); stroke: var(--ink-2); stroke-width: 1.2; }
 .rb-t .rb-d.rb-hot { fill: color-mix(in srgb, var(--accent) 30%, var(--surface)); stroke: var(--accent); }
+
+/* 管線例外：紅＝出事的那一級、劃掉淡化＝被清掉、綠字＝例外處理程式（處理的答案） */
+.px-tbl .lab-tbl th, .px-tbl .lab-tbl td { min-width: 0; padding: 6px 5px; font-size: 13px; }
+.px-bad { color: var(--bad); font-weight: 700; text-decoration: line-through; }
+.px-fl { color: var(--ink-2); text-decoration: line-through; opacity: .6; }
+.px-h { color: var(--good); font-weight: 600; }

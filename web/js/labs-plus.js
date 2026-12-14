@@ -4090,3 +4090,74 @@ Labs.reg({
     st.innerHTML = body + `<p class="lm-cap">${f.seq.map((x, i) => `${nm}${sb(i + 1)} = <b>${x}</b>`).join('　')}</p><p class="lm-cap">藍：最後一步</p>`;
   },
 });
+
+/* ============ 管線裡的例外（計組：co-pipeline#4） ============ */
+const PX = {
+  ST: ['IF', 'ID', 'EX', 'MEM', 'WB'],
+  why: { IF: '取指令時頁面錯誤', ID: '未定義的指令', EX: 'add 溢位', MEM: '存取記憶體出錯' },
+  parse(s) {
+    const m = String(s).trim().toUpperCase().match(/^I([1-5])\s*@?\s*(IF|ID|EX|MEM)$/);
+    if (!m) throw new Error(`「${s}」要寫成 I3 EX（第幾條、哪一級；WB 不會出例外）`);
+    const i = +m[1], st = m[2]; return { i, st, c: i + PX.ST.indexOf(st) };
+  },
+};
+Labs.reg({
+  id: 'pexc', title: '管線裡的例外：誰做完、誰清掉', subject: 'co', lessons: ['co-pipeline'],
+  desc: '精確例外：出事那條之前的做完，它和之後的全部清掉；EPC 存出事那條的位址。同一拍好幾個例外，先處理程式裡最早的那條',
+  form: [
+    { id: 'e1', label: '例外（第幾條 哪一級）', value: 'I3 EX', size: 8 },
+    { id: 'e2', label: '同一拍的另一個（可以空白）', value: '', size: 8 },
+  ],
+  presets: [
+    { name: '例題：I3 在 EX 溢位', v: { e1: 'I3 EX', e2: '' } },
+    { name: '同一拍兩個：MEM 和 ID', v: { e1: 'I2 MEM', e2: 'I4 ID' } },
+    { name: 'I5 取指令就出錯', v: { e1: 'I5 IF', e2: '' } },
+  ],
+  build(v) {
+    const E = [PX.parse(v.e1)]; if (String(v.e2 || '').trim()) E.push(PX.parse(v.e2));
+    if (E.length === 2 && E[0].c !== E[1].c) throw new Error(`兩個要在同一拍：I${E[0].i} ${E[0].st} 在第 ${E[0].c} 拍，I${E[1].i} ${E[1].st} 在第 ${E[1].c} 拍`);
+    if (E.length === 2 && E[0].i === E[1].i) throw new Error('兩個要是不同條指令');
+    const C = E[0].c, x = E.reduce((a, b) => (b.i < a.i ? b : a)), other = E.find(e => e !== x);
+    const last = Math.max(C + 2, 5 - (x.i - 1) > 0 ? (x.i - 1) + 4 : C);   // 前面的指令要做到 WB
+    const end = Math.max(last, C + 2);
+    const F = [], at = (i, c) => c - i;   // 第 i 條在第 c 拍的級（0=IF），超出就沒有
+    const cell = (i, c) => {
+      const k = at(i, c); if (k < 0 || k > 4) return null;
+      if (c < C) return { s: PX.ST[k] };
+      if (i < x.i) return { s: PX.ST[k], ok: true };
+      if (c === C) return { s: PX.ST[k], bad: E.some(e => e.i === i), fl: true };
+      return null;
+    };
+    const hcell = (h, c) => { const k = c - (C + h); return k >= 0 && k <= 4 ? { s: PX.ST[k], h: true } : null; };
+    const grid = c => {
+      const rows = [];
+      for (let i = 1; i <= 5; i++) rows.push({ nm: `I${i}`, cells: Array.from({ length: end }, (_, j) => (j + 1 <= c ? cell(i, j + 1) : null)) });
+      if (c > C) for (let h = 1; h <= 2; h++) rows.push({ nm: `處理${h}`, cells: Array.from({ length: end }, (_, j) => (j + 1 <= c ? hcell(h, j + 1) : null)) });
+      return rows;
+    };
+    F.push({ rows: grid(0), c: 0, end, note: `I1～I5 依序每拍進一條。第 ${C} 拍 I${E[0].i} 在 ${E[0].st}${E[1] ? `、I${E[1].i} 在 ${E[1].st}` : ''} 會出事。`, tag: '開始' });
+    for (let c = 1; c <= end; c++) {
+      let note;
+      if (c < C) note = `第 ${c} 拍：${[1, 2, 3, 4, 5].filter(i => at(i, c) >= 0 && at(i, c) <= 4).map(i => `I${i} ${PX.ST[at(i, c)]}`).join('、')}。`;
+      else if (c === C) {
+        const where = [1, 2, 3, 4, 5].filter(i => at(i, c) >= 0 && at(i, c) <= 4).map(i => `I${i} 在 ${PX.ST[at(i, c)]}`).join('、');
+        const done = [1, 2, 3, 4, 5].filter(i => i < x.i), fl = [1, 2, 3, 4, 5].filter(i => i >= x.i && at(i, c) >= 0);
+        note = `第 ${c} 拍：${where}。I${x.i} 在 ${x.st} ${PX.why[x.st]}${other ? `；同一拍 I${other.i} 在 ${other.st} ${PX.why[other.st]}，但 I${x.i} 在程式裡比較早，先處理它` : ''}。`
+          + `${done.length ? done.map(i => `I${i}`).join('、') + ` 在它前面，讓${done.length > 1 ? '它們' : '它'}做完；` : ''}${fl.map(i => `I${i}`).join('、')} 清掉（I${x.i} 自己也不能寫回）。EPC ← I${x.i} 的位址，PC 跳到作業系統的處理程式。`;
+      } else {
+        const fin = [1, 2, 3, 4, 5].filter(i => i < x.i && at(i, c) === 4);
+        note = `第 ${c} 拍：處理程式的指令進管線。${fin.length ? `I${fin.join('、I')} 寫回，做完了。` : ''}`;
+      }
+      F.push({ rows: grid(c), c, end, C, note, tag: `第 ${c} 拍` });
+    }
+    F.push({ ...F[F.length - 1], done: true, tag: `EPC = I${x.i}`,
+      note: `精確例外：${x.i > 1 ? Array.from({ length: x.i - 1 }, (_, k) => `I${k + 1}`).join('、') + ' 做完，' : ''}${Array.from({ length: 6 - x.i }, (_, k) => `I${x.i + k}`).join('、')} 像沒發生過。處理完可以從 EPC（I${x.i}）重新執行，或結束程式。${other ? `I${other.i} 的例外沒被處理：它被清掉了，重新執行到它時會再發生一次。` : ''}` });
+    return F;
+  },
+  render(f, st) {
+    const head = ['', ...Array.from({ length: f.end }, (_, j) => j + 1)];
+    const rows = f.rows.map(r => [r.nm, ...r.cells.map(c => (c ? `<span class="${c.bad ? 'px-bad' : c.fl ? 'px-fl' : c.h ? 'px-h' : ''}">${c.s}</span>` : ''))]);
+    st.innerHTML = '<div class="sb-tbl px-tbl">' + htmlTable(rows, { head, cls: (i, j) => (j === f.c && f.c > 0 && !f.done ? 'cur' : '') }) + '</div>'
+      + `<p class="lm-cap">藍：這一拍　紅：出事　劃掉：清掉　綠：處理程式</p>`;
+  },
+});
