@@ -280,7 +280,7 @@ $$T(n)=\Theta(\lg n\cdot\lg\lg n)$$
 == lglgn
 == lg lg n
 == lglg n
-!! $m=\lg n$，所以 $\lg m=\lg\lg n$。
+!! 換回去：$m=\lg n$，把它代進 $\Theta(\lg m)$。
 >> $T(n)=\Theta(\lg\lg n)$：每次開根號，要開 $\lg\lg n$ 次才到常數。
 
 另一種常見的：**減一**的遞迴，像 $T(n)=T(n-1)+n$。沒有「切一半」，就直接展開：
