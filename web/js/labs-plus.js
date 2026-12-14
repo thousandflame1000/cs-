@@ -2696,3 +2696,79 @@ Labs.reg({
       `<p class="lm-cap"><span class="cg-sw cl-1"></span>H1 的點　<span class="cg-sw cl-4"></span>另一邊的點　藍圈：這一步在比的根${f.tag ? `　<b>${f.tag}</b>` : ''}</p>`;
   },
 });
+
+/* ============ test_and_set 鎖（作業系統：os-sync#3）：簡單的鎖會一直被插隊；加 waiting[] 就有上限 ============ */
+const TS = {
+  code: {
+    tas: [['while (test_and_set(&lock)) ;', 'spin'], ['/* 臨界區 */', 'cs'], ['lock = false;', 'rel']],
+    bw: [['waiting[i] = true; key = true;', 'want'], ['while (waiting[i] && key) key = test_and_set(&lock);', 'spin'], ['waiting[i] = false;', 'got'], ['/* 臨界區 */', 'cs'], ['j = 從 i 的下一個開始繞，第一個 waiting[j] 是 true 的;', 'scan'], ['if (j == i) lock = false; else waiting[j] = false;', 'pass']],
+  },
+  nm: { tas: '只用 test_and_set', bw: '加 waiting[]（bounded waiting）' },
+};
+Labs.reg({
+  id: 'tas', title: 'test_and_set 鎖：會不會一直被插隊', subject: 'os', lessons: ['os-sync'],
+  desc: '只用 test_and_set：互斥、有進展，但放開後誰搶到看運氣；加 waiting[]，離開時直接交給下一個在等的人，最多等 n−1 輪',
+  form: [
+    { id: 'alg', label: '做法', type: 'select', value: 'tas', options: Object.entries(TS.nm) },
+    { id: 'r', label: '每個行程要進臨界區幾次（2～3 個行程）', value: '4 1' },
+    { id: 's', label: '誰走一步（一直重複這個順序）', value: '0 1 0 0', wide: true },
+  ],
+  presets: [
+    { name: '只用 test_and_set：P1 一直被插隊', v: { alg: 'tas', r: '4 1', s: '0 1 0 0' } },
+    { name: '同樣順序，加 waiting[]', v: { alg: 'bw', r: '4 1', s: '0 1 0 0' } },
+    { name: '三個行程：最多被插隊 n−1 = 2 次', v: { alg: 'bw', r: '1 1 1', s: '0 0 1 2' } },
+  ],
+  build(v) {
+    const C = TS.code[v.alg] || TS.code.tas, bw = v.alg === 'bw';
+    const left = nums(v.r).map(x => Math.max(0, Math.min(6, x | 0))), n = left.length;
+    if (n < 2 || n > 3) throw new Error('寫 2 或 3 個數（每個行程要進幾次）');
+    const pat = nums(v.s).map(x => x | 0).filter(x => x >= 0 && x < n); if (!pat.length) throw new Error(`順序裡寫 0～${n - 1}`);
+    const lineOf = k => C.findIndex(l => l[1] === k);
+    const pc = Array(n).fill(0), spin = Array(n).fill(0), byp = Array(n).fill(0), maxByp = Array(n).fill(0), trying = Array(n).fill(false), key = Array(n).fill(true), jv = Array(n).fill(null), entered = Array(n).fill(0);
+    const waiting = Array(n).fill(false); let lock = false;
+    const F = [], inCS = i => left[i] > 0 && pc[i] >= lineOf('cs');   // 從臨界區那行到放開之前，都算在裡面（手上拿著鎖）
+    const snap = (note, who, hl = '') => F.push({ C, n, alg: v.alg, pc: pc.slice(), spin: spin.slice(), byp: byp.slice(), maxByp: maxByp.slice(), left: left.slice(), lock, waiting: waiting.slice(), who, hl, inn: [...Array(n).keys()].map(inCS), note });
+    snap(`lock = false。依序讓 ${pat.map(i => 'P' + i).join('、')} 各走一步，一直重複。`, -1);
+    const enter = i => { entered[i]++; for (let j = 0; j < n; j++) if (j !== i && trying[j]) { byp[j]++; maxByp[j] = Math.max(maxByp[j], byp[j]); } trying[i] = false; byp[i] = 0; };
+    for (let t = 0, idle = 0; t < 120 && left.some(x => x > 0); t++) {
+      const i = pat[t % pat.length];
+      if (!left[i]) { if (++idle > pat.length * 2) break; continue; } idle = 0;
+      const L = C[pc[i]][1]; let note = '', hl = '';
+      if (!bw) {
+        if (L === 'spin') {
+          trying[i] = true; const old = lock; lock = true;
+          if (old) { spin[i]++; note = `P${i}：test_and_set 回傳 true（別人拿著），繼續轉。`; }
+          else { pc[i] = 1; enter(i); note = `P${i}：test_and_set 回傳 false，lock 變 true，搶到了。`; }
+          hl = 'lock';
+        } else if (L === 'cs') { pc[i] = 2; note = `P${i} 在臨界區做事。`; }
+        else { lock = false; left[i]--; pc[i] = 0; spin[i] = 0; hl = 'lock'; note = `P${i} 放開：lock = false。${left[i] ? `它還要進 ${left[i]} 次，下一步又會去搶。` : '它不想再進了。'}`; }
+      } else {
+        if (L === 'want') { waiting[i] = true; key[i] = true; trying[i] = true; pc[i] = 1; hl = 'w' + i; note = `P${i}：舉手，waiting[${i}] = true。`; }
+        else if (L === 'spin') {
+          if (!(waiting[i] && key[i])) { pc[i] = 2; note = waiting[i] ? `P${i}：key = false，跳出迴圈。` : `P${i}：waiting[${i}] 被別人改成 false＝位子交給我了，跳出迴圈（lock 一直是 true，沒有放開過）。`; }
+          else { const old = lock; lock = true; key[i] = old; hl = 'lock'; if (old) { spin[i]++; note = `P${i}：test_and_set 回傳 true，繼續轉。`; } else note = `P${i}：test_and_set 回傳 false，key = false，下一步跳出迴圈。`; }
+        } else if (L === 'got') { waiting[i] = false; pc[i] = 3; enter(i); hl = 'w' + i; note = `P${i}：waiting[${i}] = false，進臨界區。`; }
+        else if (L === 'cs') { pc[i] = 4; note = `P${i} 在臨界區做事。`; }
+        else if (L === 'scan') { let j = (i + 1) % n; while (j !== i && !waiting[j]) j = (j + 1) % n; jv[i] = j; pc[i] = 5; note = j === i ? `P${i}：繞一圈，沒有人在等。` : `P${i}：從 P${(i + 1) % n} 開始繞，第一個在等的是 P${j}。`; }
+        else {
+          const j = jv[i]; if (j === i) { lock = false; hl = 'lock'; note = `P${i}：沒人在等，lock = false。`; } else { waiting[j] = false; hl = 'w' + j; note = `P${i}：不放開 lock，直接把 waiting[${j}] 改成 false，位子交給 P${j}。`; }
+          left[i]--; pc[i] = 0; spin[i] = 0; if (!left[i]) note += ` P${i} 不想再進了。`;
+        }
+      }
+      snap(note, i, hl);
+    }
+    const worst = Math.max(...maxByp), wi = maxByp.indexOf(worst);
+    F[F.length - 1].end = true;
+    F[F.length - 1].note += ` 結束：最多被插隊 ${worst} 次（P${wi}）。${bw ? `有上限：最多 n−1 = ${n - 1} 次。` : '沒有上限：搶的時機一直不對，就會一直被插隊。'}`;
+    return F;
+  },
+  render(f, st) {
+    const col = i => {
+      const li = f.C.map((l, k) => `<li class="${f.left[i] && k === f.pc[i] ? (f.inn[i] ? 'ok' : f.spin[i] && l[1] === 'spin' ? 'wait' : f.who === i ? 'cur' : 'nx') : ''}"><code>${esc(l[0].replace(/\bi\b/g, i))}</code></li>`).join('');
+      return `<div class="wp-side pt-side"><div class="wp-h">P${i}<small>${f.left[i] ? `還要進 ${f.left[i]} 次` : '不想進了'}${f.spin[i] ? `　空轉 ${f.spin[i]} 圈` : ''}${f.byp[i] ? `　被插隊 ${f.byp[i]} 次` : ''}</small></div><ol class="cm-code" start="0">${li}</ol></div>`;
+    };
+    const ch = (t, on, cls) => `<span class="wp-c${on ? ' ' + cls : ''}">${t}</span>`;
+    const who = [...Array(f.n).keys()].filter(i => f.inn[i]);
+    st.innerHTML = `<div class="wp-ctr">${ch(`lock <b>${f.lock}</b>`, f.hl === 'lock', 'on')}${f.alg === 'bw' ? f.waiting.map((w, j) => ch(`waiting[${j}] <b>${w}</b>`, f.hl === 'w' + j, 'on')).join('') : ''}${ch(`臨界區：<b>${who.length ? who.map(i => 'P' + i).join('、') : '空'}</b>`, who.length, who.length > 1 ? 'tl-bad' : 'ok')}</div><div class="wp-wrap">${[...Array(f.n).keys()].map(col).join('')}</div><p class="lm-cap">有色條的那行＝下一步要執行的　藍：剛走一步的行程　橘：卡在 while 空轉　綠：在臨界區</p>`;
+  },
+});
