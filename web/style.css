@@ -334,7 +334,7 @@ text.sub { font-size: 10px; fill: var(--ink-2); }
 .gedge.back path { stroke: var(--pen); stroke-width: 3; }
 .gedge.fwd path { stroke: var(--s-dm); stroke-width: 3; }
 .gedge.cross path { stroke: var(--s-os); stroke-width: 3; }
-.ah { fill: var(--ink-2); }
+.ah { fill: var(--ink-2); } .ah.tree { fill: var(--accent); } .ah.cand { fill: var(--hl-strong); } .ah.dim { opacity: .5; } .ah.back { fill: var(--pen); } .ah.fwd { fill: var(--s-dm); } .ah.cross { fill: var(--s-os); }   /* 箭頭尖端跟邊同色 */
 .gnode circle { fill: var(--surface); stroke: var(--ink); stroke-width: 2; }
 .gnode.gray circle { fill: color-mix(in srgb, var(--ink-2) 30%, var(--surface)); }
 .gnode.black circle { fill: var(--ink); }
@@ -2285,3 +2285,21 @@ svg.lm .lm-cell.rd rect { fill: var(--surface); stroke: var(--accent); stroke-da
 svg.lm .lm-cell.sum-cp rect { fill: none; stroke: var(--ink-2); stroke-dasharray: 3 3; }
 svg.lm.sumv .sum-frame { fill: none; stroke: var(--ink-2); stroke-width: 1.4; stroke-dasharray: 5 4; }
 svg.lm.sumv .lm-ln.sum-min { stroke: var(--accent); stroke-width: 2; stroke-dasharray: 5 3; }
+/* mod 時鐘（modclock） */
+svg.lm.mclock .mc-ring { fill: none; stroke: var(--line); stroke-width: 1.4; }
+svg.lm.mclock .lm-ln.mc-arc { fill: none; stroke: var(--accent); stroke-width: 2.4; color: var(--accent); }
+svg.lm.mclock .mc-it { font: 600 13px var(--f-mono); fill: var(--ink-2); }
+svg.lm.mclock .mc-new { font: 800 14px var(--f-mono); fill: var(--accent); }
+svg.lm.mclock .mc-c { font: 800 14px var(--f-mono); fill: var(--ink); }
+svg.lm.mclock .mc-s { font: 12px var(--f-body); fill: var(--ink-2); }
+/* 箭頭尖端：跟線同一種意思的顏色（LP.mk） */
+svg.lm marker .mk-b { fill: var(--ink-2); }
+svg.lm marker .mk-on { fill: var(--accent); }
+svg.lm marker .mk-ok { fill: var(--good); }
+svg.lm marker .mk-bad { fill: var(--bad); }
+/* 擲骰子（dice） */
+svg.lm.dice .dc-n { font: 600 11px var(--f-mono); fill: var(--ink-2); text-anchor: middle; }
+svg.lm.dice .lm-ln.dc-ev { stroke: var(--good); stroke-width: 1.6; stroke-dasharray: 5 4; opacity: 1; }
+svg.lm.dice .dc-evt { font: 700 12px var(--f-mono); fill: var(--good); }
+svg.lm.dice .lm-ln.dc-line { fill: none; stroke: var(--accent); stroke-width: 2; opacity: 1; }
+svg.lm.dice .dc-dot { fill: var(--accent); }

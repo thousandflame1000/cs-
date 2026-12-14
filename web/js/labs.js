@@ -569,11 +569,11 @@ const GraphSim = {
       const bend = G.directed && G.E.some(o => o.u === ed.v && o.v === ed.u) ? 14 : 0;
       const mx = (x1 + x2) / 2 - uy * bend, my = (y1 + y2) / 2 + ux * bend;
       const sx = x1 + ux * 20, sy = y1 + uy * 20, tx = x2 - ux * 22, ty = y2 - uy * 22;
-      e += `<g class="gedge ${k}"><path d="M${sx},${sy} Q${mx},${my} ${tx},${ty}" ${G.directed ? 'marker-end="url(#arr)"' : ''}/><text x="${mx - uy * 10}" y="${my + ux * 10 + 4}">${ed.w}</text></g>`;
+      e += `<g class="gedge ${k}"><path d="M${sx},${sy} Q${mx},${my} ${tx},${ty}" ${G.directed ? `marker-end="url(#arr${k ? '-' + k : ''})"` : ''}/><text x="${mx - uy * 10}" y="${my + ux * 10 + 4}">${ed.w}</text></g>`;
     }
     let v = '';
     for (const x of G.V) { const [cx, cy] = P[x]; v += `<g class="gnode ${f.vs[x] || ''}"><circle cx="${cx}" cy="${cy}" r="19"/><text x="${cx}" y="${cy + 5}">${x}</text>${f.lab[x] != null ? `<text class="glab" x="${cx}" y="${cy - 26}">${f.lab[x]}</text>` : ''}</g>`; }
-    st.innerHTML = `<div class="svgwrap"><svg class="graph" viewBox="0 0 560 420" width="560" height="420"><defs><marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" class="ah"/></marker></defs>${e}${v}</svg></div>
+    st.innerHTML = `<div class="svgwrap"><svg class="graph" viewBox="0 0 560 420" width="560" height="420"><defs>${['', 'tree', 'cand', 'dim', 'back', 'fwd', 'cross'].map(c => `<marker id="arr${c ? '-' + c : ''}" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" class="ah ${c}"/></marker>`).join('')}</defs>${e}${v}</svg></div>
       ${f.q ? `<p class="muted small">佇列：[ ${f.q.join(', ')} ]</p>` : ''}<p class="legend small"><span class="lg tree">樹邊／採用</span><span class="lg cand">候選</span><span class="lg back">後向邊／負環</span><span class="lg fwd">前向</span><span class="lg cross">交叉</span></p>`;
   },
 };

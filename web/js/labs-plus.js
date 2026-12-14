@@ -6,6 +6,9 @@ const LP = {
   bin(x, n) { const m = 2 ** n; return (((x % m) + m) % m).toString(2).padStart(n, '0'); },
   n(x) { return x < 0 ? '−' + -x : String(x); },   // 負號用正式的減號
   sgn(u, n) { return u >= 2 ** (n - 1) ? u - 2 ** n : u; },   // n 位元無號 → 二補數有號
+  // 箭頭尖端要跟線同色：SVG 的 marker 不會繼承線的顏色，所以每種狀態各做一個（灰／藍／綠／紅）
+  mk(id) { return '<defs>' + ['b', 'on', 'ok', 'bad'].map(k => `<marker id="${id}-${k}" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" class="mk-${k}"/></marker>`).join('') + '</defs>'; },
+  me(id, cls = '') { const k = /\b(ps-on|eu-on|mc-arc|on)\b/.test(cls) ? 'on' : /\b(rl|eu-ok|good)\b/.test(cls) ? 'ok' : /\bbad\b/.test(cls) ? 'bad' : 'b'; return `marker-end="url(#${id}-${k})"`; },
 };
 
 /* ============ Booth 乘法（計組：co-arith#3） ============ */
@@ -328,8 +331,8 @@ Labs.reg({
     const N = { new: [60, 46, 'new'], ready: [200, 46, 'ready'], running: [350, 46, 'running'], terminated: [496, 46, 'terminated'], waiting: [275, 166, 'waiting'] }, bw = 104, bh = 58;
     const E = [['new', 'ready', 'M112 46 L148 46'], ['ready', 'running', 'M252 40 L298 40'], ['running', 'ready', 'M298 56 L252 56'], ['running', 'terminated', 'M402 46 L444 46'], ['running', 'waiting', 'M340 75 L300 137'], ['waiting', 'ready', 'M250 137 L210 75']];
     const mv = f.mv || [];
-    let s = '<defs><marker id="psA" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="currentColor"/></marker></defs>';
-    E.forEach(([a, b, d]) => { const on = mv[0] === a && mv[1] === b; s += `<path d="${d}" class="lm-ln${on ? ' ps-on' : ''}" marker-end="url(#psA)" style="fill:none"/>`; });
+    let s = LP.mk('psA');
+    E.forEach(([a, b, d]) => { const on = mv[0] === a && mv[1] === b; s += `<path d="${d}" class="lm-ln${on ? ' ps-on' : ''}" ${LP.me('psA', on ? 'ps-on' : '')} style="fill:none"/>`; });
     for (const k in N) {
       const [x, y, nm] = N[k], who = k === 'ready' ? f.ready : Object.keys(f.st).filter(p => f.st[p] === k), hit = mv[1] === k;
       s += `<g class="lm-cell ${hit ? 'on' : ''}"><rect x="${x - bw / 2}" y="${y - bh / 2}" width="${bw}" height="${bh}" rx="8"/></g>` + LM.text(x, y - 8, nm, 'am') + LM.text(x, y + 16, who.length ? who.join(k === 'ready' ? ' ← ' : ' ') : '·', hit ? 'cur' : '');
@@ -413,8 +416,8 @@ Labs.reg({
   render(f, st) {
     const W = 560, Y1 = 44, Y2 = 176, px = i => W / (f.po.length + 1) * (i + 1), rx = i => W / (f.ro.length + 1) * (i + 1);
     const P = Object.fromEntries(f.po.map((p, i) => [p, px(i)])), RX = Object.fromEntries(f.ro.map((r, i) => [r, rx(i)]));
-    let s = '<defs><marker id="ragA" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="currentColor"/></marker></defs>';
-    const edge = (x1, y1, x2, y2, off, cls) => { const dx = x2 - x1, dy = y2 - y1, L = Math.hypot(dx, dy), ux = dx / L, uy = dy / L, ox = -uy * off, oy = ux * off; return `<line class="lm-ln ${cls}" x1="${x1 + ux * 24 + ox}" y1="${y1 + uy * 24 + oy}" x2="${x2 - ux * 26 + ox}" y2="${y2 - uy * 26 + oy}" marker-end="url(#ragA)"/>`; };
+    let s = LP.mk('ragA');
+    const edge = (x1, y1, x2, y2, off, cls) => { const dx = x2 - x1, dy = y2 - y1, L = Math.hypot(dx, dy), ux = dx / L, uy = dy / L, ox = -uy * off, oy = ux * off; return `<line class="lm-ln ${cls}" x1="${x1 + ux * 24 + ox}" y1="${y1 + uy * 24 + oy}" x2="${x2 - ux * 26 + ox}" y2="${y2 - uy * 26 + oy}" ${LP.me('ragA', cls)}/>`; };
     const live = p => !f.done.has(p);
     f.req.filter(e => live(e[0])).forEach(([p, r]) => { s += edge(P[p], Y1, RX[r], Y2, f.alloc.some(a => a[0] === p && a[1] === r) ? 5 : 0, 'rq'); });
     const seen = {}; f.alloc.filter(e => live(e[0]) || (f.rel && e[0] === f.cur)).forEach(([p, r]) => { const k = p + r; seen[k] = (seen[k] || 0) + 1; s += edge(RX[r], Y2, P[p], Y1, (f.req.some(q => q[0] === p && q[1] === r) ? 5 : 0) + (seen[k] - 1) * 8, f.rel && p === f.cur ? 'rl' : ''); });
@@ -522,12 +525,12 @@ Labs.reg({
   render(f, st) {
     const n = f.V.length, cx = 170, cy = 120, R = 92, P = {};
     f.V.forEach((x, i) => { const a = -Math.PI / 2 + 2 * Math.PI * i / n; P[x] = [cx + R * Math.cos(a), cy + R * Math.sin(a)]; });
-    let s = '<defs><marker id="euA" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="currentColor"/></marker></defs>';
+    let s = LP.mk('euA');
     const cnt = {};
     f.E.forEach(([a, b], i) => {
       const [x1, y1] = P[a], [x2, y2] = P[b], key = [a, b].sort().join(), k = cnt[key] = (cnt[key] || 0) + 1, dx = x2 - x1, dy = y2 - y1, L = Math.hypot(dx, dy) || 1, ux = dx / L, uy = dy / L, bend = (k - 1) * 22 * (k % 2 ? 1 : -1);
       const mx = (x1 + x2) / 2 - uy * bend, my = (y1 + y2) / 2 + ux * bend, cls = i === f.ce ? 'eu-on' : f.used.has(i) ? 'eu-ok' : '';
-      s += `<path class="lm-ln ${cls}" d="M${x1 + ux * 20} ${y1 + uy * 20} Q${mx} ${my} ${x2 - ux * 22} ${y2 - uy * 22}" style="fill:none"${f.dir ? ' marker-end="url(#euA)"' : ''}/>`;
+      s += `<path class="lm-ln ${cls}" d="M${x1 + ux * 20} ${y1 + uy * 20} Q${mx} ${my} ${x2 - ux * 22} ${y2 - uy * 22}" style="fill:none"${f.dir ? ' ' + LP.me('euA', cls) : ''}/>`;
     });
     f.V.forEach(x => {
       const [X, Y] = P[x], c = x === f.cur ? 'on' : f.focus && f.focus.has(x) ? (f.bad ? 'bad' : 'on') : '';
@@ -803,7 +806,7 @@ Labs.reg({
   },
   render(f, st) {
     const C = f.cells, R = 30, W = 360, H = Math.max(1, C.length) * R + 16, y0 = 8, row = a => C.findIndex(c => c.addr === a);
-    let s = '<defs><marker id="cmA" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="currentColor"/></marker></defs>';
+    let s = LP.mk('cmA');
     C.forEach((c, i) => {
       const y = y0 + i * R, cls = f.bad.includes(c.addr) ? 'bad' : f.wr.includes(c.addr) ? 'on' : f.rd.includes(c.addr) ? 'rd' : '';
       const val = c.val == null ? '?' : c.kind === 'ptr' ? (c.val === 0 ? 'NULL' : c.val) : LP.n(c.val);
@@ -816,7 +819,7 @@ Labs.reg({
       const ya = y0 + i * R + R / 2 - 1;
       if (j < 0) { s += LM.text(206, ya + 5, `→ ${c.val}：外面`, 'cm-out', 'start'); return; }
       const yb = y0 + j * R + R / 2 - 1, bx = 212 + Math.min(130, 14 + Math.abs(j - i) * 12);
-      s += `<path d="M198 ${ya} C ${bx} ${ya}, ${bx} ${yb}, 201 ${yb}" class="lm-ln cm-ar${on ? ' ps-on' : ''}" marker-end="url(#cmA)"/>`;
+      s += `<path d="M198 ${ya} C ${bx} ${ya}, ${bx} ${yb}, 201 ${yb}" class="lm-ln cm-ar${on ? ' ps-on' : ''}" ${LP.me('cmA', on ? 'on' : '')}/>`;
     });
     const code = `<ol class="cm-code">${f.lines.map((l, k) => `<li class="${k === f.cur ? (f.crash ? 'bad' : 'cur') : k < f.cur || f.end ? 'done' : ''}"><code>${esc(l)};</code></li>`).join('')}</ol>`;
     st.innerHTML = `<div class="cm-wrap">${code}${LM.W(W, H, s, 'cmem')}</div><p class="lm-cap">藍：剛寫入　藍虛線：經指標讀取　紅：出錯　箭頭：指標指向誰</p>`;
@@ -890,5 +893,100 @@ Labs.reg({
       cap = f.grp ? '藍：這一組　橫線：這組最小的一項（每項都比它高）' : '每根長條的高度是 1/k';
     }
     st.innerHTML = LM.W(W, H, s, 'sumv') + `<p class="lm-cap">${cap}</p>`;
+  },
+});
+
+/* ============ mod 時鐘：繞圈走，停在哪格就是餘數（基礎：f-mod） ============ */
+Labs.reg({
+  id: 'modclock', title: 'mod 時鐘：繞圈走，停在哪格就是餘數', subject: 'f', lessons: ['f-mod'],
+  desc: 'x mod n：從 0 出發走 x 步（負數往回走），n 格繞一圈；停下來的格子就是餘數，永遠在 0 到 n − 1',
+  form: [{ id: 'n', label: '幾格（n，2 到 24）', type: 'number', value: '12', size: 3 }, { id: 'xs', label: '要放的數（可以是負數）', value: '15 27 -3', size: 24 }],
+  presets: [{ name: '時鐘', v: { n: '12', xs: '15 27 -3' } }, { name: '負數', v: { n: '5', xs: '-3 -7 8 13' } }, { name: '雜湊 7 格（對答案）', v: { n: '7', xs: '15 22 40 8' } }],
+  build(v) {
+    const n = Math.floor(+v.n), xs = String(v.xs).trim().split(/[\s,，]+/).filter(Boolean).map(t => { const x = Number(t.replace('−', '-')); if (!Number.isInteger(x) || Math.abs(x) > 999) throw new Error('數字要是 −999 到 999 的整數：' + t); return x; });
+    if (!(n >= 2 && n <= 24)) throw new Error('格數請輸入 2 到 24'); if (!xs.length || xs.length > 10) throw new Error('放 1 到 10 個數');
+    const slots = [...Array(n)].map(() => []), F = [];
+    F.push({ n, slots: slots.map(s => s.slice()), note: `${n} 格排成一圈，編號 0 到 ${n - 1}。走到 ${n - 1} 再走一步就回到 0。` });
+    xs.forEach(x => {
+      const r = ((x % n) + n) % n, q = (x - r) / n, hit = slots[r].slice(); slots[r].push(x);
+      const how = x >= 0 ? `從 0 往前走 ${x} 步${q ? `，繞了 ${q} 圈` : ''}，停在 ${r}` : `從 0 往回走 ${-x} 步，停在 ${r}`;
+      F.push({ n, slots: slots.map(s => s.slice()), x, r, q, hit: hit.length > 0, note: `${LP.n(x)} = ${LP.n(q)} × ${n} + ${r}：${how}。所以 ${LP.n(x)} mod ${n} = ${r}。${hit.length ? `第 ${r} 格已經有 ${hit.map(LP.n).join('、')}：撞在一起。` : ''}` });
+    });
+    const used = slots.map((s, i) => [i, s]).filter(([, s]) => s.length), clash = used.filter(([, s]) => s.length > 1);
+    F.push({ n, slots, end: true, note: `${used.map(([i, s]) => `第 ${i} 格：${s.map(LP.n).join('、')}`).join('；')}。${clash.length ? `撞在一起的：${clash.map(([i, s]) => s.map(LP.n).join('、')).join('；')}（它們除以 ${n} 的餘數一樣）。` : '沒有撞在一起的。'}` });
+    return F;
+  },
+  render(f, st) {
+    const n = f.n, cx = 180, cy = 168, R = 92, ang = k => (-90 + 360 * k / n) * Math.PI / 180, P = (k, rr) => [cx + rr * Math.cos(ang(k)), cy + rr * Math.sin(ang(k))];
+    let s = LP.mk('mcA');
+    s += `<circle cx="${cx}" cy="${cy}" r="${R}" class="mc-ring"/>`;
+    if (f.x != null && f.r !== 0) {   // 從 0 走到 r 的弧：正數順時針、負數逆時針
+      const rr = R - 24, cw = f.x >= 0, [x1, y1] = P(0, rr), [x2, y2] = P(f.r, rr), span = cw ? f.r / n : (n - f.r) / n;
+      s += `<path d="M${x1} ${y1} A ${rr} ${rr} 0 ${span > 0.5 ? 1 : 0} ${cw ? 1 : 0} ${x2} ${y2}" class="lm-ln mc-arc" ${LP.me('mcA', 'on')}/>`;
+    }
+    for (let k = 0; k < n; k++) {
+      const [x, y] = P(k, R), on = f.x != null && k === f.r, cls = on ? (f.hit ? 'bad' : 'on') : f.end && f.slots[k].length > 1 ? 'bad' : f.slots[k].length ? 'on mid' : '';
+      s += `<g class="lm-cell ${cls}"><circle cx="${x}" cy="${y}" r="${n > 16 ? 11 : 14}"/></g>` + LM.text(x, y + 5, k, 'am');
+      const its = f.slots[k], show = its.slice(0, 3);
+      show.forEach((v, j) => { const [ix, iy] = P(k, R + 30 + j * 19); s += LM.text(ix, iy + 5, LP.n(v), on && j === its.length - 1 ? 'mc-new' : 'mc-it'); });
+      if (its.length > 3) { const [ix, iy] = P(k, R + 30 + 3 * 19); s += LM.text(ix, iy + 5, `+${its.length - 3}`, 'mc-it'); }
+    }
+    if (f.x != null) s += LM.text(cx, cy - 4, `${LP.n(f.x)} mod ${n} = ${f.r}`, 'mc-c') + LM.text(cx, cy + 16, f.x < 0 ? `往回 ${-f.x} 步` : f.q ? `繞 ${f.q} 圈再走 ${f.r} 步` : `走 ${f.r} 步`, 'mc-s');
+    st.innerHTML = LM.W(360, 336, s, 'mclock') + `<p class="lm-cap">藍：這次停的格子　綠：放了東西的格子　紅：撞在一起（餘數一樣）　箭頭：從 0 走過去的方向</p>`;
+  },
+});
+
+/* ============ 擲骰子：期望值就是做很多次的平均（基礎：f-prob） ============
+   用固定種子的亂數，所以每次重播看到的都一樣；換種子就換一批。 */
+Labs.reg({
+  id: 'dice', title: '擲骰子：做很多次，平均會停在期望值', subject: 'f', lessons: ['f-prob'],
+  desc: '期望值＝做很多次的平均。前幾次會亂跳，次數越多越靠近 3.5；每次成功機率 p，平均要試 1/p 次',
+  form: [{ id: 'mode', label: '做什麼', type: 'select', value: 'avg', options: [['avg', '一直擲，看平均點數'], ['six', '丟到 6 為止，看要幾次']] }, { id: 'seed', label: '亂數種子（換一個數就換一批）', type: 'number', value: '2024', size: 6 }],
+  presets: [{ name: '擲骰子取平均', v: { mode: 'avg', seed: '2024' } }, { name: '丟到 6 為止', v: { mode: 'six', seed: '2024' } }, { name: '換一批', v: { mode: 'avg', seed: '29' } }],
+  build(v) {
+    let a = (Math.floor(+v.seed) || 1) >>> 0; const rnd = () => { a = (a + 0x6D2B79F5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+    const die = () => 1 + Math.floor(rnd() * 6), r2 = x => (Math.round(x * 100) / 100).toString(), F = [];
+    if (v.mode === 'six') {
+      const runs = []; for (let i = 0; i < 1000; i++) { const r = []; let x; do { x = die(); r.push(x); } while (x !== 6 && r.length < 60); runs.push(r); }
+      const avgs = []; let s = 0; runs.forEach((r, i) => { s += r.length; avgs.push(s / (i + 1)); });
+      F.push({ mode: 'six', k: 0, runs, avgs, note: '一直擲，擲到 6 就停，記下這一輪擲了幾次。每次擲出 6 的機率 1/6。' });
+      [1, 2, 3, 4, 5, 10, 20, 50, 100, 300, 1000].forEach(k => { const r = runs[k - 1]; F.push({ mode: 'six', k, runs, avgs, note: k <= 5 ? `第 ${k} 輪：${r.join('、')}，這一輪擲了 ${r.length} 次。到目前平均 ${r2(avgs[k - 1])} 次。` : `做了 ${k} 輪，平均每輪擲 ${r2(avgs[k - 1])} 次。` }); });
+      const mx = Math.max(...runs.map(r => r.length));
+      F.push({ mode: 'six', k: 1000, runs, avgs, end: true, note: `有的一次就中，最久的一輪擲了 ${mx} 次；但平均停在 6 附近：成功機率 p = 1/6，平均要試 1/p = 6 次。` });
+    } else {
+      const R = []; for (let i = 0; i < 1000; i++) R.push(die());
+      const avgs = []; let s = 0; R.forEach((x, i) => { s += x; avgs.push(s / (i + 1)); });
+      F.push({ mode: 'avg', k: 0, R, avgs, note: '公平的骰子，每一面機率 1/6。期望值 = (1 + 2 + … + 6) ÷ 6 = 3.5。真的擲擲看。' });
+      [1, 2, 3, 4, 5, 6, 10, 20, 50, 100, 300, 1000].forEach(k => F.push({ mode: 'avg', k, R, avgs, note: k <= 6 ? `第 ${k} 次擲出 ${R[k - 1]}。到目前平均 ${r2(avgs[k - 1])}。` : `擲了 ${k} 次，平均 ${r2(avgs[k - 1])}，離 3.5 差 ${r2(Math.abs(avgs[k - 1] - 3.5))}。` }));
+      F.push({ mode: 'avg', k: 1000, R, avgs, end: true, note: `前幾次平均亂跳，擲越多次越貼近 3.5：期望值就是「做很多次的平均」。但沒有哪一次會擲出 3.5。` });
+    }
+    return F;
+  },
+  render(f, st) {
+    const six = f.mode === 'six', EV = six ? 6 : 3.5, k = f.k, W = 360;
+    // 上：次數分布（長條）；下：平均隨次數的變化（折線，橫軸用對數：前幾次看得清楚）
+    const cnt = six ? [...Array(13)].map(() => 0) : [0, 0, 0, 0, 0, 0];
+    for (let i = 0; i < k; i++) { if (six) cnt[Math.min(12, f.runs[i].length - 1)]++; else cnt[f.R[i] - 1]++; }
+    const mxc = Math.max(1, ...cnt), bw = six ? 24 : 44, bx0 = (W - cnt.length * bw) / 2, bt = 18, bh = 84;
+    const cur = k ? (six ? Math.min(12, f.runs[k - 1].length - 1) : f.R[k - 1] - 1) : -1;
+    let s = '';
+    cnt.forEach((c, i) => {
+      const h = c / mxc * bh; s += `<g class="lm-cell ${i === cur && !f.end ? 'on' : c ? 'on mid' : ''}"><rect x="${bx0 + i * bw + 3}" y="${bt + bh - h}" width="${bw - 6}" height="${Math.max(h, 0.5)}" rx="2"/></g>`;
+      s += LM.text(bx0 + (i + 0.5) * bw, bt + bh + 15, six ? (i === 12 ? '13+' : i + 1) : i + 1, 'am');
+      if (c && (!six || bw >= 22)) s += LM.text(bx0 + (i + 0.5) * bw, bt + bh - h - 4, c, 'dc-n');
+    });
+    const gy = bt + bh + 34, gh = 96, gx0 = 34, gw = W - gx0 - 32, lo = six ? 0 : 1, hi = six ? 14 : 6, Y = val => gy + gh - (Math.max(lo, Math.min(hi, val)) - lo) / (hi - lo) * gh, X = i => gx0 + Math.log10(i) / 3 * gw;
+    s += LM.line(gx0, gy, gx0, gy + gh, 'axis') + LM.line(gx0, gy + gh, gx0 + gw, gy + gh, 'axis');
+    [1, 10, 100, 1000].forEach(i => s += LM.text(X(i), gy + gh + 14, i, 'am'));
+    s += `<line x1="${gx0}" y1="${Y(EV)}" x2="${gx0 + gw}" y2="${Y(EV)}" class="lm-ln dc-ev"/>` + LM.text(gx0 - 4, Y(EV) + 4, EV, 'dc-evt', 'end');
+    if (k) {
+      let d = ''; const step = Math.max(1, Math.floor(k / 240));
+      for (let i = 1; i <= k; i += (i < 30 ? 1 : step)) d += (d ? 'L' : 'M') + X(i).toFixed(1) + ' ' + Y(f.avgs[i - 1]).toFixed(1);
+      d += 'L' + X(k).toFixed(1) + ' ' + Y(f.avgs[k - 1]).toFixed(1);
+      s += `<path d="${d}" class="lm-ln dc-line"/><circle cx="${X(k)}" cy="${Y(f.avgs[k - 1])}" r="4" class="dc-dot"/>`;
+    }
+    let chips = '';
+    if (six && k && k <= 5) chips = `<div class="lf-row" style="justify-content:center;flex-wrap:wrap">${f.runs[k - 1].map((x, j, r) => `<span class="lm-bit${j === r.length - 1 ? ' on mid' : ''}">${x}</span>`).join('')}</div>`;
+    st.innerHTML = chips + LM.W(W, gy + gh + 22, s, 'dice') + `<p class="lm-cap">長條：${six ? '擲了幾次才中（1 到 13+）的輪數' : '每一面（1 到 6 點）出現幾次'}，藍＝這一次　折線：到目前的平均（橫軸 1、10、100、1000 次）　虛線：期望值 ${EV}</p>`;
   },
 });
