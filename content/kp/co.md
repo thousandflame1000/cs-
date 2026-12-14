@@ -1611,7 +1611,7 @@ cap: Scoreboard 的四階段：沒有換名，以等待避免名稱相依破壞�
 !! 上面的表裡，WAR 是怎麼處理的？
 >> 延後寫入。換名是 Tomasulo 的做法。
 
-?? 寫 | 在手寫板：`1: div f0, f2, f4`（很慢）、`2: add f10, f0, f8`、`3: sub f8, f8, f14`。說明 2、3 在 Scoreboard 中各會卡在哪裡。
+?? 寫 | 在手寫板：`1: div f0, f2, f4`（很慢）、`2: add f10, f0, f8`、`3: sub f8, f8, f14`。加減單元有兩個（2、3 不搶單元）。說明 2、3 在 Scoreboard 中各會卡在哪裡。
 == 2：RAW（等 1 的 f0），卡在 read operands
 == 3：可以先執行完，但它要寫 f8，而 2 還沒讀 f8（WAR）→ 卡在 write result，等 2 讀完運算元
 !! 3 不依賴 1，但跟 2 有名稱相依。
@@ -1629,6 +1629,8 @@ cap: Scoreboard 的四階段：沒有換名，以等待避免名稱相依破壞�
 @寫 Scoreboard 的處理 | issue 時發現有人（1）要寫 f0 → 第 2 條不能 issue，要等 1 寫完 f0
 @步 後果 | 後面所有指令也跟著卡住（issue 是照順序的）
 @答 等第 1 條 write result 之後才能 issue。
+
+@玩 scoreb code=DIV.D_F0,F2,F4%0AADD.D_F10,F0,F8%0ASUB.D_F8,F8,F14 fu=1_2_2_1 | 預設是剛剛的寫：按播放，2 卡在讀運算元等 F0；3 早就算完，卻要等 2 讀了 F8 才能寫回。再選「WAW：例題的 mul、add」看 2 卡在發出，選「課本六條（H&P）」對一下課本的表。
 
 === co-ilp#3
 title: Tomasulo：保留站、換名、CDB

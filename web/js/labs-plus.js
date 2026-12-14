@@ -3416,3 +3416,108 @@ Labs.reg({
       + `<p class="lm-cap">f(n) = ${f.v.f}　g(n) = ${f.v.g}　最右欄是比值${f.tag ? `　<b>${f.tag}</b>` : ''}</p>`;
   },
 });
+
+/* ============ Scoreboard（計組：co-ilp#2） ============ */
+const SB = {
+  T: { int: '整數', add: '加減', mul: '乘', div: '除' },
+  kind(op) {
+    const o = op.toLowerCase();
+    return /^(add|sub)/.test(o) ? 'add' : /^mul/.test(o) ? 'mul' : /^div/.test(o) ? 'div' : /^[ls]/.test(o) ? 'int' : null;
+  },
+  parse(code) {
+    const isReg = t => /^[a-z]+\d+$/i.test(t);
+    return String(code).split(/\n|;/).map(l => l.trim()).filter(Boolean).map(line => {
+      const tk = line.split(/[\s,()]+/).filter(Boolean), op = tk[0], t = SB.kind(op);
+      if (!t) throw new Error(`看不懂「${op}」：只認 L.D、S.D、ADD、SUB、MUL、DIV`);
+      const regs = tk.slice(1).filter(isReg).map(r => r.toUpperCase()), store = t === 'int' && /^s/i.test(op);
+      if (!store && regs.length < 2) throw new Error(`「${line}」少了暫存器`);
+      const rest = line.slice(op.length).trim().replace(/\s*,\s*/g, ',').replace(/\s+/g, ',');
+      return { t, d: store ? null : regs[0], s: store ? regs : regs.slice(1), txt: (op + ' ' + rest).toUpperCase() };
+    });
+  },
+  uname(t, k, cnt) { return SB.T[t] + (cnt[t] > 1 ? k + 1 : ''); },
+};
+Labs.reg({
+  id: 'scoreb', title: 'Scoreboard：每條指令卡在哪', subject: 'co', lessons: ['co-ilp'],
+  desc: '沒有換名、沒有轉送，所有相依都靠等：發出時等單元和 WAW，讀運算元等 RAW，寫回等 WAR',
+  form: [
+    { id: 'code', label: '指令（一行一條）', type: 'area', rows: 6, value: 'L.D F6,34(R2)\nL.D F2,45(R3)\nMUL.D F0,F2,F4\nSUB.D F8,F6,F2\nDIV.D F10,F0,F6\nADD.D F6,F8,F2' },
+    { id: 'lat', label: '執行幾個週期：整數 加減 乘 除', value: '1 2 10 40', size: 12 },
+    { id: 'fu', label: '單元數：整數 加減 乘 除', value: '1 1 2 1', size: 12 },
+  ],
+  presets: [
+    { name: '課本六條（H&P）', v: { code: 'L.D F6,34(R2)\nL.D F2,45(R3)\nMUL.D F0,F2,F4\nSUB.D F8,F6,F2\nDIV.D F10,F0,F6\nADD.D F6,F8,F2', lat: '1 2 10 40', fu: '1 1 2 1' } },
+    { name: 'WAR：div、add、sub', v: { code: 'DIV.D F0,F2,F4\nADD.D F10,F0,F8\nSUB.D F8,F8,F14', lat: '1 2 10 40', fu: '1 2 2 1' } },
+    { name: 'WAW：例題的 mul、add', v: { code: 'MUL.D F0,F2,F4\nADD.D F0,F6,F8\nL.D F10,0(R1)', lat: '1 2 10 40', fu: '1 1 2 1' } },
+    { name: '結構：三條乘法搶兩個乘法器', v: { code: 'MUL.D F0,F2,F4\nMUL.D F6,F8,F10\nMUL.D F12,F14,F16\nADD.D F18,F2,F4', lat: '1 2 10 40', fu: '1 1 2 1' } },
+  ],
+  build(v) {
+    const I = SB.parse(v.code); if (I.length < 2 || I.length > 8) throw new Error('2 到 8 條指令');
+    const nums = (s, lo) => { const a = String(s).trim().split(/[\s,]+/).map(Number); if (a.length !== 4 || a.some(x => !Number.isInteger(x) || x < lo || x > 60)) throw new Error(`要 4 個 ${lo}～60 的整數`); return { int: a[0], add: a[1], mul: a[2], div: a[3] }; };
+    const lat = nums(v.lat, 1), cnt = nums(v.fu, 1);
+    const S = I.map(() => ({})), N = I.length, F = [];
+    const act = (j, c) => S[j].is != null && S[j].is < c && !(S[j].wr != null && S[j].wr < c);
+    const prod = (i, r) => { for (let j = i - 1; j >= 0; j--) if (I[j].d === r) return j; return -1; };
+    const lost = { st: 0, waw: 0, raw: 0, war: 0 }, seen = {};
+    const name = i => `#${i + 1}`;
+    F.push({ I, S: S.map(s => ({ ...s })), E: [], W: {}, c: 0, cnt, note: `${N} 條指令照順序發出。單元：整數 ${cnt.int}、加減 ${cnt.add}、乘 ${cnt.mul}、除 ${cnt.div}。按播放，一格一個有事發生的週期。`, tag: '開始' });
+    let c = 0;
+    while (S.some(s => s.wr == null)) {
+      if (++c > 600) throw new Error('超過 600 週期');
+      const E = [], W = {}, say = [], why = [];
+      const n = S.findIndex(s => s.is == null);
+      if (n >= 0) {
+        const x = I[n], used = new Set();
+        S.forEach((s, j) => { if (j !== n && I[j].t === x.t && act(j, c)) used.add(s.u); });
+        let u = 0; while (used.has(u)) u++;
+        const waw = x.d ? S.findIndex((s, j) => j < n && I[j].d === x.d && act(j, c)) : -1;
+        if (u < cnt[x.t] && waw < 0) E.push([n, 'is', u]);
+        else if (waw >= 0) { W[n] = ['is', 'WAW']; lost.waw++; why.push([`${n}is`, `${name(n)} 不能發出：${name(waw)} 還沒寫 ${x.d}（WAW）。後面的指令也跟著排隊`]); }
+        else { const h = S.findIndex((s, j) => j !== n && I[j].t === x.t && act(j, c)); W[n] = ['is', '結構']; lost.st++; why.push([`${n}is`, `${name(n)} 不能發出：${SB.T[x.t]}單元${h >= 0 && cnt[x.t] === 1 ? `還被 ${name(h)} 占著` : '都被占著'}（結構）`]); }
+      }
+      S.forEach((s, i) => {
+        if (s.is == null || s.is >= c || s.rd != null) return;
+        const miss = I[i].s.find(r => { const p = prod(i, r); return p >= 0 && !(S[p].wr != null && S[p].wr < c); });
+        if (miss == null) E.push([i, 'rd']);
+        else { W[i] = ['rd', '等' + miss]; lost.raw++; why.push([`${i}rd`, `${name(i)} 等 ${miss}：${name(prod(i, miss))} 還沒寫回（RAW）`]); }
+      });
+      S.forEach((s, i) => { if (s.rd != null && s.ex == null) { if (s.rd + lat[I[i].t] === c) E.push([i, 'ex']); else W[i] = ['ex', '…']; } });
+      S.forEach((s, i) => {
+        if (s.ex == null || s.ex >= c || s.wr != null) return;
+        const j = I[i].d ? I.findIndex((y, k) => k < i && y.s.includes(I[i].d) && !(S[k].rd != null && S[k].rd < c)) : -1;
+        if (j < 0) E.push([i, 'wr']);
+        else { W[i] = ['wr', 'WAR']; lost.war++; why.push([`${i}wr`, `${name(i)} 算完了，但 ${name(j)} 還沒讀 ${I[i].d} 的舊值，不能寫（WAR）`]); }
+      });
+      E.sort((a, b) => a[0] - b[0]).forEach(([i, k, u]) => {
+        S[i][k] = c; if (k === 'is') S[i].u = u;
+        const x = I[i];
+        say.push(k === 'is' ? `${name(i)} 發出到${SB.uname(x.t, u, cnt)}` : k === 'rd' ? `${name(i)} 讀運算元` : k === 'ex' ? `${name(i)} 算完` : `${name(i)} 寫回${x.d ? ' ' + x.d : ''}`);
+      });
+      const fresh = why.filter(([k]) => !seen[k]).map(([k, t]) => { seen[k] = 1; return t; });
+      if (E.length || fresh.length) F.push({ I, S: S.map(s => ({ ...s })), E: E.map(([i, k]) => i + k), W, c, cnt, tag: `週期 ${c}`,
+        note: `週期 ${c}：${[say.join('，'), ...fresh].filter(Boolean).join('。')}。` });
+    }
+    const parts = [['結構', lost.st], ['RAW', lost.raw], ['WAR', lost.war], ['WAW', lost.waw]].filter(p => p[1]);
+    F.push({ I, S: S.map(s => ({ ...s })), E: [], W: {}, c, cnt, done: true, tag: `共 ${c} 週期`,
+      note: `全部寫回，共 ${c} 週期。${parts.length ? '每條指令卡住的週期加起來：' + parts.map(([a, b]) => `${a} ${b}`).join('、') + '。' : '沒有任何等待。'}${lost.war + lost.waw ? 'WAR、WAW 只是名字撞到：有換名（Tomasulo）就不用等。' : ''}` });
+    return F;
+  },
+  render(f, st) {
+    const K = ['is', 'rd', 'ex', 'wr'], ev = new Set(f.E);
+    const rows = f.I.map((x, i) => [`<span class="sb-n">${i + 1}</span>${x.txt}`, ...K.map(k => {
+      if (f.S[i][k] != null) return f.S[i][k];
+      const w = f.W[i]; return w && w[0] === k ? `<span class="${w[1] === '…' ? 'sb-run' : 'sb-w'}">${w[1]}</span>` : '';
+    })]);
+    const units = [];
+    for (const t of ['int', 'add', 'mul', 'div']) for (let k = 0; k < f.cnt[t]; k++) {
+      const i = f.S.findIndex((s, j) => s.u === k && f.I[j].t === t && s.is != null && s.is <= f.c && !(s.wr != null && s.wr <= f.c));
+      units.push([SB.uname(t, k, f.cnt), i >= 0 ? '#' + (i + 1) : '—']);
+    }
+    const regs = f.I.map((x, i) => [x, i]).filter(([x, i]) => x.d && f.S[i].is != null && f.S[i].is <= f.c && !(f.S[i].wr != null && f.S[i].wr <= f.c))
+      .map(([x, i]) => `${x.d} ← #${i + 1}`);
+    st.innerHTML = '<div class="sb-tbl">' + htmlTable(rows, { head: ['指令', '發出', '讀', '算完', '寫回'], cls: (i, j) => (j > 0 && ev.has(i + K[j - 1]) ? 'cur' : '') }) + '</div>'
+      + '<div class="sb-tbl sb-fu">' + htmlTable([units.map(u => u[1])], { head: units.map(u => u[0]) }) + '</div>'
+      + `<p class="lm-cap">記分板：單元被誰占著　${regs.length ? '要寫：' + regs.join('　') : '沒有待寫的暫存器'}</p>`
+      + `<p class="lm-cap">藍：這個週期發生　<span class="sb-w">橘</span>：卡住的原因　…：還在算</p>`;
+  },
+});

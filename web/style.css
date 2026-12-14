@@ -2569,3 +2569,11 @@ svg.lm .sh-p { font: 11px var(--f-mono); fill: var(--ink-2); text-anchor: middle
 
 /* ratio：大數字的表，格子窄一點，手機上四欄放得下 */
 .rt-tbl .lab-tbl th, .rt-tbl .lab-tbl td { padding: 6px 5px; font-size: 12.5px; white-space: nowrap; }
+
+/* scoreboard：指令狀態表要在手機上放得下；橘字＝卡住的原因（warn），灰點＝還在算 */
+.sb-tbl .lab-tbl th, .sb-tbl .lab-tbl td { padding: 6px 5px; font-size: 12.5px; white-space: nowrap; }
+.sb-tbl:not(.sb-fu) .lab-tbl td:first-child { text-align: left; }
+.sb-fu { margin-top: 8px; }
+.sb-n { display: inline-block; min-width: 1.3em; color: var(--ink-2); }
+.sb-w { color: var(--warn); font-weight: 600; }
+.sb-run { color: var(--ink-2); }
