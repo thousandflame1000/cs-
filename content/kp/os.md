@@ -961,6 +961,8 @@ Hoare 可以用 `if`。實際系統（Java、pthread）大多是 Mesa，**一律
 !! 醒來的時候條件還成立嗎？
 >> 用 while 就會再檢查一次、發現 count==0 繼續睡。
 
+@玩 monitor | 預設是剛剛的寫的情境（Mesa + if）：按播放，C1 被叫醒後排在 C2 後面，C2 先拿走，C1 醒來不檢查就拿到空的。再選「Mesa + while」和「Hoare + if」，看兩種改法為什麼都不會出錯。
+
 @例題 用監視器寫有限緩衝區（大小 $N$）的 `put(item)`，用 Mesa 語意。
 @寫 需要什麼條件變數 | `notFull`（等空格）、`notEmpty`（等東西）；共享變數 `count`。
 @寫 寫 put | `while (count == N) notFull.wait(); 放入; count++; notEmpty.signal();`

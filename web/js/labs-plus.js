@@ -3596,3 +3596,99 @@ Labs.reg({
       + `<p class="lm-cap">淺藍：在記憶體的頁　藍：這次讀的　右圖一排＝外層一輪<span class="aw-k f"></span>缺頁<span class="aw-k h"></span>命中</p>`;
   },
 });
+
+/* ============ 監視器：Hoare 和 Mesa（作業系統：os-sync#5） ============ */
+const MN = {
+  ARR: { 0: ['C1'], 1: ['P'], 3: ['C2'], 12: ['P2'] },
+  code(chk) {
+    return { c: [`${chk} (count == 0) x.wait();`, 'count--;　// 拿走一個', '離開'], p: ['count++;　// 放入一個', 'x.signal();', '離開'] };
+  },
+  run(sem, chk) {
+    const kind = x => (x[0] === 'C' ? 'c' : 'p');
+    const st = { count: 0, inside: null, entry: [], cond: [], urgent: [], left: [], pc: {}, woke: {} }, F = [];
+    const last = Math.max(...Object.keys(MN.ARR).map(Number));
+    let pre = '';
+    const snap = (note, line = null, extra = {}) => F.push({
+      count: st.count, inside: st.inside, entry: st.entry.slice(), cond: st.cond.slice(), urgent: st.urgent.slice(), left: st.left.slice(),
+      pc: { ...st.pc }, woke: { ...st.woke }, sem, chk, line, note: pre + note, ...extra,
+    });
+    F.push({ count: 0, inside: null, entry: [], cond: [], urgent: [], left: [], pc: {}, woke: {}, sem, chk, line: null, tag: '開始',
+      note: `${sem === 'hoare' ? 'Hoare' : 'Mesa'} 語意、消費者用 ${chk}。count = 0（緩衝區是空的）。C1、P、C2、P2 依序來，P 和 P2 各放一個。` });
+    for (let t = 0; t < 60; t++) {
+      const arr = MN.ARR[t] || [];
+      arr.forEach(x => { st.entry.push(x); st.pc[x] = 0; });
+      pre = arr.length && st.inside ? `${arr.join('、')} 來了，在入口排隊。` : '';
+      if (!st.inside) {
+        let x = null, back = false;
+        if (st.urgent.length) { x = st.urgent.shift(); back = true; } else if (st.entry.length) x = st.entry.shift();
+        if (!x) { if (t >= last) break; continue; }
+        st.inside = x; const w = st.woke[x]; delete st.woke[x];
+        snap(back ? `${x} 回到監視器（Hoare：等著的 signal 者優先）。` : w ? `${x} 再進監視器，從${st.pc[x] === 0 ? ' while 那行（再檢查）' : '「count--」（if 不會再檢查）'}繼續。` : `${x} 進入監視器。`);
+        continue;
+      }
+      const x = st.inside, pc = st.pc[x];
+      if (kind(x) === 'c') {
+        if (pc === 0) {
+          if (st.count === 0) { st.cond.push(x); st.inside = null; snap(`${x}：count = 0，x.wait()：放開監視器去睡。`, ['c', 0, x]); }
+          else { st.pc[x] = 1; snap(`${x}：count = ${st.count}，不用等。`, ['c', 0, x]); }
+        } else if (pc === 1) {
+          st.count--; st.pc[x] = 2;
+          if (st.count < 0) { snap(`${x} 拿走一個 → count = −1。緩衝區明明是空的：拿到空的！`, ['c', 1, x], { err: x }); return F; }
+          snap(`${x} 拿走一個，count = ${st.count}。`, ['c', 1, x]);
+        } else { st.inside = null; st.left.push(x); snap(`${x} 離開。`, ['c', 2, x]); }
+      } else {
+        if (pc === 0) { st.count++; st.pc[x] = 1; snap(`${x} 放入一個，count = ${st.count}。`, ['p', 0, x]); }
+        else if (pc === 1) {
+          st.pc[x] = 2;
+          if (!st.cond.length) snap(`${x}：x.signal()，沒人在睡，什麼都不做。`, ['p', 1, x]);
+          else {
+            const w = st.cond.shift(); st.pc[w] = chk === 'while' ? 0 : 1;
+            if (sem === 'hoare') { st.urgent.push(x); st.inside = w; snap(`${x}：x.signal() 叫醒 ${w}。Hoare：監視器直接交給 ${w}，${x} 先在旁邊等。`, ['p', 1, x]); }
+            else { const ahead = st.entry.slice(); st.entry.push(w); st.woke[w] = 1; snap(`${x}：x.signal() 叫醒 ${w}。Mesa：${w} 回入口排隊${ahead.length ? `，排在 ${ahead.join('、')} 後面` : ''}；${x} 繼續跑。`, ['p', 1, x]); }
+          }
+        } else { st.inside = null; st.left.push(x); snap(`${x} 離開。`, ['p', 2, x]); }
+      }
+    }
+    return F;
+  },
+};
+Labs.reg({
+  id: 'monitor', title: '監視器：被叫醒的人能不能用 if', subject: 'os', lessons: ['os-sync'],
+  desc: 'Hoare：signal 後監視器直接交給被叫醒的人；Mesa：被叫醒的人回入口排隊，前面的人可能先把東西拿走，所以要用 while 再檢查',
+  form: [
+    { id: 'sem', label: 'signal 語意', type: 'select', value: 'mesa', options: [['mesa', 'Mesa（Java、pthread）'], ['hoare', 'Hoare']] },
+    { id: 'chk', label: '消費者怎麼等', type: 'select', value: 'if', options: [['if', 'if (count == 0) x.wait()'], ['while', 'while (count == 0) x.wait()']] },
+  ],
+  presets: [
+    { name: 'Mesa + if', v: { sem: 'mesa', chk: 'if' } },
+    { name: 'Mesa + while', v: { sem: 'mesa', chk: 'while' } },
+    { name: 'Hoare + if', v: { sem: 'hoare', chk: 'if' } },
+  ],
+  build(v) {
+    if (!['mesa', 'hoare'].includes(v.sem) || !['if', 'while'].includes(v.chk)) throw new Error('請從清單選');
+    const F = MN.run(v.sem, v.chk), z = F[F.length - 1];
+    const sleep = z.cond.length ? `${z.cond.join('、')} 還在睡（沒有生產者了）。` : '';
+    F.push({ ...z, line: null, done: true, tag: z.err ? '出錯' : '沒出錯',
+      note: z.err ? `出錯：${z.err} 醒來時，東西已經被 C2 拿走，count 是 0；if 不會再檢查，直接拿。Mesa 要用 while。`
+        : v.sem === 'mesa' ? `沒出錯：C1 醒來再檢查一次，發現被 C2 搶先，又去睡，等到 P2 放了才拿到。${sleep}`
+        : `沒出錯：Hoare 把監視器直接交給被叫醒的人，中間沒人能插隊，條件一定還成立，用 ${v.chk} 也對。${sleep}` });
+    return F;
+  },
+  render(f, st) {
+    const chip = (x, c = '') => `<span class="mn-t ${c}">${x}</span>`, list = (a, c) => (a.length ? a.map(x => chip(x, c)).join('') : '<span class="mn-e">—</span>');
+    const C = MN.code(f.chk), res = {};
+    f.cond.forEach(x => { res[x] = f.chk === 'while' ? 0 : 1; });
+    f.entry.forEach(x => { if (f.woke[x]) res[x] = f.pc[x]; });
+    const block = (k, title) => `<div class="mn-code"><div class="mn-h">${title}</div>${C[k].map((s, i) => {
+      const on = f.line && f.line[0] === k && f.line[1] === i, who = k === 'c' ? Object.keys(res).filter(x => res[x] === i) : [];
+      return `<div class="mn-ln ${on ? 'cur' : ''}"><code>${s}</code>${on ? chip(f.line[2], 'in') : ''}${who.map(x => `<span class="mn-at">${x} 醒來從這行</span>`).join('')}</div>`;
+    }).join('')}</div>`;
+    st.innerHTML = `<div class="mn-grid">
+      <div class="mn-box"><div class="mn-h">入口排隊</div>${list(f.entry)}</div>
+      <div class="mn-box mn-in"><div class="mn-h">監視器裡（一次一個）</div>${f.inside ? chip(f.inside, 'here') : '<span class="mn-e">空</span>'}<div class="mn-cnt ${f.err ? 'bad' : ''}">count = ${String(f.count).replace('-', '−')}</div></div>
+      <div class="mn-box"><div class="mn-h">在 x 上睡</div>${list(f.cond, 'zz')}</div>
+      <div class="mn-box"><div class="mn-h">${f.sem === 'hoare' ? 'signal 的人在等' : '離開了'}</div>${f.sem === 'hoare' ? list(f.urgent, 'zz') : list(f.left, 'gone')}</div>
+    </div>${block('c', '消費者 C1、C2')}${block('p', '生產者 P、P2')}
+    <p class="lm-cap">藍底：這步執行的行　藍框：在裡面　橘框：在等</p>`;
+  },
+});

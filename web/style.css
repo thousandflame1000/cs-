@@ -2594,3 +2594,22 @@ svg.lm .sh-p { font: 11px var(--f-mono); fill: var(--ink-2); text-anchor: middle
 .aw-k { display: inline-block; width: 9px; height: 9px; border-radius: 2px; margin: 0 3px 0 6px; vertical-align: -1px; }
 .aw-k.f { background: var(--bad); }
 .aw-k.h { background: var(--good); }
+
+/* 監視器：藍＝在監視器裡、正在跑；橘框＝在等（睡覺或 signal 後等）；灰＝離開了；紅＝出錯 */
+.mn-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.mn-box { border: 1px solid var(--line); border-radius: 8px; padding: 6px 8px; min-height: 58px; }
+.mn-in { border-color: var(--accent); }
+.mn-h { font-size: 12px; color: var(--ink-2); margin-bottom: 4px; }
+.mn-t { display: inline-block; padding: 1px 7px; margin: 2px 4px 2px 0; border-radius: 10px; border: 1.5px solid var(--line); font: 600 13px var(--f-mono); }
+.mn-t.in { background: var(--accent); border-color: var(--accent); color: var(--accent-ink, #fff); }
+.mn-t.zz { border-color: var(--warn); color: var(--warn); }
+.mn-t.gone { opacity: .45; }
+.mn-e { color: var(--ink-2); font-size: 13px; }
+.mn-cnt { margin-top: 4px; font: 600 14px var(--f-mono); }
+.mn-cnt.bad { color: var(--bad); }
+.mn-code { margin-top: 10px; border: 1px solid var(--line); border-radius: 8px; padding: 6px 8px; }
+.mn-ln { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 2px 6px; border-radius: 5px; min-height: 26px; }
+.mn-ln code { font-size: 12.5px; background: none; border: 0; padding: 0; font-variant-ligatures: none; }
+.mn-ln.cur { background: color-mix(in srgb, var(--accent) 16%, var(--surface)); }
+.mn-at { font-size: 12px; color: var(--warn); border: 1px dashed var(--warn); border-radius: 4px; padding: 0 5px; }
+.mn-t.here { border-color: var(--accent); color: var(--accent); }
