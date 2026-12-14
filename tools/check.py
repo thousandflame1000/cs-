@@ -97,6 +97,17 @@ def main():
             if d.count('$') % 2:
                 V['H6'].append(f'defs.json：「{t}」的 $ 沒成對')
     info['defs_人工定義'] = sum(len(v) for v in G.get('defs', {}).values())
+    allterms = {t.lower() for k, ts in G['tmap'].items() if not k.startswith('_') for t in ts}
+    for k, ts in G.get('homonym', {}).items():
+        if k not in G['nodes']:
+            V['H6'].append(f'defs.json 同名不同義：{k} 這一節不存在')
+        for t in ts:
+            if t.lower() not in allterms:
+                V['H6'].append(f'defs.json 同名不同義：「{t}」不是 terms.json 的術語')
+    # 內文用到「照學習順序後面才教」的術語：網頁畫虛線、點了看一句定義；找不到定義句就是內容缺口
+    ahead, miss = cu.ahead_terms(G, pi)
+    info['後面才教的術語（內文虛線）'] = sum(len(v) for v in ahead.values())
+    V['H6'] += [f'{k} 用到後面「{d}」才教的「{t}」，但找不到一句定義（補進 content/defs.json；只是普通用字就寫進 _同名不同義）' for k, t, d in miss]
 
     # H7 互動密度：顯示給學生的教學序列，任兩個互動間純閱讀 ≤250 字、影片 ≤90 秒
     V['H7'] = []

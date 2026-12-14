@@ -307,6 +307,7 @@ def load():
     return dict(lessons=lessons, quiz=quiz, qerrs=qerrs, g=g, nodes=nodes, pre=pre, rank=rank, errs=errs,
                 kp=parse_kp(), terms=Terms(J('content', 'terms.json')), tmap=J('content', 'terms.json'),
                 defs={k: v for k, v in J('content', 'defs.json').items() if not k.startswith('_')} if os.path.exists(C('content', 'defs.json')) else {},
+                homonym={k: v for k, v in J('content', 'defs.json').get('_同名不同義', {}).items() if not k.startswith('_')} if os.path.exists(C('content', 'defs.json')) else {},
                 vmap={k: v for k, v in J('content', 'vmap.json').items() if not k.startswith('_')})
 
 
@@ -438,7 +439,7 @@ def kp_mins(G, k):
 
 
 # ======================= 這一節會用到（前面學過的術語） =======================
-GENERIC_TERMS = {'graph', 'cache', 'pivot', 'rank', 'waiting', 'binomial', 'hashing', 'throughput', 'gcd'}
+GENERIC_TERMS = {'graph', 'cache', 'pivot', 'rank', 'waiting', 'binomial', 'hashing', 'throughput', 'gcd', '組合', '進位', '反函數'}
 
 
 def _md_texts(G, k):
@@ -512,6 +513,59 @@ def prior_terms(G, pi, anc, cap=3):
     return out
 
 
+def _kp_texts(G, k):
+    """知識點 k 顯示給學生的所有文字（講解、題幹、選項、提示、詳解、例題）"""
+    kp = G['kp'].get(k) or {}
+    out = []
+    for x in kp.get('items') or []:
+        if x['t'] == 'md':
+            out.append(x['text'])
+        elif x['t'] in ('mc', 'fill', 'write', 'order'):
+            out += [str(x.get(f) or '') for f in ('stem', 'hint', 'why')] + [o for o in (x.get('opts') or []) + (x.get('items') or []) if isinstance(o, str)]
+    for e in kp.get('examples') or []:
+        out.append(str(e.get('q') or ''))
+        out += [str(s.get(f) or '') for s in e.get('steps') or [] for f in ('w', 'hint', 'sol')]
+    return out
+
+
+def ahead_terms(G, pi):
+    """每個知識點：用到、但照學習順序要「後面」才教的術語 → [{t 術語, k 教它的那一節, d 一句定義}]
+    - 網頁在內文第一次出現的地方畫虛線，點了看一句定義（不用先跳去後面學）
+    - 這一節自己就有解釋（**術語** 或「（術語）」）、地基節點教的、太泛的字、公式片段不算
+    - content/defs.json 的 _同名不同義：{節點: [術語]}——這一節的這個字是別的意思（例：AVL 的 RR 不是排班的 RR）
+    - 找不到定義句的不畫（check.py 列出來，補進 defs.json）；回傳 (ahead, missing)"""
+    pos = {k: i for i, k in enumerate(pi)}
+    homo = {k: {t.lower() for t in v} for k, v in G.get('homonym', {}).items()}
+    cache, out, miss = {}, {}, []
+    for k in pi:
+        if k not in G['kp']:
+            continue
+        txt = '\n'.join(_kp_texts(G, k))
+        got = []
+        for t, ds in G['terms'].match(txt):
+            cjk = len(re.findall(r'[一-鿿]', t))
+            if k in ds or any(pos.get(d, INF) < pos[k] for d in ds) or any(d.startswith('f-') for d in ds):
+                continue
+            if re.search(r'[\\^_{}()=（]', t) or t.lower() in GENERIC_TERMS or t.lower() in homo.get(k, ()) or not (cjk >= 2 or (cjk == 0 and len(t) >= 2)):
+                continue
+            if re.search(r'\*\*' + re.escape(t) + r'[^*]{0,6}\*\*|[（(]' + re.escape(t) + r'[）)]|叫 ?' + re.escape(t), txt, re.I):
+                continue
+            hit = None
+            for d in sorted((d for d in ds if d in pos), key=lambda x: pos[x]):
+                if (t, d) not in cache:
+                    cache[(t, d)] = define_sentence(G, t, d)
+                if cache[(t, d)]:
+                    hit = d
+                    break
+            if hit:
+                got.append(dict(t=t, k=hit, d=cache[(t, hit)]))
+            else:
+                miss.append((k, t, min(ds, key=lambda x: pos.get(x, INF))))
+        if got:
+            out[k] = got
+    return out, miss
+
+
 def glossary(G, pi):
     """搜尋用的術語表：[[術語, 教它的那一節, 一句定義或 None]]
     - 別名（英文、縮寫）抓不到自己的定義句時，借同一節裡括號提到它的那句（「**鬆弛（relax）**：…」→ relax）
@@ -547,6 +601,7 @@ def curriculum():
     qa = assign(G, pi, anc)
     nodes = G['nodes']
     uses = prior_terms(G, pi, anc)
+    ahead, _ = ahead_terms(G, pi)
     out_nodes = OrderedDict()
     for k in pi:
         n = nodes[k]
@@ -554,7 +609,7 @@ def curriculum():
         out_nodes[k] = dict(id=k, kind=n['kind'], ch=n['ch'], subject=n['subject'], idx=n['idx'],
                             title=(kp['title'] if kp and kp['title'] else n['title']), pre=G['pre'][k], mins=kp_mins(G, k),
                             items=kp['items'] if kp else None, examples=kp['examples'] if kp else None, goal=kp['goal'] if kp else '',
-                            notes=n['text'] if n['kind'] == 's' else '', uses=uses.get(k, []))
+                            notes=n['text'] if n['kind'] == 's' else '', uses=uses.get(k, []), ahead=ahead.get(k, []))
     vid = defaultdict(list)
     for clip, v in G['vmap'].items():
         k, a, b = vref(v)

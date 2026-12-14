@@ -322,6 +322,45 @@ const KP = (() => {
     });
   }
 
+  /* ---------- 後面才教的術語：內文第一次出現的地方畫點線，點了看一句定義（不用先跳去後面學） ---------- */
+  const AHEAD_SKIP = 'button, a, code, pre, input, textarea, svg, .katex, .kp-q-tag, .kp-ahead-pop, summary, details:not([open]), .kp-lab-host';
+  function markAhead(root, n) {
+    const A = n.ahead || []; if (!root || !A.length) return;
+    const left = new Map(A.map((x, i) => [x.t.toLowerCase(), i]));
+    $$('.kp-ahead', root).forEach(b => left.delete(b.textContent.toLowerCase()));
+    if (!root._ahead) { root._ahead = 1; root.addEventListener('toggle', e => { if (e.target.open) markAhead(root, n); }, true); }   // 收起來的「前面」打開時再畫
+    const pat = A.map(x => x.t).sort((a, b) => b.length - a.length).map(t => (/^[A-Za-z0-9]/.test(t) ? '(?<![A-Za-z0-9])' : '') + t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + (/[A-Za-z0-9]$/.test(t) ? '(?![A-Za-z0-9])' : ''));
+    const rx = new RegExp(pat.join('|'), 'gi');
+    const w = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, { acceptNode: t => t.parentElement && t.nodeValue.trim() && !t.parentElement.closest(AHEAD_SKIP) ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_REJECT });
+    const todo = []; while (w.nextNode()) todo.push(w.currentNode);
+    while (todo.length && left.size) {
+      const tn = todo.shift(), s = tn.nodeValue; let m, hit = null;
+      rx.lastIndex = 0;
+      while ((m = rx.exec(s))) if (left.has(m[0].toLowerCase())) { hit = m; break; }
+      if (!hit) continue;
+      const i = left.get(hit[0].toLowerCase()); left.delete(hit[0].toLowerCase());
+      const rest = tn.splitText(hit.index); rest.nodeValue = rest.nodeValue.slice(hit[0].length);
+      const b = document.createElement('button');
+      b.type = 'button'; b.className = 'kp-ahead'; b.dataset.a = i; b.textContent = hit[0];
+      b.setAttribute('aria-expanded', 'false'); b.title = '後面才教：點一下看意思';
+      rest.before(b);
+      todo.unshift(rest);
+    }
+    $$('.kp-ahead', root).forEach(b => b.onclick = () => {
+      const on = b.getAttribute('aria-expanded') !== 'true', old = $('#kpAheadPop');
+      if (old) old.remove();
+      $$('.kp-ahead', root).forEach(o => o.setAttribute('aria-expanded', 'false'));
+      if (!on) return;
+      const x = A[+b.dataset.a];
+      let host = b; while (host.parentElement && !host.parentElement.matches('.prose, .kp-blk, #kpStream')) host = host.parentElement;
+      const pop = document.createElement('div');
+      pop.className = 'kp-use-pop kp-ahead-pop'; pop.id = 'kpAheadPop';
+      pop.innerHTML = `<p class="prose">${mdLine(x.d)}</p><span class="kp-ahead-at">${ICON('next')}<span>之後在「${mdLine(title(x.k))}」正式教，現在知道意思就好</span></span>`;
+      host.after(pop);
+      b.setAttribute('aria-expanded', 'true'); b.setAttribute('aria-controls', 'kpAheadPop');
+    });
+  }
+
   /* ---------- 頁面 ---------- */
   const View = {
     k: null, ui: {},
@@ -397,6 +436,7 @@ const KP = (() => {
       if (this._hit) { const b = $(this._hit.sel, $('#kpStream')); if (b) b.classList.add(this._hit.ok ? 'kp-hit-ok' : 'kp-hit-bad'); this._hit = null; }   // I14
       this.wireStream();
       KPV.wire($('#kpStream'));
+      markAhead($('#kpStream'), n);
       this.placePad();
       this.sync();
       this._until = performance.now() + 3000; this._userMoved = false;
