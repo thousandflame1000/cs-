@@ -2410,3 +2410,11 @@ svg.lm .rt-now { stroke: var(--ink); stroke-width: 1.2; stroke-dasharray: 4 3; }
 svg.lm .pv-w { fill: var(--warn); }
 svg.lm .pv-done { stroke: var(--good); stroke-width: 2.5; }
 svg.lm .pv-dt { font: 700 11px var(--f-body); fill: var(--good); }
+/* memorg */
+svg.lm .mo-a { fill: var(--ink-2); }
+svg.lm .mo-d { fill: color-mix(in srgb, var(--warn) 45%, var(--surface)); stroke: var(--warn); stroke-width: .8; }
+svg.lm .mo-x { fill: var(--surface); stroke: var(--ink); stroke-width: 1; }
+svg.lm .mo-t { font: 600 10px var(--f-body); text-anchor: middle; fill: var(--ink); }
+svg.lm .mo-l { font: 600 12px var(--f-body); fill: var(--ink-2); }
+svg.lm .mo-l.on { fill: var(--accent); font-weight: 800; }
+svg.lm .mo-n { font: 800 13px var(--f-mono); fill: var(--ink); }

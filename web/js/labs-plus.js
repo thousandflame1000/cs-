@@ -1824,3 +1824,42 @@ Labs.reg({
     st.innerHTML = `<div class="wp-ctr">${[['H', '高'], ['M', '中'], ['L', '低（拿著鎖）']].map(([p, d]) => `<span class="wp-c"><span class="cg-sw cl-${C[p]}"></span>${p} ${d}</span>`).join('')}</div>` + LM.W(W, 152, s) + `<p class="lm-cap">色塊下的橘條：H 卡著等鎖　綠線：H 做完　虛線：現在</p>`;
   },
 });
+
+/* ============ 主記憶體組織：一個字寬、多字寬、交錯（計組：co-cache#5） ============
+   灰＝送位址、橘＝DRAM 存取（最慢的那段）、白框＝匯流排傳一個字。交錯：幾個 bank 的橘色疊在同一段時間（平行）。 */
+Labs.reg({
+  id: 'memorg', title: 'miss penalty：搬一整塊要幾個週期', subject: 'co', lessons: ['co-cache'],
+  desc: '一個字寬：每個字都存取一次、傳一次；多字寬：一次存取、一次傳完，但貴；交錯：幾個 bank 同時存取，再一個字一個字傳',
+  form: [{ id: 'a', label: '送位址（週期）', type: 'number', value: '1', size: 3 }, { id: 'd', label: 'DRAM 存取一次', type: 'number', value: '15', size: 3 },
+    { id: 'x', label: '傳一個字', type: 'number', value: '1', size: 3 }, { id: 'w', label: '一塊幾個字', type: 'number', value: '4', size: 3 }],
+  presets: [{ name: '上圖：一塊 4 個字', v: { a: '1', d: '15', x: '1', w: '4' } }, { name: '例題：一塊 8 個字', v: { a: '1', d: '20', x: '1', w: '8' } }],
+  build(v) {
+    const a = +v.a, d = +v.d, x = +v.x, w = +v.w;
+    if (![a, d, x].every(q => Number.isInteger(q) && q >= 1 && q <= 40) || !(Number.isInteger(w) && w >= 2 && w <= 8)) throw new Error('週期 1 到 40，一塊 2 到 8 個字');
+    const T = { one: a + w * (d + x), wide: a + d + x, il: a + d + w * x }, B = w * 4, f2 = q => (Math.round(q * 100) / 100).toString();
+    const base = { a, d, x, w, T };
+    return [
+      Object.assign({ k: 0, note: `cache 沒中，要從 DRAM 搬一整塊（${w} 個字 = ${B} 位元組）。送位址 ${a}、DRAM 存取一次 ${d}、匯流排傳一個字 ${x}。` }, base),
+      Object.assign({ k: 1, note: `一個字寬：每個字都要存取一次、再傳一次，一個接一個：${a} + ${w} × ${d} + ${w} × ${x} = ${T.one}。橘色（存取）佔了大部分。` }, base),
+      Object.assign({ k: 2, note: `${w} 個字寬：記憶體和匯流排都做成 ${w} 倍寬，一次存取、一次傳完：${a} + ${d} + ${x} = ${T.wide}。最快，但匯流排和多工器很貴。` }, base),
+      Object.assign({ k: 3, note: `${w} 個 bank 交錯：連續的字放在不同 bank，${w} 個 bank 同時存取（橘色疊在一起只花一次 ${d}），再一個字一個字傳：${a} + ${d} + ${w} × ${x} = ${T.il}。匯流排不用變寬。` }, base),
+      Object.assign({ k: 4, end: true, note: `頻寬（位元組／週期）：一個字寬 ${B}/${T.one} ≈ ${f2(B / T.one)}；${w} 個字寬 ${B}/${T.wide} ≈ ${f2(B / T.wide)}；交錯 ${B}/${T.il} ≈ ${f2(B / T.il)}。交錯比一個字寬快 ${f2(T.one / T.il)} 倍，拿到寬記憶體 ${Math.round(T.wide / T.il * 100)}% 的頻寬。` }, base),
+    ];
+  },
+  render(f, st) {
+    const W = 330, x0 = 78, sc = (W - x0 - 40) / f.T.one, X = t => x0 + t * sc, rows = [['one', '一個字寬'], ['wide', `${f.w} 個字寬`], ['il', `交錯 ${f.w} 個`]];
+    let s = '';
+    const seg = (t0, len, y, h, cls, lab) => `<rect class="mo-${cls}" x="${X(t0)}" y="${y}" width="${Math.max(1, len * sc)}" height="${h}"/>` + (lab && len * sc > 16 ? LM.text(X(t0) + len * sc / 2, y + h / 2 + 4, lab, 'mo-t') : '');
+    rows.forEach(([k, nm], r) => {
+      const y = 12 + r * 44, on = f.k === 0 ? false : f.k >= 4 || f.k === r + 1, show = f.k > r;
+      s += LM.text(x0 - 6, y + 18, nm, 'mo-l' + (on && f.k < 4 ? ' on' : ''), 'end');
+      if (!show) return;
+      s += seg(0, f.a, y, 26, 'a', '');
+      if (k === 'one') { let t = f.a; for (let i = 0; i < f.w; i++) { s += seg(t, f.d, y, 26, 'd', '存取') + seg(t + f.d, f.x, y, 26, 'x', ''); t += f.d + f.x; } }
+      if (k === 'wide') s += seg(f.a, f.d, y, 26, 'd', '存取') + seg(f.a + f.d, f.x, y, 26, 'x', '');
+      if (k === 'il') { const h = 26 / f.w; for (let i = 0; i < f.w; i++) s += seg(f.a, f.d, y + i * h, h, 'd', ''); for (let i = 0; i < f.w; i++) s += seg(f.a + f.d + i * f.x, f.x, y, 26, 'x', ''); }
+      s += LM.text(X(f.T[k]) + 4, y + 18, f.T[k], 'mo-n', 'start');
+    });
+    st.innerHTML = LM.W(W, 146, s) + `<p class="lm-cap">灰：送位址　橘：DRAM 存取（交錯時 ${f.w} 個 bank 疊在一起＝同時做）　白框：傳一個字　右邊：總週期</p>`;
+  },
+});
