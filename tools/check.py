@@ -75,14 +75,36 @@ def main():
             V['H6'].append(f'{k} 缺：{"、".join(lack)}')
     info['H6_缺項統計'] = dict(miss)
     # @玩 引用的實驗室要真的存在（web/js/labs*.js 裡的 id）
-    labids = set()
+    labids, LF, LP = set(), {}, {}   # 實驗室 id → 表單欄位、預設名稱
     for fn in os.listdir(cu.C('web', 'js')):
         if fn.startswith('labs') and fn.endswith('.js'):
-            labids |= set(re.findall(r"^\s*id: '([\w-]+)', title:", io.open(cu.C('web', 'js', fn), encoding='utf-8').read(), flags=re.M))
+            src = io.open(cu.C('web', 'js', fn), encoding='utf-8').read()
+            labids |= set(re.findall(r"^\s*id: '([\w-]+)', title:", src, flags=re.M))
+            for m in re.finditer(r"^\s*id: '([\w-]+)', title:", src, flags=re.M):
+                nx = src.find('Labs.reg(', m.end()); seg = src[m.end(): nx if nx > 0 else len(src)]
+                fm = re.search(r"form: \[(.*?)\],\s*\n?\s*(presets|build|custom|render)", seg, re.S)
+                pm = re.search(r"presets: \[(.*?)\]\s*,\s*\n?\s*(build|custom|render|init)", seg, re.S)
+                LF[m.group(1)] = set(re.findall(r"\{ ?id: '(\w+)'", fm.group(1))) if fm else None
+                LP[m.group(1)] = re.findall(r"name: '([^']+)'", pm.group(1)) if pm else []
     for k in pi:
         for x in ((G['kp'].get(k) or {}).get('items') or []):
-            if x['t'] == 'lab' and x['id'] not in labids:
+            if x['t'] != 'lab':
+                continue
+            if x['id'] not in labids:
                 V['H6'].append(f'{k}：@玩 {x["id"]} 這個實驗室不存在')
+                continue
+            # 參數名打錯，實驗室會默默用預設值
+            fs = LF.get(x['id'])
+            for kv in x['p'].split():
+                key = kv.split('=', 1)[0]
+                if fs is not None and key not in fs:
+                    V['H6'].append(f'{k}：@玩 {x["id"]} 沒有「{key}」這個欄位（有：{"、".join(sorted(fs))}）')
+            # 說明叫學生到「換數字」選的預設，要真的有（或是預設名稱「：」前面那段）
+            after = x['task'].split('換數字」', 1)[1] if '換數字」' in x['task'] else ''
+            for nm in re.findall(r'「([^」]+)」', after):
+                names = LP.get(x['id']) or []
+                if nm not in names and not any(n.split('：')[0] == nm for n in names):
+                    V['H6'].append(f'{k}：@玩 {x["id"]} 的說明提到「{nm}」，但這個實驗室沒有這個預設（有：{"、".join(names)}）')
     info['@玩_實驗室數'] = len(labids)
     # 內文說「影片裡」，這一節卻沒有 @影片：學生找不到那支影片
     for k in pi:
