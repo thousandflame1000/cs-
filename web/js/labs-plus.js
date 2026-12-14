@@ -1764,3 +1764,63 @@ Labs.reg({
     st.innerHTML = `<div class="wp-ctr">${f.T.map(([p, t], i) => `<span class="wp-c"><span class="cg-sw cl-${i + 1}"></span>P${i + 1} 週期 <b>${p}</b> 執行 <b>${t}</b></span>`).join('')}<span class="wp-c">U <b>${(Math.round(U * 1000) / 1000)}</b></span></div>` + LM.W(W, 142, s) + `<p class="lm-cap">上方小刻度：每個工作來的時間（也是上一次的截止）　紅線：錯過截止　虛線：現在</p>`;
   },
 });
+
+/* ============ 優先權反轉和 priority inheritance（作業系統：os-sync#6） ============
+   L、M、H 各一種顏色（青、粉、紫：跟其他時間軸同一組）；橘＝H 卡著等鎖（白白浪費的時間）；綠＝H 做完那一刻。 */
+Labs.reg({
+  id: 'pinv', title: '優先權反轉：低的拿著鎖，中的插隊', subject: 'os', lessons: ['os-sync'],
+  desc: 'L 拿著鎖，H 要同一把鎖只好等；M 不用鎖，優先權比 L 高，一直搶 L 的 CPU，H 被間接拖住。priority inheritance：L 拿著鎖時暫時借用 H 的優先權，M 就搶不走',
+  form: [{ id: 'lt', label: 'L 拿著鎖要跑多久', type: 'number', value: '3', size: 3 }, { id: 'ha', label: 'H 幾點到', type: 'number', value: '1', size: 3 }, { id: 'hw', label: 'H 拿到鎖後跑多久', type: 'number', value: '1', size: 3 },
+    { id: 'ma', label: 'M 幾點到', type: 'number', value: '2', size: 3 }, { id: 'mw', label: 'M 要跑多久', type: 'number', value: '5', size: 3 }],
+  presets: [{ name: '例題（對答案）', v: { lt: '3', ha: '1', hw: '1', ma: '2', mw: '5' } }, { name: 'M 跑越久，H 等越久', v: { lt: '3', ha: '1', hw: '1', ma: '2', mw: '12' } }, { name: 'M 在 L 放鎖後才來', v: { lt: '2', ha: '1', hw: '2', ma: '3', mw: '4' } }],
+  build(v) {
+    const lt = +v.lt, ha = +v.ha, hw = +v.hw, ma = +v.ma, mw = +v.mw;
+    if (![lt, ha, hw, ma, mw].every(x => Number.isInteger(x) && x >= 0 && x <= 20) || lt < 1 || hw < 1 || mw < 1) throw new Error('都填 0 到 20 的整數（執行時間至少 1）');
+    if (ha >= lt) throw new Error('H 要在 L 放鎖之前到，才會撞到鎖（H 幾點到 < L 拿鎖的時間）');
+    const sim = inh => {
+      const left = { L: lt, M: mw, H: hw }, run = [], hwait = []; let lock = 'L', done = {};
+      for (let t = 0; t < 60 && !(done.L != null && done.M != null && done.H != null); t++) {
+        const ready = ['H', 'M', 'L'].filter(p => left[p] > 0 && (p !== 'H' || t >= ha) && (p !== 'M' || t >= ma));
+        const blockedH = ready.includes('H') && lock === 'L';
+        const pr = p => p === 'H' ? 3 : p === 'M' ? 2 : (inh && blockedH ? 3 : 1);
+        const cand = ready.filter(p => !(p === 'H' && blockedH)).sort((a, b) => pr(b) - pr(a) || (a === 'L' ? -1 : 1));
+        const p = cand[0] || null; run.push(p); hwait.push(blockedH);
+        if (p) { left[p]--; if (!left[p]) { done[p] = t + 1; if (p === 'L') lock = null; } }
+      }
+      return { run, hwait, done };
+    };
+    const R = { no: sim(false), yes: sim(true) }, F = [], N = Math.max(R.no.run.length, R.yes.run.length);
+    F.push({ R, N, now: 0, note: `L 在 t = 0 拿到鎖，總共要跑 ${lt} 才放。H 在 t = ${ha} 到、要同一把鎖；M 在 t = ${ma} 到、不用鎖、要跑 ${mw}。優先權 H > M > L。上：不用 priority inheritance；下：用。` });
+    const ev = new Set([ha, ma]); ['no', 'yes'].forEach(k => Object.values(R[k].done).forEach(t => ev.add(t)));
+    const say = (k, t) => {
+      const r = R[k].run, p = r[t], q = r[t - 1], w = R[k].hwait[t], mReady = t >= ma && !(R[k].done.M <= t);
+      if (t >= r.length) return '全部做完';
+      if (!p) return 'CPU 閒著';
+      if (q && q !== p && R[k].done[q] === t) return `${q} 做完了，換 ${p}` + (w && p === 'L' ? '，H 還在等它放鎖' : '');
+      if (p === 'H' && q !== 'H') return 'L 放鎖了，H 拿到鎖開始跑';
+      if (p === 'L' && w) return k === 'yes' ? `L 借用 H 的優先權繼續跑${mReady ? '，M 搶不走' : ''}` : 'L 繼續，H 等它放鎖';
+      if (p === 'M' && w) return q === 'M' ? 'M 繼續跑，H 還在等' : 'M 搶走 CPU（M 比 L 高），H 還在等 L 的鎖：H 被 M 間接卡住';
+      return p === q ? `${p} 繼續` : `跑 ${p}`;
+    };
+    [...ev].filter(t => t > 0 && t < N).sort((a, b) => a - b).forEach(t => {
+      const what = [t === ha && 'H 到了，要鎖', t === ma && 'M 到了'].filter(Boolean).join('、');
+      F.push({ R, N, now: t, note: `t = ${t}：${what ? what + '。' : ''}不用：${say('no', t)}；用：${say('yes', t)}。` });
+    });
+    F.push({ R, N, now: N, end: true, note: `H 完成：不用 priority inheritance 是 t = ${R.no.done.H}，用的話是 t = ${R.yes.done.H}。` + (R.no.done.H > R.yes.done.H ? `不用的時候 H 比 M（t = ${R.no.done.M}）還晚做完：最高優先權的被中優先權的拖住。` : '這次 M 沒有插到 H 前面，兩個一樣。') });
+    return F;
+  },
+  render(f, st) {
+    const W = 330, x0 = 54, sc = Math.min(18, (W - x0 - 8) / f.N), X = t => x0 + t * sc, C = { L: 1, M: 2, H: 4 };
+    let s = '';
+    [['no', '不用'], ['yes', '用繼承']].forEach(([k, nm], r) => {
+      const y = 20 + r * 64, R = f.R[k], upto = Math.min(f.now, R.run.length);
+      s += LM.text(x0 - 6, y + 18, nm, 'rt-l', 'end') + `<rect class="rt-bg" x="${x0}" y="${y}" width="${f.N * sc}" height="26"/>`;
+      for (let t = 0; t < upto;) { const p = R.run[t]; let u = t; while (u < upto && R.run[u] === p) u++; if (p) s += `<rect class="rt-seg cl-${C[p]}" x="${X(t)}" y="${y}" width="${(u - t) * sc}" height="26"/>` + ((u - t) * sc >= 14 ? LM.text((X(t) + X(u)) / 2, y + 17, p, 'rt-t') : ''); t = u; }
+      for (let t = 0; t < upto; t++) if (R.hwait[t]) s += `<rect class="pv-w" x="${X(t)}" y="${y + 29}" width="${sc}" height="6"/>`;
+      if (R.done.H != null && R.done.H <= f.now) s += `<line class="pv-done" x1="${X(R.done.H)}" y1="${y - 4}" x2="${X(R.done.H)}" y2="${y + 36}"/>` + LM.text(X(R.done.H), y + 48, `H 完成 ${R.done.H}`, 'pv-dt', X(R.done.H) > W - 40 ? 'end' : 'middle');
+    });
+    s += LM.text(x0, 146, 0, 'rt-a', 'start') + LM.text(X(f.N), 146, f.N, 'rt-a', 'end');
+    if (!f.end && f.now > 0) s += `<line class="rt-now" x1="${X(f.now)}" y1="10" x2="${X(f.now)}" y2="134"/>` + LM.text(X(f.now), 146, f.now, 'rt-a');
+    st.innerHTML = `<div class="wp-ctr">${[['H', '高'], ['M', '中'], ['L', '低（拿著鎖）']].map(([p, d]) => `<span class="wp-c"><span class="cg-sw cl-${C[p]}"></span>${p} ${d}</span>`).join('')}</div>` + LM.W(W, 152, s) + `<p class="lm-cap">色塊下的橘條：H 卡著等鎖　綠線：H 做完　虛線：現在</p>`;
+  },
+});
