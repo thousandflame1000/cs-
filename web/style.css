@@ -2335,3 +2335,8 @@ svg.lm.latency .lt-h { font: 600 12px var(--f-body); fill: var(--ink-2); }
 svg.lm.perf .pf-t { font: 800 14px var(--f-mono); fill: var(--ink); text-anchor: middle; }
 svg.lm.perf .pf-s { font: 11px var(--f-mono); fill: var(--ink-2); text-anchor: middle; }
 svg.lm.perf .pf-n { font: 700 12px var(--f-body); fill: var(--ink); text-anchor: middle; }
+/* AMAT（amat）：淡＝L1 命中、藍＝到 L2、橘＝到記憶體（慢） */
+svg.lm.amat .am-l1 { fill: var(--surface-2); stroke: var(--line); }
+svg.lm.amat .am-l2 { fill: color-mix(in srgb, var(--accent) 45%, var(--surface)); stroke: var(--accent); }
+svg.lm.amat .am-mem { fill: color-mix(in srgb, var(--warn) 60%, var(--surface)); stroke: var(--warn); }
+svg.lm.amat .am-t { font: 700 11px var(--f-body); fill: var(--ink); text-anchor: middle; }

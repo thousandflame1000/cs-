@@ -1231,3 +1231,46 @@ Labs.reg({
     st.innerHTML = LM.W(W, H, s, 'perf') + `<p class="lm-cap">寬：指令數　高：CPI × 週期（每條指令平均花多久）　面積：CPU 時間　藍：這一步算的　綠：比較快的</p>`;
   },
 });
+
+/* ============ AMAT：100 次存取，各在哪一層解決（計組：co-cache#4） ============ */
+Labs.reg({
+  id: 'amat', title: 'AMAT：100 次存取各花多少週期', subject: 'co', lessons: ['co-cache'],
+  desc: '每次都先付 L1 的命中時間；沒中的再付 L2；L2 也沒中的再付記憶體。全部加起來 ÷ 100，就是 AMAT 公式',
+  form: [{ id: 'lv', label: '幾層 cache', type: 'select', value: '2', options: [['1', '一層（L1 → 記憶體）'], ['2', '兩層（L1 → L2 → 記憶體）']] },
+    { id: 'h1', label: 'L1 命中時間（週期）', type: 'number', value: '1', size: 4 }, { id: 'm1', label: 'L1 miss rate（%）', type: 'number', value: '5', size: 4 },
+    { id: 'h2', label: 'L2 命中時間（週期）', type: 'number', value: '10', size: 4 }, { id: 'm2', label: 'L2 local miss rate（%）', type: 'number', value: '20', size: 4 },
+    { id: 'mp', label: '記憶體（週期）', type: 'number', value: '100', size: 5 }],
+  presets: [{ name: '兩層（圖上的數）', v: { lv: '2', h1: '1', m1: '5', h2: '10', m2: '20', mp: '100' } }, { name: '一層', v: { lv: '1', h1: '1', m1: '5', mp: '100' } }, { name: 'local 和 global', v: { lv: '2', h1: '1', m1: '5', h2: '10', m2: '40', mp: '100' } }],
+  build(v) {
+    const two = String(v.lv) === '2', h1 = +v.h1, m1 = +v.m1 / 100, h2 = two ? +v.h2 : 0, m2 = two ? +v.m2 / 100 : 1, mp = +v.mp, N = 100, r = x => +x.toPrecision(4);
+    if (!(h1 >= 0 && h2 >= 0 && mp > 0) || !(m1 >= 0 && m1 <= 1) || !(m2 >= 0 && m2 <= 1)) throw new Error('時間不能是負的；miss rate 0 到 100%');
+    const order = [...Array(N)].map((_, j) => (j * 37 + 11) % N);   // 37 和 100 互質：散開又固定，每次重播一樣
+    const n1 = N * m1, n2 = n1 * m2, L1m = order.slice(0, Math.round(n1)), S1 = new Set(L1m), S2 = new Set(L1m.slice(0, Math.round(n2)));
+    const c1 = N * h1, c2 = n1 * h2, c3 = n2 * mp, tot = c1 + c2 + c3, F = [], base = { two, S1, S2, c: [c1, c2, c3] };
+    F.push(Object.assign({ k: 0, note: `${N} 次存取。每一次都先問 L1，花 ${r(h1)} 週期：${N} × ${r(h1)} = ${r(c1)} 週期。` }, base));
+    if (two) {
+      F.push(Object.assign({ k: 1, note: `其中 ${r(m1 * 100)}%＝${r(n1)} 次 L1 沒中，再問 L2，每次 ${r(h2)} 週期：${r(n1)} × ${r(h2)} = ${r(c2)} 週期。` }, base));
+      F.push(Object.assign({ k: 2, note: `這 ${r(n1)} 次裡 ${r(m2 * 100)}%（local miss rate）＝${r(n2)} 次 L2 也沒中，去記憶體，每次 ${r(mp)} 週期：${r(n2)} × ${r(mp)} = ${r(c3)} 週期。` }, base));
+      F.push(Object.assign({ k: 3, note: `全部 ${r(c1)} + ${r(c2)} + ${r(c3)} = ${r(tot)} 週期，÷ ${N} 次 = ${r(tot / N)}。跟公式一樣：${r(h1)} + ${r(m1)} × (${r(h2)} + ${r(m2)} × ${r(mp)}) = ${r(tot / N)}。` }, base));
+      F.push(Object.assign({ k: 3, end: true, note: `global miss rate = ${r(m1)} × ${r(m2)} = ${r(m1 * m2)}：所有存取裡只有 ${r(n2)} 次真的到記憶體；但 L2 自己看，${r(n1)} 次裡就有 ${r(n2)} 次沒中（local ${r(m2 * 100)}%），看起來很高，因為簡單的都被 L1 接走了。` }, base));
+    } else {
+      F.push(Object.assign({ k: 2, note: `其中 ${r(m1 * 100)}%＝${r(n1)} 次 L1 沒中，直接去記憶體，每次 ${r(mp)} 週期：${r(n1)} × ${r(mp)} = ${r(c3)} 週期。` }, base));
+      F.push(Object.assign({ k: 3, end: true, note: `全部 ${r(c1)} + ${r(c3)} = ${r(tot)} 週期，÷ ${N} 次 = ${r(tot / N)}。跟公式一樣：${r(h1)} + ${r(m1)} × ${r(mp)} = ${r(tot / N)}。只有 ${r(n1)} 次去記憶體，卻占了 ${Math.round(c3 / tot * 100)}% 的時間。` }, base));
+    }
+    return F;
+  },
+  render(f, st) {
+    const W = 360, cw = 16, x0 = (W - 20 * cw) / 2;
+    let s = '';
+    for (let i = 0; i < 100; i++) {
+      const x = x0 + (i % 20) * cw, y = 8 + Math.floor(i / 20) * cw, l2 = f.S1.has(i), mem = f.S2.has(i) || (!f.two && l2);
+      const cls = mem && f.k >= 2 ? 'am-mem' : l2 && f.k >= 1 ? 'am-l2' : 'am-l1';
+      s += `<rect x="${x + 1.5}" y="${y + 1.5}" width="${cw - 3}" height="${cw - 3}" rx="2" class="${cls}"/>`;
+    }
+    const by = 8 + 5 * cw + 18, tot = f.c[0] + f.c[1] + f.c[2], bw = W - 2 * x0, seg = [['L1', f.c[0], 'am-l1', 0], ['L2', f.c[1], 'am-l2', 1], ['記憶體', f.c[2], 'am-mem', 2]].filter(x => x[1] > 0 && (x[3] === 0 || f.k >= x[3]));
+    const shown = seg.reduce((a, x) => a + x[1], 0); let bx = x0;
+    seg.forEach(([nm, c, cls]) => { const w = c / Math.max(tot, 1e-9) * bw; s += `<rect x="${bx}" y="${by}" width="${Math.max(1, w - 1)}" height="22" rx="2" class="${cls}"/>`; if (w > 40) s += LM.text(bx + w / 2, by + 15, w > 70 ? `${nm} ${+c.toPrecision(4)}` : `${+c.toPrecision(4)}`, 'am-t'); bx += w; });
+    s += LM.text(x0, by + 38, `目前 ${+shown.toPrecision(4)} 週期`, 'am', 'start') + LM.text(x0 + bw, by + 38, `全部 ${+tot.toPrecision(4)}`, 'am', 'end');
+    st.innerHTML = LM.W(W, by + 46, s, 'amat') + `<p class="lm-cap">上：100 次存取，一格一次　淡：L1 就命中　藍：去了 L2　橘：一路到記憶體　下：週期加起來（長度＝時間）</p>`;
+  },
+});
