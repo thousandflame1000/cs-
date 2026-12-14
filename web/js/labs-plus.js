@@ -460,3 +460,80 @@ Labs.reg({
     st.innerHTML = `<div class="lf-row" style="justify-content:center;align-items:flex-end;gap:24px">${col('堆疊', f.S, 0, 's')}${col('佇列', f.Q, 0, 'q')}</div>` + out('堆疊', f.outS) + out('佇列', f.outQ) + `<p class="lm-cap">藍：剛放進去的　綠：剛拿出來的${f.bad ? '　<b class="bad-t">空了</b>' : ''}</p>`;
   },
 });
+
+/* ============ 歐拉路徑：先看度數，再用 Hierholzer 走（離散：dm-graph#2；資結：ds-graph#7） ============ */
+Labs.reg({
+  id: 'euler', title: '歐拉路徑：一筆畫怎麼畫', subject: 'ds', lessons: ['ds-graph', 'dm-graph'],
+  desc: '先數度數（有向圖看入度、出度）判斷有沒有；有的話用 Hierholzer：一直走到卡住，再從還有邊的點繞一圈接進去',
+  form: [{ id: 'e', label: '邊（A-B 無向，A>B 有向）', value: '1-2 2-3 4-5 5-6 1-4 2-5 3-6', wide: true }],
+  presets: [{ name: '格子圖', v: { e: '1-2 2-3 4-5 5-6 1-4 2-5 3-6' } }, { name: 'K₄', v: { e: 'A-B A-C A-D B-C B-D C-D' } }, { name: '兩個三角形', v: { e: '1-2 2-3 3-1 3-4 4-5 5-3' } }, { name: '有向圖', v: { e: 'A>B B>C C>A A>D D>A' } }, { name: '有向：要接一圈', v: { e: '1>2 2>3 3>1 2>4 4>5 5>2' } }],
+  build(v) {
+    const toks = String(v.e).trim().split(/[\s,，]+/).filter(Boolean); if (!toks.length || toks.length > 14) throw new Error('邊 1 到 14 條');
+    const E = [], V = []; let dir = null;
+    toks.forEach(t => { const m = t.match(/^(\w{1,3})(-|->|>|→)(\w{1,3})$/); if (!m) throw new Error('邊寫成 A-B 或 A>B：' + t); const d = m[2] !== '-'; if (dir === null) dir = d; else if (dir !== d) throw new Error('同一張圖不要混用 - 和 >'); [m[1], m[3]].forEach(x => { if (!V.includes(x)) V.push(x); }); E.push([m[1], m[3]]); });
+    if (V.length > 8) throw new Error('點最多 8 個');
+    const deg = Object.fromEntries(V.map(x => [x, { d: 0, i: 0, o: 0 }]));
+    E.forEach(([a, b]) => { deg[a].d++; deg[b].d++; deg[a].o++; deg[b].i++; });
+    const F = [], used = new Set(), base = { V, E, dir, deg };
+    const snap = (note, ex = {}) => F.push(Object.assign({}, base, { used: new Set(used), note }, ex));
+    // 連通（只看有邊的點，有向圖當無向看）
+    const adjU = Object.fromEntries(V.map(x => [x, []])); E.forEach(([a, b]) => { adjU[a].push(b); adjU[b].push(a); });
+    const seen = new Set([V[0]]), stk = [V[0]]; while (stk.length) { const x = stk.pop(); adjU[x].forEach(y => { if (!seen.has(y)) { seen.add(y); stk.push(y); } }); }
+    let start, ok = true, kind;
+    if (!dir) {
+      const odd = V.filter(x => deg[x].d % 2);
+      snap(`數度數：${V.map(x => `${x}:${deg[x].d}`).join('、')}。奇度點 ${odd.length ? odd.join('、') : '沒有'}（${odd.length} 個）。`, { focus: new Set(odd), showDeg: true });
+      if (seen.size < V.length) { ok = false; snap('圖不連通：不可能一筆畫完。', { end: true, bad: true }); }
+      else if (odd.length === 0) { kind = '迴路'; start = V[0]; snap(`奇度點 0 個：有歐拉迴路，從哪裡出發都可以，從 ${start} 開始。`, { focus: new Set([start]), showDeg: true }); }
+      else if (odd.length === 2) { kind = '路徑'; start = odd[0]; snap(`奇度點剛好 2 個：有歐拉路徑（沒有迴路），從 ${odd[0]} 出發、在 ${odd[1]} 結束。`, { focus: new Set([start]), showDeg: true }); }
+      else { ok = false; snap(`奇度點 ${odd.length} 個：沒有歐拉路徑，至少要 ${odd.length / 2} 筆才畫得完。`, { end: true, bad: true, focus: new Set(odd), showDeg: true }); }
+    } else {
+      const dif = x => deg[x].o - deg[x].i, s = V.filter(x => dif(x) === 1), t = V.filter(x => dif(x) === -1), bad = V.filter(x => Math.abs(dif(x)) > 1);
+      snap(`出度、入度：${V.map(x => `${x} 出${deg[x].o} 入${deg[x].i}`).join('、')}。`, { focus: new Set(V.filter(x => dif(x))), showDeg: true });
+      if (seen.size < V.length) { ok = false; snap('圖不連通：不可能一次走完。', { end: true, bad: true }); }
+      else if (!s.length && !t.length && !bad.length) { kind = '迴路'; start = V[0]; snap(`每個點入度 = 出度：有歐拉迴路，從 ${start} 開始。`, { focus: new Set([start]), showDeg: true }); }
+      else if (s.length === 1 && t.length === 1 && !bad.length) { kind = '路徑'; start = s[0]; snap(`${s[0]} 出度多 1、${t[0]} 入度多 1：有從 ${s[0]} 到 ${t[0]} 的歐拉路徑。`, { focus: new Set([s[0], t[0]]), showDeg: true }); }
+      else { ok = false; snap('入度、出度對不起來：沒有歐拉路徑。', { end: true, bad: true, focus: new Set(V.filter(x => dif(x))), showDeg: true }); }
+    }
+    if (!ok) return F;
+    const nextEdge = u => E.findIndex((e, i) => !used.has(i) && (e[0] === u || (!dir && e[1] === u)));
+    const walk = (from, pre) => {
+      const path = [from]; let cur = from;
+      for (;;) {
+        const i = nextEdge(cur); if (i < 0) break;
+        used.add(i); const nx = E[i][0] === cur ? E[i][1] : E[i][0]; path.push(nx);
+        snap(`${cur} ${dir ? '→' : '–'} ${nx}：走這條沒走過的邊。${pre}${path.join(dir ? ' → ' : ' – ')}`, { cur: nx, ce: i, txt: true });
+        cur = nx;
+      }
+      return path;
+    };
+    let C = walk(start, '目前：');
+    snap(`走到 ${C[C.length - 1]} 卡住了（沒有沒走過的邊）。${used.size < E.length ? '還有邊沒走，回頭找。' : ''}`, { cur: C[C.length - 1] });
+    while (used.size < E.length) {
+      const j = C.findIndex(x => nextEdge(x) >= 0), x = C[j];
+      snap(`沿著目前的路線找：${x} 還有沒走過的邊，從 ${x} 繞一圈。`, { cur: x });
+      const sub = walk(x, '繞圈：');
+      C = [...C.slice(0, j), ...sub, ...C.slice(j + 1)];
+      snap(`把這一圈接進 ${x} 的位置：${C.join(dir ? ' → ' : ' – ')}。`, { cur: x });
+    }
+    snap(`歐拉${kind}：${C.join(dir ? ' → ' : ' – ')}。${E.length} 條邊每條剛好一次，每條邊只處理一次，O(E)。`, { end: true });
+    return F;
+  },
+  render(f, st) {
+    const n = f.V.length, cx = 170, cy = 120, R = 92, P = {};
+    f.V.forEach((x, i) => { const a = -Math.PI / 2 + 2 * Math.PI * i / n; P[x] = [cx + R * Math.cos(a), cy + R * Math.sin(a)]; });
+    let s = '<defs><marker id="euA" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="currentColor"/></marker></defs>';
+    const cnt = {};
+    f.E.forEach(([a, b], i) => {
+      const [x1, y1] = P[a], [x2, y2] = P[b], key = [a, b].sort().join(), k = cnt[key] = (cnt[key] || 0) + 1, dx = x2 - x1, dy = y2 - y1, L = Math.hypot(dx, dy) || 1, ux = dx / L, uy = dy / L, bend = (k - 1) * 22 * (k % 2 ? 1 : -1);
+      const mx = (x1 + x2) / 2 - uy * bend, my = (y1 + y2) / 2 + ux * bend, cls = i === f.ce ? 'eu-on' : f.used.has(i) ? 'eu-ok' : '';
+      s += `<path class="lm-ln ${cls}" d="M${x1 + ux * 20} ${y1 + uy * 20} Q${mx} ${my} ${x2 - ux * 22} ${y2 - uy * 22}" style="fill:none"${f.dir ? ' marker-end="url(#euA)"' : ''}/>`;
+    });
+    f.V.forEach(x => {
+      const [X, Y] = P[x], c = x === f.cur ? 'on' : f.focus && f.focus.has(x) ? (f.bad ? 'bad' : 'on') : '';
+      s += `<g class="lm-cell ${c}"><circle cx="${X}" cy="${Y}" r="18"/></g>` + LM.text(X, Y + 5, x, '');
+      if (f.showDeg) { const d = f.deg[x], ox = X + (X - cx) * 0.36, oy = Y + (Y - cy) * 0.36 + 4; s += LM.text(ox, oy, f.dir ? `${d.o}/${d.i}` : d.d, d.d % 2 && !f.dir ? 'cur' : 'am'); }
+    });
+    st.innerHTML = LM.W(340, 244, s, 'euler') + `<p class="lm-cap">${f.showDeg ? (f.dir ? '點旁的數字：出度／入度' : '點旁的數字：度數（藍＝奇數）') : '藍：現在走的邊和所在的點　綠：走過的邊'}</p>`;
+  },
+});

@@ -2254,3 +2254,6 @@ svg.lm .lm-cell circle { fill: var(--surface); stroke: var(--line); stroke-width
 svg.lm .lm-cell.on circle { fill: color-mix(in srgb, var(--accent) 16%, var(--surface)); stroke: var(--accent); }
 svg.lm .lm-cell.on.mid circle { fill: color-mix(in srgb, var(--good) 18%, var(--surface)); stroke: var(--good); }
 svg.lm .lm-cell.bad circle { fill: color-mix(in srgb, var(--bad) 16%, var(--surface)); stroke: var(--bad); }
+svg.lm.euler { color: var(--ink-2); }
+svg.lm.euler .lm-ln.eu-on { stroke: var(--accent); stroke-width: 3; color: var(--accent); }
+svg.lm.euler .lm-ln.eu-ok { stroke: var(--good); stroke-width: 2.6; color: var(--good); }
