@@ -2935,3 +2935,180 @@ Labs.reg({
     st.innerHTML = SKL.svg(f.cols, f) + `<p class="lm-cap">左邊數字＝第幾層　藍：現在停的點　虛框：下一個（淡＝會過頭，不走）${f.steps != null ? `　走了 ${f.steps} 步` : ''}${f.tag ? `　<b>${f.tag}</b>` : ''}</p>`;
   },
 });
+
+/* ============ B+ 樹（資結：ds-btree#3）：葉子分裂「複製」上去、內部分裂「推」上去；範圍查詢沿著葉子往右讀 ============ */
+const BP = {
+  clone(n) { return { id: n.id, leaf: n.leaf, k: n.k.slice(), c: n.c.map(BP.clone) }; },
+  s: n => `[${n.k.join(' ')}]`,
+  leaves(r) { const L = []; (function w(n) { if (n.leaf) L.push(n); else n.c.forEach(w); })(r); return L; },
+};
+Labs.reg({
+  id: 'bplus', title: 'B+ 樹：資料都在葉子，葉子串起來', subject: 'ds', lessons: ['ds-btree'],
+  desc: '葉子滿了分裂時，右半第一個鍵「複製」上去（葉子裡還留著）；內部節點分裂時，中間的鍵「推」上去（下面不留）。範圍查詢：找到起點的葉子，沿著鏈往右讀',
+  form: [
+    { id: 'keys', label: '依序插入', value: '10 20 30 40 50', wide: true },
+    { id: 'max', label: '每個節點最多幾個鍵', type: 'select', value: '3', options: [['2', '2'], ['3', '3']] },
+    { id: 'lo', label: '範圍查詢：從', type: 'number', value: '30', size: 4 },
+    { id: 'hi', label: '到', type: 'number', value: '50', size: 4 },
+  ],
+  presets: [
+    { name: '圖上的例子：找 30～50', v: { keys: '10 20 30 40 50', max: '3', lo: '30', hi: '50' } },
+    { name: '兩種分裂：複製 vs 推上去', v: { keys: '1 2 3 4 5 6 7', max: '2', lo: '3', hi: '5' } },
+    { name: '範圍跨好幾個葉子', v: { keys: '5 10 15 20 25 30 35 40', max: '2', lo: '12', hi: '33' } },
+  ],
+  build(v) {
+    const K = +v.max === 2 ? 2 : 3, a = nums(v.keys); if (!a.length) throw new Error('至少插入一個數'); if (a.length > 12) throw new Error('最多 12 個');
+    let id = 0, root = { id: id++, leaf: true, k: [], c: [] }; const F = [];
+    const snap = (note, o = {}) => F.push({ root: BP.clone(root), note, K, cur: o.cur ?? null, hl: o.hl || [], cp: o.cp ?? null, push: o.push ?? null, got: o.got || [], walk: o.walk || [], over: o.over ?? null, tag: o.tag || '' });
+    snap(`每個節點最多 ${K} 個鍵。資料只放在葉子；內部節點的鍵只用來指路。`);
+    for (const x of a) {
+      const path = []; let n = root;
+      while (!n.leaf) { path.push(n); let i = 0; while (i < n.k.length && x >= n.k[i]) i++; n = n.c[i]; }
+      if (n.k.includes(x)) { snap(`${x} 已經在樹裡。`, { cur: n.id }); continue; }
+      n.k.push(x); n.k.sort((p, q) => p - q);
+      snap(`插入 ${x}：一定放在葉子。${n.k.length > K ? `葉子 ${BP.s(n)} 超過 ${K} 個，要分裂。` : ''}`, { cur: n.id, hl: [x], over: n.k.length > K ? n.id : null, tag: '插入' });
+      let child = n;
+      for (let d = path.length; d >= 0 && child.k.length > K; d--) {
+        let up, L, R;
+        if (child.leaf) {
+          const m = Math.ceil(child.k.length / 2);
+          L = { id: child.id, leaf: true, k: child.k.slice(0, m), c: [] }; R = { id: id++, leaf: true, k: child.k.slice(m), c: [] }; up = R.k[0];
+        } else {
+          const m = Math.floor(child.k.length / 2);
+          L = { id: child.id, leaf: false, k: child.k.slice(0, m), c: child.c.slice(0, m + 1) }; R = { id: id++, leaf: false, k: child.k.slice(m + 1), c: child.c.slice(m + 1) }; up = child.k[m];
+        }
+        const isLeaf = child.leaf;
+        if (d === 0) root = { id: id++, leaf: false, k: [up], c: [L, R] };
+        else { const P = path[d - 1], j = P.c.indexOf(child); P.c.splice(j, 1, L, R); P.k.splice(j, 0, up); }
+        const P = d === 0 ? root : path[d - 1];
+        snap(isLeaf ? `葉子分裂成 ${BP.s(L)} 和 ${BP.s(R)}：右半第一個 ${up}「複製」上去指路，葉子裡還留著 ${up}（資料只在葉子）。${d === 0 ? '樹長高一層。' : ''}`
+          : `內部節點分裂成 ${BP.s(L)} 和 ${BP.s(R)}：中間的 ${up}「推」上去，下面不留（內部的鍵只是路標，不用重複）。${d === 0 ? '樹長高一層。' : ''}`,
+          { cur: P.id, cp: isLeaf ? up : null, push: isLeaf ? null : up, over: P.k.length > K ? P.id : null, tag: isLeaf ? '葉子分裂：複製' : '內部分裂：推上去' });
+        child = P;
+      }
+    }
+    const lo = +v.lo, hi = +v.hi;
+    if (Number.isFinite(lo) && Number.isFinite(hi) && lo <= hi) {
+      let n = root; const down = [];
+      while (!n.leaf) { down.push(n.id); let i = 0; while (i < n.k.length && lo >= n.k[i]) i++; n = n.c[i]; }
+      snap(`範圍查詢 ${lo}～${hi}：先像搜尋 ${lo} 一樣，從根走到葉子 ${BP.s(n)}（走了 ${down.length + 1} 層）。`, { cur: n.id, walk: down, tag: '找起點' });
+      const Ls = BP.leaves(root); let li = Ls.indexOf(n); const got = [], walk = [n.id]; let hops = 0;
+      for (;;) {
+        const leaf = Ls[li], inR = leaf.k.filter(k => k >= lo && k <= hi); got.push(...inR);
+        const stop = leaf.k.some(k => k > hi) || li === Ls.length - 1;
+        snap(`讀葉子 ${BP.s(leaf)}：${inR.length ? `${inR.join('、')} 在範圍內` : '沒有在範圍內的'}。${stop ? (leaf.k.some(k => k > hi) ? `看到比 ${hi} 大的，停。` : '已經是最後一個葉子，停。') : '沿著鏈往右，到下一個葉子。'}`, { cur: leaf.id, got: got.slice(), walk: walk.slice(), tag: stop ? '完成' : '往右讀' });
+        if (stop) break; li++; hops++; walk.push(Ls[li].id);
+      }
+      F[F.length - 1].note += ` 找到 ${got.length} 筆：${got.join('、') || '（沒有）'}。從起點只沿著葉子往右走了 ${hops} 次，不用回到樹裡。`;
+    }
+    return F;
+  },
+  render(f, st) {
+    const KW = 26, GAP = 20, LH = 62, levels = [];   // 葉子之間留 20，鏈的箭頭才看得到
+    (function walk(n, d) { (levels[d] = levels[d] || []).push(n); n._d = d; n.c.forEach(c => walk(c, d + 1)); })(f.root, 0);
+    const wOf = n => Math.max(1, n.k.length) * KW + 8;
+    let x = 8; const place = n => { if (!n.c.length) { n._x = x + wOf(n) / 2; x += wOf(n) + GAP; } else { n.c.forEach(place); n._x = (n.c[0]._x + n.c[n.c.length - 1]._x) / 2; } };
+    place(f.root);
+    const cw = x - GAP + 8, W = Math.max(300, cw), off = (W - cw) / 2, H = levels.length * LH - LH + 28 + 22;
+    levels.forEach(lv => lv.forEach(n => { n._x += off; }));
+    let e = '', b = '';
+    const Y = n => 10 + n._d * LH;
+    levels.forEach(lv => lv.forEach(n => {
+      const w = wOf(n), cls = n.id === f.over ? 'over' : n.id === f.cur ? 'on' : f.walk.includes(n.id) ? 'bp-walk' : '';
+      n.c.forEach(c => { e += LM.line(n._x, Y(n) + 28, c._x, Y(c), ''); });
+      b += `<g class="lm-node ${n.leaf ? 'bp-leaf' : ''} ${cls}"><rect x="${n._x - w / 2}" y="${Y(n)}" width="${w}" height="28" rx="6"/>`;
+      n.k.forEach((k, i) => { const kx = n._x - w / 2 + 4 + i * KW; b += `${i ? `<line class="lm-sep" x1="${kx}" y1="${Y(n) + 4}" x2="${kx}" y2="${Y(n) + 24}"/>` : ''}<text class="${n.leaf && f.got.includes(k) ? 'hit' : k === f.cp || (!n.leaf && k === f.push) || f.hl.includes(k) ? 'hl' : ''}" x="${kx + KW / 2}" y="${Y(n) + 19}">${k}</text>`; });
+      b += '</g>';
+    }));
+    const L = levels[levels.length - 1];
+    for (let i = 0; i + 1 < L.length; i++) { const a = L[i], c = L[i + 1], y = Y(a) + 14; e += `<line class="bp-link" x1="${a._x + wOf(a) / 2}" y1="${y}" x2="${c._x - wOf(c) / 2 - 2}" y2="${y}" marker-end="url(#bp-ar)"/>`; }
+    st.innerHTML = LM.W(W, H, `<defs><marker id="bp-ar" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="6" markerHeight="6" orient="auto"><path d="M0,0 L8,4 L0,8 z" class="bp-arh"/></marker></defs>${e}${b}`, 'btree') +
+      `<p class="lm-cap">最多 ${f.K} 個鍵　底下有底色的＝葉子（資料在這裡），箭頭＝葉子串成的鏈${f.tag ? `　<b>${f.tag}</b>` : ''}</p>`;
+  },
+});
+
+/* ============ Johnson（演算法：al-sp#4）：Bellman-Ford 算 h → 改權重 → Dijkstra → 換回來 ============ */
+const JN = {
+  parse(s) {
+    const tok = String(s || '').trim().split(/[\s,，、]+/).filter(Boolean), es = [], ws = [];
+    for (const t of tok) { const m = t.match(/^(.+?)>(.+?):(-?\d+)$/); if (!m) throw new Error(`看不懂「${t}」：寫成 a>b:權重（例如 a>b:-2）`); es.push(`${m[1]}>${m[2]}`); ws.push(+m[3]); }
+    const G = SC.parse(es.join(' '), true);
+    if (G.E.length !== ws.length) throw new Error('同一條邊不要寫兩次');
+    G.w = ws;
+    /* 版面：點排在圓上（凸多邊形，邊不會穿過別的點），q 放圓心；穿過圓心附近的邊彎開，互相反向的一對也彎開 */
+    const n = G.n, r = n <= 3 ? 62 : n <= 5 ? 88 : 100, cx = r + SC.R + 46, cy = r + SC.R + 28, a0 = n === 4 ? -Math.PI * 3 / 4 : -Math.PI / 2;
+    G.P = G.V.map((_, u) => [cx + r * Math.cos(a0 + 2 * Math.PI * u / n), cy + r * Math.sin(a0 + 2 * Math.PI * u / n)]);
+    G.C = [cx, cy]; G.W = 2 * cx; G.H = 2 * cy;
+    G.bend = i => { const [u, v] = G.E[i], [x1, y1] = G.P[u], [x2, y2] = G.P[v]; if (G.E.some(([a, b]) => a === v && b === u)) return 16; const dd = Math.abs((x2 - x1) * (y1 - cy) - (x1 - cx) * (y2 - y1)) / Math.hypot(x2 - x1, y2 - y1); return dd < 20 ? 44 : 0; };
+    return G;
+  },
+  f: x => (x === Infinity ? '∞' : x < 0 ? '−' + -x : String(x)),
+};
+Labs.reg({
+  id: 'johnson', title: 'Johnson：改權重，讓 Dijkstra 能用', subject: 'al', lessons: ['al-sp'],
+  desc: '加一個點 q 連到每個點（權重 0），Bellman-Ford 算出 h(v)；每條邊改成 w + h(u) − h(v)，一定 ≥ 0；從起點跑 Dijkstra，最後換回原本的距離',
+  form: [
+    { id: 'e', label: '有向邊（a>b:權重）', value: 'a>b:-2 b>c:3 a>c:2', wide: true },
+    { id: 's', label: 'Dijkstra 起點', value: 'a', size: 4 },
+  ],
+  presets: [
+    { name: '例題：a→b 是 −2', v: { e: 'a>b:-2 b>c:3 a>c:2', s: 'a' } },
+    { name: 'CLRS 的 5 點圖', v: { e: '1>2:3 1>3:8 1>5:-4 2>4:1 2>5:7 3>2:4 4>1:2 4>3:-5 5>4:6', s: '1' } },
+    { name: '有負環：做不下去', v: { e: 'a>b:1 b>c:-3 c>a:1 a>d:2', s: 'a' } },
+  ],
+  build(v) {
+    const G = JN.parse(v.e), { n, V, E, w } = G, s = V.indexOf(String(v.s).trim());
+    if (s < 0) throw new Error(`起點「${v.s}」不在圖上`);
+    const F = [], f = JN.f;
+    const snap = (note, o = {}) => F.push(Object.assign({ G, note, ph: 'orig', h: null, wh: null, q: false, d: null, done: [], on: [], cur: null, tag: '' }, o));
+    snap(`原圖有負的邊，Dijkstra 不能直接用。不能每條邊加同一個常數（經過的邊數不同，加的量不同）。`, { tag: '原圖' });
+    /* Bellman-Ford：q 到每個點 0 */
+    let h = Array(n).fill(0);
+    snap(`加一個新點 q，連到每個點，權重都是 0。所以一開始 h(v) = δ(q, v) 最多是 0。`, { q: true, h: h.slice(), ph: 'bf', tag: '加 q' });
+    let neg = false;
+    for (let r = 1; r <= n; r++) {
+      const ch = [];
+      E.forEach(([a, b], i) => { if (h[a] + w[i] < h[b]) { h[b] = h[a] + w[i]; ch.push(i); } });
+      if (!ch.length) { snap(`第 ${r} 輪：沒有任何 h 變小，Bellman-Ford 結束。h(v) = ${V.map((x, u) => `${x}:${f(h[u])}`).join('、')}。`, { q: true, h: h.slice(), ph: 'bf', tag: 'h 算好了' }); break; }
+      if (r === n) { neg = true; snap(`第 ${r} 輪（已經是第 n = ${n} 輪）還在變小：有負環。最短路徑沒有定義，Johnson 停在這裡。`, { q: true, h: h.slice(), ph: 'bf', on: ch, tag: '負環' }); break; }
+      snap(`第 ${r} 輪：把每條邊鬆弛一次，${ch.map(i => `${V[E[i][0]]}→${V[E[i][1]]} 讓 h(${V[E[i][1]]}) 變 ${f(h[E[i][1]])}`).join('；')}。`, { q: true, h: h.slice(), ph: 'bf', on: ch, tag: `第 ${r} 輪` });
+    }
+    if (neg) return F;
+    const wh = E.map(([a, b], i) => w[i] + h[a] - h[b]);
+    E.forEach(([a, b], i) => {
+      snap(`改 ${V[a]}→${V[b]}：ŵ = w + h(${V[a]}) − h(${V[b]}) = ${f(w[i])} + (${f(h[a])}) − (${f(h[b])}) = ${f(wh[i])}${wh[i] === 0 ? `（變 0：h(${V[a]}) + w 剛好等於 h(${V[b]})，這條邊在 q 出發的最短路徑上）` : ''}。`, { h: h.slice(), wh: wh.map((x, j) => (j <= i ? x : null)), ph: 'rw', on: [i], tag: '改權重' });
+    });
+    snap(`全部改好：每條 ŵ ≥ 0（三角不等式 h(${'v'}) ≤ h(u) + w(u,v)）。接著從 ${V[s]} 跑 Dijkstra。`, { h: h.slice(), wh, ph: 'rw', tag: '都 ≥ 0' });
+    /* Dijkstra on ŵ */
+    const d = Array(n).fill(Infinity), done = Array(n).fill(false); d[s] = 0;
+    for (let it = 0; it < n; it++) {
+      let u = -1; for (let x = 0; x < n; x++) if (!done[x] && d[x] < Infinity && (u < 0 || d[x] < d[u])) u = x;
+      if (u < 0) break; done[u] = true;
+      const rl = []; E.forEach(([a, b], i) => { if (a === u && !done[b] && d[u] + wh[i] < d[b]) { d[b] = d[u] + wh[i]; rl.push(i); } });
+      snap(`Dijkstra：取出還沒確定裡 δ̂ 最小的 ${V[u]}（${f(d[u])}），確定。${rl.length ? '更新 ' + rl.map(i => `${V[E[i][1]]} → ${f(d[E[i][1]])}`).join('、') + '。' : '沒有可以更新的。'}`, { h: h.slice(), wh, ph: 'dj', d: d.slice(), done: done.map((x, k) => (x ? k : -1)).filter(k => k >= 0), cur: u, on: rl, tag: 'Dijkstra' });
+    }
+    const real = d.map((x, u) => (x === Infinity ? Infinity : x - h[s] + h[u]));
+    snap(`換回原本的距離：δ(${V[s]}, v) = δ̂ − h(${V[s]}) + h(v)。${V.map((x, u) => `${x}：${f(d[u])} − (${f(h[s])}) + (${f(h[u])}) = ${f(real[u])}`).join('；')}。`, { h: h.slice(), wh, ph: 'end', d: real, done: [...Array(n).keys()], tag: '換回來' });
+    return F;
+  },
+  render(f, st) {
+    const G = f.G, { n, V, E, P } = G, R = SC.R, jf = JN.f, [qx, qy] = G.C;
+    let body = SC.mk();
+    if (f.q) for (let u = 0; u < n; u++) { const [x, y] = P[u], L = Math.hypot(x - qx, y - qy); body += `<line class="jn-q" x1="${(qx + (x - qx) / L * 12).toFixed(1)}" y1="${(qy + (y - qy) / L * 12).toFixed(1)}" x2="${(x - (x - qx) / L * (R + 2)).toFixed(1)}" y2="${(y - (y - qy) / L * (R + 2)).toFixed(1)}"/>`; }
+    E.forEach(([a, b], i) => {
+      body += SC.edge(G, i, false, f.on.includes(i) ? 'on' : '');
+      const [x1, y1] = P[a], [x2, y2] = P[b], bd = G.bend(i), L = Math.hypot(x2 - x1, y2 - y1) || 1, ux = (x2 - x1) / L, uy = (y2 - y1) / L;
+      const mx = (x1 + x2) / 2 - uy * bd / 2, my = (y1 + y2) / 2 + ux * bd / 2, nw = f.wh && f.wh[i] != null;
+      body += `<text class="jn-w ${nw ? 'nw' : G.w[i] < 0 ? 'neg' : ''}" x="${mx.toFixed(1)}" y="${(my + 4).toFixed(1)}">${jf(nw ? f.wh[i] : G.w[i])}</text>`;
+    });
+    if (f.q) body += `<circle class="sc-n jn-qn" cx="${qx}" cy="${qy}" r="11"/>` + LM.text(qx, qy + 4, 'q', 'sc-t');
+    for (let u = 0; u < n; u++) {
+      body += SC.node(G, u, f.cur === u ? 'cur' : f.done.includes(u) ? 'jn-ok' : '', '');
+      const lab = f.ph === 'dj' ? `δ̂=${jf(f.d[u])}` : f.ph === 'end' ? `δ=${jf(f.d[u])}` : f.h ? `h=${jf(f.h[u])}` : '';
+      if (!lab) continue;
+      const [x, y] = P[u], L = Math.hypot(x - qx, y - qy) || 1, ux = (x - qx) / L, uy = (y - qy) / L, side = Math.abs(ux) > 0.45;
+      body += `<text class="sc-l" x="${(x + ux * (R + 5)).toFixed(1)}" y="${(y + uy * (R + 12) + 4).toFixed(1)}" style="text-anchor:${side ? (ux > 0 ? 'start' : 'end') : 'middle'}">${lab}</text>`;
+    }
+    st.innerHTML = LM.W(G.W, G.H, body, 'sc') + `<p class="lm-cap">${f.wh ? '邊上的數字是新權重 ŵ' : '邊上的數字是原本的權重 w'}${f.q ? '　虛線：q 連到每個點（0）' : ''}${f.tag ? `　<b>${f.tag}</b>` : ''}</p>`;
+  },
+});

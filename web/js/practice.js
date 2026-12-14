@@ -22,6 +22,11 @@ function normAns(s) {
 }
 function numVal(s) {
   if (/^-?\d+(\.\d+)?(e[-+]?\d+)?$/i.test(s)) return parseFloat(s);
+  // 1,000,000、10^6、2×10^5、10萬：同一個數的常見寫法都算對
+  if (/^-?\d{1,3}(,\d{3})+(\.\d+)?$/.test(s)) return parseFloat(s.replace(/,/g, ''));
+  let p = s.match(/^(?:(-?\d+(?:\.\d+)?)[*×x·])?(\d+)\^(-?\d+)$/);
+  if (p) return (p[1] ? parseFloat(p[1]) : 1) * Math.pow(+p[2], +p[3]);
+  p = s.match(/^(-?\d+(?:\.\d+)?)([萬万億亿])$/); if (p) return parseFloat(p[1]) * (/[萬万]/.test(p[2]) ? 1e4 : 1e8);
   const m = s.match(/^(-?\d+(?:\.\d+)?)\/(\d+(?:\.\d+)?)$/); if (m) return parseFloat(m[1]) / parseFloat(m[2]);
   return null;
 }

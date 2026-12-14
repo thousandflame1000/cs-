@@ -2519,3 +2519,17 @@ svg .sk-n.cur rect { fill: color-mix(in srgb, var(--accent) 26%, var(--surface))
 svg .sk-n.look rect { stroke: var(--accent); stroke-width: 2; stroke-dasharray: 4 3; }
 svg .sk-n.over { opacity: .45; } svg .sk-n.over rect { stroke-dasharray: 4 3; }
 svg .sk-n.ok rect, svg .sk-n.new rect { fill: color-mix(in srgb, var(--good) 22%, var(--surface)); stroke: var(--good); stroke-width: 2.4; }
+
+/* bplus：葉子有淡底（資料只在葉子）；箭頭＝葉子串成的鏈；藍＝現在這個節點；藍虛框＝找起點時走過的；綠字＝範圍查詢讀到的；紅框＝超過上限要分裂 */
+svg.lm .lm-node.bp-leaf rect { fill: color-mix(in srgb, var(--ink-2) 10%, var(--surface)); }
+svg.lm .lm-node.bp-walk rect { stroke: var(--accent); stroke-dasharray: 4 3; }
+svg .bp-link { stroke: var(--ink-2); stroke-width: 1.6; }
+svg .bp-arh { fill: var(--ink-2); }
+
+/* johnson：虛線＝q 連到每個點（權重 0）；藍＝這一步在處理的點／邊；綠點＝Dijkstra 已確定；綠字＝改好的新權重 ŵ */
+svg .jn-q { stroke: var(--ink-2); stroke-width: 1.2; stroke-dasharray: 3 3; opacity: .6; }
+svg .sc-n.jn-qn { stroke-dasharray: 3 2; }
+svg .sc-n.jn-ok { fill: color-mix(in srgb, var(--good) 18%, var(--surface)); stroke: var(--good); stroke-width: 2.4; }
+svg.lm .jn-w { font: 700 12px var(--f-mono, monospace); fill: var(--ink); text-anchor: middle; paint-order: stroke; stroke: var(--surface); stroke-width: 4px; stroke-linejoin: round; }
+svg.lm .jn-w.nw { fill: var(--good); }
+svg.lm .jn-w.neg { font-weight: 800; }

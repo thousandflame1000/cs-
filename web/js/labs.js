@@ -403,7 +403,7 @@ Labs.reg({
   id: 'bst', title: 'BST／AVL／紅黑樹', subject: 'ds', lessons: ['ds-bst'], desc: '插入與刪除，看 LL、LR、RR、RL 旋轉，以及紅黑樹的 Case 1/2/3',
   form: [{ id: 'kind', label: '樹種', type: 'select', value: 'avl', options: [['bst', 'BST'], ['avl', 'AVL'], ['rb', '紅黑樹（插入）']] },
     { id: 'ops', label: '序列（d 開頭＝刪除）', value: '30 20 40 10 25 22 5 4 d40', wide: true }],
-  presets: [{ name: 'AVL 四種旋轉', v: { kind: 'avl', ops: '50 40 30 60 70 35 33 80 75' } }, { name: '紅黑樹 1..10', v: { kind: 'rb', ops: '1 2 3 4 5 6 7 8 9 10' } }, { name: 'CLRS 13.3 例', v: { kind: 'rb', ops: '11 2 14 1 7 15 5 8 4' } }],
+  presets: [{ name: 'AVL 四種旋轉', v: { kind: 'avl', ops: '50 40 30 60 70 35 33 20 25' } }, { name: '紅黑樹 1..10', v: { kind: 'rb', ops: '1 2 3 4 5 6 7 8 9 10' } }, { name: 'CLRS 13.3 例', v: { kind: 'rb', ops: '11 2 14 1 7 15 5 8 4' } }],
   build: v => TreeSim.run(TreeSim.parse(v.ops), v.kind),
   render(f, st) { st.innerHTML = svgTree(f.tree, { hl: f.hl, hl2: f.hl2, sub: f.kind === 'avl' ? n => 'h' + (n.h || '') : null }); },
 });
