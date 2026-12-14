@@ -2773,3 +2773,69 @@ Labs.reg({
     st.innerHTML = `<div class="wp-ctr">${ch(`lock <b>${f.lock}</b>`, f.hl === 'lock', 'on')}${f.alg === 'bw' ? f.waiting.map((w, j) => ch(`waiting[${j}] <b>${w}</b>`, f.hl === 'w' + j, 'on')).join('') : ''}${ch(`臨界區：<b>${who.length ? who.map(i => 'P' + i).join('、') : '空'}</b>`, who.length, who.length > 1 ? 'tl-bad' : 'ok')}</div><div class="wp-wrap">${[...Array(f.n).keys()].map(col).join('')}</div><p class="lm-cap">有色條的那行＝下一步要執行的　藍：剛走一步的行程　橘：卡在 while 空轉　綠：在臨界區</p>`;
   },
 });
+
+/* ============ Bloom filter（資結：ds-hash#4）：說「沒有」一定對，說「有」可能錯 ============ */
+const BF = {
+  /* 「x 3x 7x+1」→ [{a:1,b:0},{a:3,b:0},{a:7,b:1}] */
+  parse(s) {
+    const H = String(s || '').trim().split(/[\s,，]+/).filter(Boolean).map(t => {
+      const m = t.replace(/\s/g, '').match(/^(\d*)x(?:\+(\d+))?$/); if (!m) throw new Error(`雜湊函數「${t}」寫成 ax 或 ax+b（例如 3x、7x+1）`);
+      return { a: m[1] === '' ? 1 : +m[1], b: m[2] ? +m[2] : 0 };
+    });
+    if (!H.length || H.length > 4) throw new Error('雜湊函數 1～4 個'); return H;
+  },
+  txt: h => `${h.a === 1 ? '' : h.a}x${h.b ? '+' + h.b : ''}`,
+};
+Labs.reg({
+  id: 'bloom', title: 'Bloom filter：只會誤判成「有」', subject: 'ds', lessons: ['ds-hash'],
+  desc: '加入：k 個雜湊位置都設成 1。查詢：有一位是 0 就一定沒有；全部是 1 只能說可能有——可能是別人湊巧把那些位都設成 1',
+  form: [
+    { id: 'm', label: '幾個位元 m', type: 'number', value: '10', size: 3 },
+    { id: 'h', label: '雜湊函數（mod m）', value: 'x 3x' },
+    { id: 'add', label: '加入', value: '4 7', wide: true },
+    { id: 'del', label: '硬刪掉（示範為什麼不行）', value: '' },
+    { id: 'q', label: '查詢', value: '8 2 14', wide: true },
+  ],
+  presets: [
+    { name: '例題：加入 4、7，查 8、2', v: { m: '10', h: 'x 3x', add: '4 7', del: '', q: '8 2 14' } },
+    { name: '放太多：偽陽性變多', v: { m: '10', h: 'x 3x', add: '4 7 5 9 13', del: '', q: '8 1 15 2 19' } },
+    { name: '硬刪 4：害 12 被查成沒有', v: { m: '10', h: 'x 3x', add: '4 7 12', del: '4', q: '7 12' } },
+    { name: '同樣五個數，位元多一倍', v: { m: '20', h: 'x 3x 7x+1', add: '4 7 5 9 13', del: '', q: '8 2 6 11 15' } },
+  ],
+  build(v) {
+    const m = Math.max(4, Math.min(24, +v.m | 0)), H = BF.parse(v.h), k = H.length;
+    const add = nums(v.add), del = nums(v.del), q = nums(v.q);
+    if (add.length > 10 || q.length > 8) throw new Error('加入最多 10 個、查詢最多 8 個');
+    const pos = x => H.map(h => ((h.a * x + h.b) % m + m) % m);
+    const calc = x => H.map((h, i) => `h${i + 1}=${pos(x)[i]}`).join('、');
+    const bits = Array(m).fill(0), inSet = new Set(), F = [];
+    const snap = (note, o = {}) => F.push({ bits: bits.slice(), m, note, hl: o.hl || [], good: o.good || [], bad: o.bad || [], gone: o.gone || [], set: [...inSet], tag: o.tag || '', verdict: o.verdict || '' });
+    snap(`${m} 個位元全是 0；${k} 個雜湊函數：${H.map((h, i) => `h${i + 1}(x)=(${BF.txt(h)}) mod ${m}`).join('、')}。`);
+    for (const x of add) {
+      const p = pos(x), shared = p.filter(i => bits[i]);
+      p.forEach(i => (bits[i] = 1)); inSet.add(x);
+      snap(`加入 ${x}：${calc(x)}，這幾位設成 1。${shared.length ? `位元 ${[...new Set(shared)].join('、')} 本來就是 1（跟別人共用）。` : ''}`, { hl: p, tag: '加入' });
+    }
+    for (const x of del) {
+      const p = pos(x); p.forEach(i => (bits[i] = 0)); inSet.delete(x);
+      snap(`硬刪 ${x}：把 ${calc(x)} 這幾位清成 0。但別人可能也用到這些位元……`, { gone: p, tag: '硬刪' });
+    }
+    let fp = 0, fn = 0;
+    for (const x of q) {
+      const p = pos(x), z = p.filter(i => !bits[i]);
+      if (z.length) {
+        const lie = inSet.has(x); if (lie) fn++;   // 加過、沒被刪，卻有一位是 0：只可能是別人被硬刪時一起清掉
+        snap(`查 ${x}：${calc(x)}。位元 ${[...new Set(z)].join('、')} 是 0 → 一定沒有。${lie ? `但 ${x} 明明加過：剛剛硬刪把它的位元清掉了，這是偽陰性。` : ''}`, { hl: p, good: lie ? [] : z, bad: lie ? z : [], tag: lie ? '偽陰性' : '一定沒有', verdict: lie ? 'bad' : 'good' });
+      } else if (inSet.has(x)) snap(`查 ${x}：${calc(x)}，全部是 1 → 可能有。${x} 真的加過，答對。`, { hl: p, tag: '可能有', verdict: 'good' });
+      else { fp++; snap(`查 ${x}：${calc(x)}，全部是 1 → 可能有。但 ${x} 根本沒加過：這些位元是別人設的，這就是偽陽性。`, { bad: p, tag: '偽陽性', verdict: 'bad' }); }
+    }
+    const n = inSet.size, est = Math.pow(1 - Math.exp(-k * n / m), k), ones = bits.filter(Boolean).length;
+    snap(`${m} 位裡有 ${ones} 位是 1。查了 ${q.length} 次，偽陽性 ${fp} 次${del.length ? `、偽陰性 ${fn} 次（硬刪害的）` : ''}。估計值 $(1-e^{-kn/m})^k=(1-e^{-${k}\\cdot ${n}/${m}})^{${k}}\\approx ${(est * 100).toFixed(0)}\\%$：放越多、位元越少，越容易誤判。`, { tag: '完成' });
+    return F;
+  },
+  render(f, st) {
+    const cls = i => [f.bad.includes(i) ? 'bf-bad' : f.good.includes(i) ? 'bf-good' : f.gone.includes(i) ? 'bf-gone' : f.hl.includes(i) ? 'hl' : '', f.bits[i] ? 'bf-one' : ''].join(' ');
+    st.innerHTML = svgArray(f.bits, { cls }) +
+      `<p class="lm-cap">加過的：${f.set.length ? f.set.join('、') : '（還沒有）'}${f.tag ? `　<b class="${f.verdict === 'bad' ? 'bad-t' : f.verdict === 'good' ? 'good-t' : ''}">${f.tag}</b>` : ''}</p>`;
+  },
+});

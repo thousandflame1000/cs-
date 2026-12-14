@@ -2498,3 +2498,10 @@ svg.lm .lm-node text.hit { fill: var(--good); font-weight: 800; }
 svg .bh-ring { fill: none; stroke: var(--accent); stroke-width: 3; }
 svg.lm .bh-k { font: 600 13px var(--f-mono, monospace); fill: var(--ink); }
 svg.lm .bh-carry { font-weight: 700; }
+
+/* bloom：深底＝這一位是 1；藍＝這一步算到的位置；綠＝證明「一定沒有」的那個 0；紅＝誤判（偽陽性／偽陰性）；淡＝被硬刪清掉 */
+.cell.bf-one rect { fill: color-mix(in srgb, var(--ink-2) 22%, var(--surface)); }
+.cell.bf-good rect { fill: color-mix(in srgb, var(--good) 22%, var(--surface)); stroke: var(--good); stroke-width: 2; }
+.cell.bf-bad rect { fill: color-mix(in srgb, var(--bad) 18%, var(--surface)); stroke: var(--bad); stroke-width: 2; }
+.cell.bf-gone rect { stroke: var(--ink-2); stroke-dasharray: 3 3; }
+.cell.bf-gone text:not(.idx) { opacity: .45; }
