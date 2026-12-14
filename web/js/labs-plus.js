@@ -3848,3 +3848,109 @@ Labs.reg({
       + `<p class="lm-cap">一排是一輪<span class="aw-k f"></span>上匯流排<span class="aw-k h"></span>在自己 cache</p><p class="lm-cap">匯流排：持有中 <b>${f.busHold}</b> 次　釋放後 <b>${f.busAfter}</b> 次</p>`;
   },
 });
+
+/* ============ Fibonacci heap（資結：ds-heap#5） ============ */
+const FH = {
+  parse(s) {
+    const t = String(s).trim().split(/[\s,，]+/).filter(Boolean), out = [];
+    for (let i = 0; i < t.length;) {
+      const op = t[i++].toUpperCase();
+      if (op === 'I') { const x = Number(t[i++]); if (!Number.isFinite(x)) throw new Error('I 後面要接數字'); out.push(['I', x]); }
+      else if (op === 'X') out.push(['X']);
+      else if (op === 'D') { const a = Number(t[i++]), b = Number(t[i++]); if (!Number.isFinite(a) || !Number.isFinite(b)) throw new Error('D 要寫成 D 舊值 新值'); out.push(['D', a, b]); }
+      else throw new Error(`看不懂「${op}」：I x 插入、X 拿最小、D 舊 新 改小`);
+    }
+    if (out.length > 24) throw new Error('最多 24 個操作');
+    return out;
+  },
+  clone: n => ({ k: n.k, mark: n.mark, ch: n.ch.map(FH.clone) }),
+  count: n => 1 + n.ch.reduce((a, c) => a + FH.count(c), 0),
+  marks: n => (n.mark ? 1 : 0) + n.ch.reduce((a, c) => a + FH.marks(c), 0),
+};
+Labs.reg({
+  id: 'fibheap', title: 'Fibonacci heap：拖到 extract-min 才整理', subject: 'ds', lessons: ['ds-heap'],
+  desc: 'insert 只丟進根串列；extract-min 時把度數一樣的樹兩兩合併；decrease-key 剪下來，爸爸被剪第二次就跟著剪（cascading cut）',
+  form: [{ id: 'ops', label: '操作（I x 插入、X 拿最小、D 舊 新 改小）', value: 'I 7 I 3 I 9 I 5 I 1 I 8 I 6 I 2 X', wide: true }],
+  presets: [
+    { name: '插入 8 個再拿最小', v: { ops: 'I 7 I 3 I 9 I 5 I 1 I 8 I 6 I 2 X' } },
+    { name: '例題：三棵度數 0、一棵 1、一棵 2', v: { ops: 'I 1 I 20 I 21 I 22 I 23 I 24 I 25 I 26 X I 30 I 31 I 0 X' } },
+    { name: 'cascading cut', v: { ops: 'I 10 I 20 I 30 I 40 I 50 I 60 I 70 I 80 I 90 X D 90 5 D 70 6 D 80 7' } },
+  ],
+  build(v) {
+    const ops = FH.parse(v.ops); let roots = [], minK = null; const F = [], keys = new Set();
+    const all = () => roots.reduce((a, r) => a + FH.count(r), 0), mk = () => roots.reduce((a, r) => a + FH.marks(r), 0);
+    const fixMin = () => { minK = roots.length ? Math.min(...roots.map(r => r.k)) : null; };
+    const snap = (note, ex = {}) => F.push({ forest: roots.map(FH.clone), min: minK, t: roots.length, m: mk(), note, hl: ex.hl || [], A: ex.A || null, tag: ex.tag });
+    const find = (k, list = roots) => { for (const n of list) { if (n.k === k) return n; const r = find(k, n.ch); if (r) return r; } return null; };
+    const par = new Map();
+    snap('空的 heap。根串列是空的。', { tag: '開始' });
+    for (const op of ops) {
+      if (op[0] === 'I') {
+        const x = op[1]; if (keys.has(x)) throw new Error(`${x} 已經在裡面，數字不要重複`);
+        keys.add(x); const n = { k: x, mark: false, ch: [] }; roots.push(n); par.set(n, null); fixMin();
+        if (all() > 14) throw new Error('最多同時 14 個');
+        snap(`插入 ${x}：直接丟進根串列，不整理。現在 ${roots.length} 棵樹。`, { hl: [x], tag: `I ${x}` });
+      } else if (op[0] === 'X') {
+        if (!roots.length) throw new Error('heap 是空的，不能 X');
+        const z = roots.find(r => r.k === minK); roots = roots.filter(r => r !== z); keys.delete(z.k);
+        z.ch.forEach(c => par.set(c, null)); roots.push(...z.ch);
+        snap(`拿掉最小的 ${z.k}${z.ch.length ? `，它的孩子 ${z.ch.map(c => c.k).join('、')} 丟進根串列` : ''}。開始整理：度數一樣的兩棵合併。`, { tag: `X → ${z.k}`, A: [] });
+        const A = [];
+        const showA = () => A.map((n, d) => (n ? [d, n.k] : null)).filter(Boolean);
+        for (const w of roots.slice()) {
+          let x = w, d = x.ch.length;
+          while (A[d]) {
+            let y = A[d]; if (x.k > y.k) [x, y] = [y, x];
+            roots = roots.filter(r => r !== y); x.ch.push(y); par.set(y, x); y.mark = false; A[d] = null;
+            snap(`度數 ${d} 已經有一棵：${y.k} 掛到 ${x.k} 底下（小的當根），變成度數 ${d + 1}。`, { hl: [x.k, y.k], A: showA() });
+            d++;
+          }
+          A[d] = x;
+        }
+        roots = A.filter(Boolean); fixMin();
+        snap(`整理完：每種度數最多一棵，剩 ${roots.length} 棵（度數 ${roots.map(r => r.ch.length).join('、')}）。最小是 ${minK ?? '—'}。`, { A: showA() });
+      } else {
+        const [, a, b] = op, x = find(a);
+        if (!x) throw new Error(`找不到 ${a}`); if (b >= a) throw new Error('D 只能改小'); if (keys.has(b)) throw new Error(`${b} 已經在裡面`);
+        keys.delete(a); keys.add(b); x.k = b; let p = par.get(x);
+        if (!p || b >= p.k) { fixMin(); snap(`${a} 改成 ${b}：${p ? `沒有比爸爸 ${p.k} 小` : '本來就是根'}，不用剪。`, { hl: [b], tag: `D ${a}→${b}` }); continue; }
+        const cut = (c, pp) => { pp.ch = pp.ch.filter(q => q !== c); roots.push(c); par.set(c, null); c.mark = false; };
+        cut(x, p); fixMin();
+        snap(`${a} 改成 ${b}，比爸爸 ${p.k} 小：剪下來丟進根串列。`, { hl: [b], tag: `D ${a}→${b}` });
+        let y = p;
+        while (par.get(y)) {
+          const z = par.get(y);
+          if (!y.mark) { y.mark = true; snap(`${y.k} 第一次失去孩子：做記號（橘框）。下次再失去一個就要被剪。`, { hl: [y.k] }); break; }
+          cut(y, z); fixMin(); snap(`${y.k} 已經有記號，又失去孩子：也剪下來丟進根串列（cascading cut），記號拿掉。${par.get(z) ? `再看它爸爸 ${z.k}。` : `它爸爸 ${z.k} 是根，停。`}`, { hl: [y.k] });
+          y = z;
+        }
+      }
+    }
+    const z = F[F.length - 1];
+    F.push({ ...z, hl: [], done: true, tag: `Φ = ${z.t} + 2×${z.m} = ${z.t + 2 * z.m}`, note: `做完。根串列 ${z.t} 棵、記號 ${z.m} 個，位能 Φ = t + 2m = ${z.t + 2 * z.m}。` });
+    return F;
+  },
+  render(f, st) {
+    const cw = 30, dy = 46, R = 13, P = [], E = [];
+    let x0 = 6, maxd = 0;
+    const lay = (n, d) => {
+      maxd = Math.max(maxd, d);
+      if (!n.ch.length) { const p = { n, x: x0 + cw / 2, y: 22 + d * dy }; x0 += cw; P.push(p); return p; }
+      const cs = n.ch.map(c => lay(c, d + 1)), p = { n, x: (cs[0].x + cs[cs.length - 1].x) / 2, y: 22 + d * dy };
+      cs.forEach(c => E.push([p, c])); P.push(p); return p;
+    };
+    const rootsP = f.forest.map(r => { const p = lay(r, 0); x0 += 8; return p; });
+    const W = Math.max(x0, 60), H = 22 + maxd * dy + 24, hl = new Set(f.hl);
+    let b = '';
+    if (rootsP.length > 1) b += LM.line(rootsP[0].x, rootsP[0].y, rootsP[rootsP.length - 1].x, rootsP[0].y, 'fh-rl');
+    E.forEach(([p, c]) => { b += LM.line(p.x, p.y, c.x, c.y, 'fh-e'); });
+    P.forEach(p => {
+      const cls = ['fh-n', hl.has(p.n.k) ? 'cur' : '', p.n.mark ? 'mk' : '', p.n.k === f.min && rootsP.some(r => r.n === p.n) ? 'min' : ''].join(' ');
+      b += `<circle class="${cls}" cx="${p.x}" cy="${p.y}" r="${R}"/>` + LM.text(p.x, p.y + 4.5, p.n.k, 'fh-t');
+    });
+    const A = f.A ? `　度數表：${f.A.length ? f.A.map(([d, k]) => `${d}→${k}`).join('　') : '空'}` : '';
+    st.innerHTML = (f.forest.length ? LM.W(W, H, b, 'fh') : '<p class="lm-cap">（空）</p>')
+      + `<p class="lm-cap">根 <b>${f.t}</b> 棵　記號 <b>${f.m}</b> 個　Φ = <b>${f.t + 2 * f.m}</b>${A}</p>`
+      + `<p class="lm-cap">藍：這步動到的　綠：最小　橘框：有記號　虛線：根串列</p>`;
+  },
+});

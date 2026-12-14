@@ -2628,3 +2628,12 @@ svg.lm .sc-l.gm-cur { fill: var(--accent); font-weight: 700; }
 .sp .sp-cell.loc { fill: var(--good); }
 .sp .sp-cell.rel { stroke: var(--ink); stroke-width: 2; }
 .sp .sp-lb { font-size: 11px; fill: var(--ink-2); }
+
+/* Fibonacci heap：藍＝這一步動到的、綠＝最小的根（答案）、橘框＝有記號（再失去一個孩子就會被剪） */
+.fh .fh-n { fill: var(--surface); stroke: var(--ink-2); stroke-width: 1.6; }
+.fh .fh-n.min { fill: color-mix(in srgb, var(--good) 20%, var(--surface)); stroke: var(--good); stroke-width: 2.4; }
+.fh .fh-n.mk { stroke: var(--warn); stroke-width: 3; stroke-dasharray: 4 2; }
+.fh .fh-n.cur { fill: color-mix(in srgb, var(--accent) 22%, var(--surface)); stroke: var(--accent); stroke-width: 3; }
+.fh .fh-t { font: 600 12px var(--f-mono); fill: var(--ink); }
+.fh .fh-e { stroke: var(--ink-2); stroke-width: 1.4; }
+.fh .fh-rl { stroke: var(--ink-2); stroke-width: 1.4; stroke-dasharray: 3 4; }
