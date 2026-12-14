@@ -337,16 +337,18 @@ Sim.rref = function (M0) {
   const M = M0.map(r => r.map(x => Frac.mk(x))); const rows = M.length, cols = M[0].length; const ops = [];
   const snap = (note, hl = []) => ops.push({ M: M.map(r => r.map(Frac.s)), note, hl });
   snap('原矩陣');
-  let r = 0; const piv = [];
+  let r = 0, sg = 1, prod = Frac.mk(1); const piv = [];
   for (let c = 0; c < cols && r < rows; c++) {
     let p = r; while (p < rows && Frac.z(M[p][c])) p++;
     if (p === rows) { snap(`第 ${c + 1} 行在第 ${r + 1} 列以下全為 0 → 不是 pivot 行（對應自由變數）`); continue; }
-    if (p !== r) { [M[p], M[r]] = [M[r], M[p]]; snap(`R${r + 1} ↔ R${p + 1}（列交換：det 變號）`, [r, p]); }
-    const pv = M[r][c]; if (!(pv.n === 1 && pv.d === 1)) { M[r] = M[r].map(x => Frac.div(x, pv)); snap(`R${r + 1} ÷ ${Frac.s(pv)}（列倍乘：det 乘上同倍數）`, [r]); }
+    if (p !== r) { [M[p], M[r]] = [M[r], M[p]]; sg = -sg; snap(`R${r + 1} ↔ R${p + 1}（列交換：det 變號）`, [r, p]); }
+    const pv = M[r][c]; prod = Frac.mul(prod, pv); if (!(pv.n === 1 && pv.d === 1)) { M[r] = M[r].map(x => Frac.div(x, pv)); snap(`R${r + 1} ÷ ${Frac.s(pv)}（列倍乘：det 乘上同倍數）`, [r]); }
     for (let i = 0; i < rows; i++) if (i !== r && !Frac.z(M[i][c])) { const f = M[i][c]; M[i] = M[i].map((x, j) => Frac.sub(x, Frac.mul(f, M[r][j]))); snap(`R${i + 1} − (${Frac.s(f)})·R${r + 1}（列取代：det 不變）`, [i]); }
     piv.push(c); r++;
   }
-  snap(`RREF 完成：rank = ${piv.length}，pivot 在第 ${piv.map(c => c + 1).join(', ')} 行；nullity = ${cols - piv.length}`);
+  // 方陣：除掉的 pivot 乘起來、交換幾次就變幾次號，就是原矩陣的 det（列取代不改 det）
+  const det = rows === cols ? (piv.length < rows ? '0（有一列消成全 0）' : Frac.s(sg < 0 ? Frac.mul(prod, Frac.mk(-1)) : prod) + (piv.length > 1 ? `（除掉的 pivot 相乘${sg < 0 ? '，交換過奇數次所以變號' : ''}）` : '')) : '';
+  snap(`RREF 完成：rank = ${piv.length}，pivot 在第 ${piv.map(c => c + 1).join(', ')} 行；nullity = ${cols - piv.length}` + (det ? `。det = ${det}` : ''));
   return { ops, rank: piv.length, piv, M };
 };
 Labs.reg({

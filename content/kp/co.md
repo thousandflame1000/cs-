@@ -2063,6 +2063,8 @@ cap: 越寬鬆越快，但程式設計師要自己加 fence
 !! 讓 store buffer 先清空。
 >> x86 的 `mfence`。
 
+@玩 peterson alg=reorder s=0_1_0_1_0_1_0_1_0_1 | 按播放：剛剛那個 litmus test 的 r1 = r2 = 0 發生在 Peterson 上。兩個核心「寫自己的 flag」還在 store buffer，「讀對方的 flag」先完成，兩個都讀到 false，一起進了臨界區（紅）。TSO 上要在寫和讀中間加 fence。
+
 @例題 初值 $x=y=0$。P1：`x=1; y=1;`；P2：`r1=y; r2=x;`。$r1=1$ 且 $r2=0$ 在 TSO 下可能嗎？
 @寫 TSO 保持哪些順序 | P1 的 store→store 保持（$x$ 先於 $y$ 被看見）；P2 的 load→load 保持
 @寫 推理 | $r1=1$ 表示 P2 看到了 $y=1$；那 $x=1$ 一定更早被看見，所以 $r2$ 讀到 1
