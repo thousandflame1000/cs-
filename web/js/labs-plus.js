@@ -1030,3 +1030,68 @@ Labs.reg({
     st.innerHTML = LM.W(W, H, s, 'matmul') + `<p class="lm-cap">左下 A、上面 B、右下答案 AB　藍：這一格用到的列和行　綠：算好的格子${f.bad ? '　紅：大小對不上' : ''}</p>`;
   },
 });
+
+/* ============ 函數：每個輸入剛好一個輸出；一對一、映成（基礎 f-set、離散 dm-relations#5） ============ */
+Labs.reg({
+  id: 'func', title: '函數：箭頭從 A 射到 B', subject: 'dm', lessons: ['f-set', 'dm-relations'],
+  desc: '函數：A 的每個元素剛好射出一支箭。一對一：B 沒有誰被射兩次。映成：B 每個都被射到。兩個都有＝雙射，箭頭反過來還是函數',
+  form: [{ id: 'mode', label: '做什麼', type: 'select', value: 'check', options: [['check', '檢查這個對應'], ['count', '列出所有函數來數']] },
+    { id: 'a', label: 'A 的元素', value: '甲 乙 丙', size: 14 }, { id: 'b', label: 'B 的元素', value: '1 2 3 4', size: 14 },
+    { id: 'f', label: '箭頭（甲>2 表示 甲 對到 2；「數」的時候不用）', value: '甲>2 乙>4 丙>1', wide: true }],
+  presets: [{ name: '學號', v: { mode: 'check', a: '甲 乙 丙', b: '1 2 3 4', f: '甲>2 乙>4 丙>1' } }, { name: 'x²', v: { mode: 'check', a: '-2 -1 0 1 2', b: '0 1 2 3 4', f: '-2>4 -1>1 0>0 1>1 2>4' } },
+    { name: '不是函數', v: { mode: 'check', a: 'a b c', b: '1 2', f: 'a>1 a>2 b>2' } }, { name: '雙射', v: { mode: 'check', a: 'a b c', b: '1 2 3', f: 'a>2 b>3 c>1' } },
+    { name: '數一對一（剛剛的填空）', v: { mode: 'count', a: 'a b', b: '1 2 3' } }, { name: '數映成（對答案）', v: { mode: 'count', a: 'a b c d', b: '1 2 3' } }],
+  build(v) {
+    const T = t => String(t).trim().split(/[\s,，]+/).filter(Boolean).map(x => x.replace(/^-/, '−'));   // 負號一律用正式的減號
+    const A = T(v.a), B = T(v.b), F = [];
+    if (!A.length || !B.length || A.length > 6 || B.length > 6) throw new Error('A、B 各 1 到 6 個元素');
+    if (new Set(A).size < A.length || new Set(B).size < B.length) throw new Error('集合裡不要有重複的元素');
+    if (v.mode === 'count') {
+      const m = A.length, n = B.length; if (n ** m > 256) throw new Error('函數太多了：|B|^|A| 最多 256 個');
+      const all = []; for (let c = 0; c < n ** m; c++) { const r = []; let x = c; for (let i = 0; i < m; i++) { r.unshift(x % n); x = Math.floor(x / n); } all.push(r); }
+      const inj = r => new Set(r).size === r.length, sur = r => new Set(r).size === n;
+      const base = { mode: 'count', A, B, all }, ni = all.filter(inj).length, ns = all.filter(sur).length;
+      F.push(Object.assign({ k: 0, note: `A 有 ${m} 個元素，每個都可以射到 B 的 ${n} 個裡任一個：全部 ${n}^${m} = ${all.length} 個函數。每一格寫的是 ${A.map(a => `f(${a})`).join('、')}。` }, base));
+      F.push(Object.assign({ k: 1, note: m > n ? `一對一：${m} 個輸入要射到不同的地方，但 B 只有 ${n} 個：一個都沒有（鴿籠原理）。` : `一對一（同一格裡數字都不一樣）：${ni} 個 = ${[...Array(m)].map((_, i) => n - i).join(' × ')}。` }, base));
+      const ie = [...Array(n + 1)].map((_, k) => { let c = 1; for (let i = 0; i < k; i++) c = c * (n - i) / (i + 1); return { k, c, t: c * (n - k) ** m }; });
+      F.push(Object.assign({ k: 2, note: m < n ? `映成：只有 ${m} 支箭，射不滿 B 的 ${n} 個：一個都沒有。` : `映成（B 每個都出現）：${ns} 個。排容：${ie.filter(x => x.k < n).map(x => `${x.k ? (x.k % 2 ? ' − ' : ' + ') : ''}${x.c > 1 ? `${x.c}·` : ''}${n - x.k}^${m}`).join('')} = ${ns}。` }, base));
+      if (m === n) F.push(Object.assign({ k: 3, end: true, note: `兩個都有（雙射）：${ni} 個 = ${n}!。A、B 一樣大時，一對一和映成會一起成立。` }, base));
+      else F.push(Object.assign({ k: 3, end: true, note: `${m < n ? '一對一' : '映成'} ${m < n ? ni : ns} 個，雙射 0 個：A、B 不一樣大，不可能一一對應。` }, base));
+      return F;
+    }
+    const E = T(v.f).map(t => { const p = t.split(/>|→/).map(x => x.replace(/^-/, '−')); if (p.length !== 2) throw new Error('箭頭寫成 甲>2：' + t); if (!A.includes(p[0])) throw new Error(`${p[0]} 不在 A 裡`); if (!B.includes(p[1])) throw new Error(`${p[1]} 不在 B 裡`); return p; });
+    const base = { mode: 'check', A, B, E }, badA = [], badE = [];
+    F.push(Object.assign({ note: `A 有 ${A.length} 個、B 有 ${B.length} 個，箭頭 a → b 表示 a 對到 b。先檢查是不是函數：A 的每個元素都要剛好射出一支箭。` }, base));
+    A.forEach(a => {
+      const out = E.map((e, i) => e[0] === a ? i : -1).filter(i => i >= 0);
+      if (out.length !== 1) { badA.push(a); out.forEach(i => badE.push(i)); }
+      F.push(Object.assign({ ca: a, ce: out, badA: badA.slice(), badE: badE.slice(), note: out.length === 1 ? `${a} → ${E[out[0]][1]}：剛好一支箭。` : out.length ? `${a} 射出 ${out.length} 支箭（${out.map(i => E[i][1]).join('、')}）：一個輸入有兩個輸出，不是函數。` : `${a} 沒有射出箭：有輸入沒有輸出，不是函數。` }, base));
+    });
+    if (badA.length) { F.push(Object.assign({ end: true, badA, badE, note: `不是函數（${badA.join('、')} 出問題）。函數要求 A 的每一個都剛好一支箭；B 那邊怎樣都沒關係。` }, base)); return F; }
+    const inc = b => E.map((e, i) => e[1] === b ? i : -1).filter(i => i >= 0), dup = B.filter(b => inc(b).length > 1), miss = B.filter(b => !inc(b).length);
+    F.push(Object.assign({ dupB: dup, dupE: dup.flatMap(inc), note: dup.length ? `是函數。一對一嗎？${dup.map(b => `${b} 被 ${inc(b).map(i => E[i][0]).join('、')} 射到`).join('；')}：兩個不同的輸入撞在一起，不是一對一。` : '是函數。一對一嗎？B 裡沒有誰被射兩次：一對一。' }, base));
+    F.push(Object.assign({ dupB: dup, dupE: dup.flatMap(inc), missB: miss, note: miss.length ? `映成嗎？${miss.join('、')} 沒人射到：不是映成。` : '映成嗎？B 每個都被射到：映成。' }, base));
+    const inj = !dup.length, sur = !miss.length;
+    F.push(Object.assign({ end: true, dupB: dup, dupE: dup.flatMap(inc), missB: miss, bij: inj && sur, note: inj && sur ? '一對一又映成：雙射。把箭頭全部反過來，B 的每個也剛好射出一支箭，就是反函數。' : `函數，${inj ? '一對一' : '不是一對一'}、${sur ? '映成' : '不是映成'}。${inj ? '' : '撞在一起的，反過來就不知道要回哪一個；'}${sur ? '' : '沒人射到的，反過來沒有箭可以射；'}所以沒有反函數。` }, base));
+    return F;
+  },
+  render(f, st) {
+    if (f.mode === 'count') {
+      const n = f.B.length, inj = r => new Set(r).size === r.length, sur = r => new Set(r).size === n;
+      const chips = f.all.map(r => { const i = inj(r), s = sur(r), on = f.k === 1 ? i : f.k === 2 ? s : f.k === 3 ? i && s : false; return `<span class="lm-bit fn-c${on ? (f.k === 1 ? ' on m' : ' on mid') : f.k ? ' fn-off' : ''}">${r.map(x => esc(f.B[x])).join('')}</span>`; }).join('');
+      st.innerHTML = `<div class="fn-all">${chips}</div><p class="lm-cap">每一格是一個函數：依序寫 ${f.A.map(a => `f(${esc(a)})`).join('、')}　${f.k === 1 ? '藍：一對一' : f.k === 2 ? '綠：映成' : f.k === 3 ? '綠：雙射' : ''}　淡：不算</p>`;
+      return;
+    }
+    const A = f.A, B = f.B, E = f.E, R = 17, H = Math.max(A.length, B.length) * 46 + 20, ya = i => (H - A.length * 46) / 2 + 23 + i * 46, yb = i => (H - B.length * 46) / 2 + 23 + i * 46, XA = 90, XB = 270;
+    let s = LP.mk('fnA');
+    E.forEach(([a, b], i) => {
+      const y1 = ya(A.indexOf(a)), y2 = yb(B.indexOf(b)), dx = XB - XA, dy = y2 - y1, L = Math.hypot(dx, dy), ux = dx / L, uy = dy / L;
+      const cls = (f.badE || []).includes(i) ? 'bad' : (f.ce || []).includes(i) ? 'ps-on' : (f.dupE || []).includes(i) ? 'bad' : f.bij ? 'good' : '';
+      s += `<line class="lm-ln ${cls}" x1="${XA + ux * (R + 2)}" y1="${y1 + uy * (R + 2)}" x2="${XB - ux * (R + 4)}" y2="${y2 - uy * (R + 4)}" ${LP.me('fnA', cls)}/>`;
+    });
+    A.forEach((a, i) => { const c = (f.badA || []).includes(a) ? 'bad' : a === f.ca ? 'on' : ''; s += `<g class="lm-cell ${c}"><circle cx="${XA}" cy="${ya(i)}" r="${R}"/></g>` + LM.text(XA, ya(i) + 5, esc(a), 'fn-t'); });
+    B.forEach((b, i) => { const c = (f.dupB || []).includes(b) ? 'bad' : (f.missB || []).includes(b) ? 'miss' : f.bij ? 'on mid' : ''; s += `<g class="lm-cell ${c}"><circle cx="${XB}" cy="${yb(i)}" r="${R}"/></g>` + LM.text(XB, yb(i) + 5, esc(b), 'fn-t'); });
+    s += LM.text(XA, 12, 'A', 'fn-h') + LM.text(XB, 12, 'B', 'fn-h');
+    st.innerHTML = LM.W(360, H + 6, s, 'func') + `<p class="lm-cap">藍：正在檢查的　紅：出問題（一個射兩支、沒射、或撞在一起）　紅虛線：沒人射到　綠：雙射</p>`;
+  },
+});

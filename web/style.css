@@ -2308,3 +2308,10 @@ svg.lm.matmul .mm-v { font: 700 15px var(--f-mono); fill: var(--ink); text-ancho
 svg.lm.matmul .mm-n { font: italic 700 18px var(--f-body); fill: var(--ink); }
 svg.lm.matmul .lm-cell.mm-empty rect { fill: none; stroke-dasharray: 3 3; }
 svg.lm.matmul .lm-ln.mm-g { stroke: var(--accent); stroke-width: 1.6; stroke-dasharray: 3 3; opacity: .8; }
+/* 函數（func） */
+svg.lm.func .fn-t { font: 700 14px var(--f-mono); fill: var(--ink); text-anchor: middle; }
+svg.lm.func .fn-h { font: italic 700 15px var(--f-body); fill: var(--ink-2); text-anchor: middle; }
+svg.lm .lm-cell.miss circle { fill: none; stroke: var(--bad); stroke-dasharray: 4 3; }
+.fn-all { display: flex; flex-wrap: wrap; gap: 5px; justify-content: center; max-width: 520px; margin: 0 auto; }
+.fn-all .lm-bit.fn-c { width: auto; min-width: 34px; padding: 0 5px; font: 600 13px var(--f-mono); letter-spacing: .08em; }
+.fn-all .lm-bit.fn-off { opacity: .35; }
