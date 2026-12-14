@@ -2493,3 +2493,8 @@ svg.lm .lm-node text.hit { fill: var(--good); font-weight: 800; }
 /* leftist：上面是合併中的結果，下面是還要合併的兩棵（並排，放不下就折行） */
 .lh-cap { font-size: .82rem; color: var(--ink-2); margin: 8px 0 2px; }
 .lh-two { display: flex; flex-wrap: wrap; gap: 4px 18px; align-items: flex-start; }
+
+/* binom：點的顏色＝原本屬於哪一個 heap（只用來分組）；藍圈＝這一步在比的根 */
+svg .bh-ring { fill: none; stroke: var(--accent); stroke-width: 3; }
+svg.lm .bh-k { font: 600 13px var(--f-mono, monospace); fill: var(--ink); }
+svg.lm .bh-carry { font-weight: 700; }

@@ -2569,3 +2569,130 @@ Labs.reg({
       `<p class="lm-cap">完成時間 ${ends.join(' + ')} = <b>${s}</b>${f.prev != null ? `　（原本 ${f.prev}）` : ''}</p>`;
   },
 });
+
+/* ============ Binomial heap（資結：ds-heap#4）：Union 就是二進位加法 ============ */
+const BH = {
+  ord: t => t.c.length,
+  link(a, b) { const [x, y] = a.k <= b.k ? [a, b] : [b, a]; x.c.unshift(y); return x; },   // 根大的接到根小的下面，當最左邊的孩子
+  /* 不產生畫面的合併：用來先把 H1、H2 建好 */
+  quiet(A, B) {
+    const by = {}; [...A, ...B].forEach(t => (by[BH.ord(t)] = by[BH.ord(t)] || []).push(t));
+    const out = []; let carry = null;
+    for (let k = 0; k < 8; k++) {
+      const xs = (by[k] || []).concat(carry ? [carry] : []); carry = null;
+      if (xs.length === 1) out.push(xs[0]);
+      else if (xs.length === 2) carry = BH.link(xs[0], xs[1]);
+      else if (xs.length === 3) { out.push(xs[2]); carry = BH.link(xs[0], xs[1]); }
+    }
+    return out.sort((p, q) => BH.ord(q) - BH.ord(p));
+  },
+  build(keys, src) { let H = []; for (const k of keys) H = BH.quiet(H, [{ k, c: [], src }]); return H; },
+  clone: t => ({ k: t.k, src: t.src, c: t.c.map(BH.clone) }),
+  size: t => 1 + t.c.reduce((s, c) => s + BH.size(c), 0),
+  bits: H => { let n = 0; H.forEach(t => (n += 1 << BH.ord(t))); return n; },
+  sub: k => 'B' + '₀₁₂₃₄₅₆'[k],
+  /* 一排樹：葉子一格一格排，爸爸放在孩子中間 */
+  svg(groups, on) {
+    const SL = 30, GAP = 12, LH = 46, R = 13, MINW = 58; let X = 10, maxD = 0, nodes = '', edges = '', labs = '';   // MINW：底下「B₂·孩子」這種標籤的寬度，樹再窄也留這麼寬
+    for (const g of groups) {
+      const t = g.t, x0 = X;
+      const place = (n, d) => { maxD = Math.max(maxD, d); n._d = d; if (!n.c.length) { n._x = X + SL / 2; X += SL; } else { n.c.forEach(c => place(c, d + 1)); n._x = (n.c[0]._x + n.c[n.c.length - 1]._x) / 2; } };
+      place(t, 0);
+      if (X - x0 < MINW) { const sh = (MINW - (X - x0)) / 2, mv = n => { n._x += sh; n.c.forEach(mv); }; mv(t); X = x0 + MINW; }
+      const draw = n => { n.c.forEach(c => { edges += `<line class="lm-ln" x1="${n._x}" y1="${20 + n._d * LH}" x2="${c._x}" y2="${20 + c._d * LH}"/>`; draw(c); });
+        nodes += `${on.includes(n.k) && n === t ? `<circle class="bh-ring" cx="${n._x}" cy="${20 + n._d * LH}" r="${R + 4}"/>` : ''}<circle class="cg-n cl-${n.src === 1 ? 1 : 4}" cx="${n._x}" cy="${20 + n._d * LH}" r="${R}"/><text class="lm-t bh-k" x="${n._x}" y="${24.5 + n._d * LH}" text-anchor="middle">${n.k}</text>`; };
+      draw(t);
+      g._mid = (x0 + X) / 2; X += GAP;
+    }
+    const H = 20 + maxD * LH + 40, cw = X - GAP + 10, W = Math.max(300, cw), off = (W - cw) / 2;   // 樹少的時候整排置中
+    for (const g of groups) labs += `<text class="lm-t ${g.tag === '進位' ? 'bh-carry' : 'sub'}" x="${g._mid}" y="${H - 8}" text-anchor="middle">${BH.sub(BH.ord(g.t))}${g.tag ? '·' + g.tag : ''}</text>`;
+    return LM.W(W, H, `<g transform="translate(${off} 0)">${edges + nodes + labs}</g>`, 'bh');
+  },
+};
+
+Labs.reg({
+  id: 'binom', title: 'Binomial heap：合併＝二進位加法', subject: 'ds', lessons: ['ds-heap'],
+  desc: '每種大小最多一棵；兩棵一樣大就合成大一號的（根大的接到根小的下面），像進位',
+  form: [
+    { id: 'op', label: '做什麼', type: 'select', value: 'union', options: [['union', '合併 H1、H2'], ['ins', '把第二列一個一個插入 H1'], ['ext', '從 H1 拿掉最小的']] },
+    { id: 'a', label: 'H1（依序插入）', value: '5 12 9 20 15 8', wide: true },
+    { id: 'b', label: 'H2／要插入的數', value: '7 3 11', wide: true },
+  ],
+  presets: [
+    { name: '例題：6 個和 3 個合併', v: { op: 'union', a: '5 12 9 20 15 8', b: '7 3 11' } },
+    { name: '7 個再插入 1 個：連續進位', v: { op: 'ins', a: '1 2 3 4 5 6 7', b: '8' } },
+    { name: '從空的開始插入 1 到 4', v: { op: 'ins', a: '', b: '1 2 3 4' } },
+    { name: 'Extract-min：13 個拿掉最小的', v: { op: 'ext', a: '6 14 2 9 17 11 4 20 8 13 25 10 16', b: '' } },
+  ],
+  build(v) {
+    const a = nums(v.a), b = nums(v.b), op = v.op;
+    if (new Set([...a, ...b]).size < a.length + b.length) throw new Error('數字不要重複（才看得出誰接到誰下面）');
+    if (a.length > 15 || b.length > 15 || a.length + b.length > 20) throw new Error('H1、H2 各最多 15 個，加起來最多 20 個');
+    let H1 = BH.build(a, 1); const F = [];
+    const col = { H1: {}, H2: {}, c: {}, r: {} }; let NM = ['H1', 'H2'];
+    const snap = (note, groups, o = {}) => F.push({ note, groups: groups.map(g => ({ t: BH.clone(g.t), tag: g.tag })), on: o.on || [], col: JSON.parse(JSON.stringify(col)), cur: o.cur ?? null, maxK: o.maxK ?? 3, tag: o.tag || '', n1: o.n1, n2: o.n2, names: NM.slice() });
+    const union = (A, B, nA, nB, names) => {
+      NM = names; const oA = new Map(A.map(t => [t, BH.ord(t)])), oB = new Map(B.map(t => [t, BH.ord(t)]));   // 先記下原本的大小：合併時樹會被改掉
+      const maxK = Math.max(1, ...oA.values(), ...oB.values()) + 1;
+      for (const k of Object.keys(col)) col[k] = {};
+      A.forEach(t => (col.H1[BH.ord(t)] = 1)); B.forEach(t => (col.H2[BH.ord(t)] = 1));
+      const rest = () => [...A.filter(t => !used.has(t)).map(t => ({ t, tag: names[0] })), ...B.filter(t => !used.has(t)).map(t => ({ t, tag: names[1] }))];
+      const used = new Set(); let out = [], carry = null, links = 0;
+      const view = extra => [...out.map(t => ({ t, tag: '' })), ...(extra || []), ...rest()].sort((p, q) => BH.ord(q.t) - BH.ord(p.t));
+      snap(`${names[0]} 有 ${nA} 個＝${nA.toString(2)}₂，${names[1]} 有 ${nB} 個＝${nB.toString(2)}₂。從 ${BH.sub(0)} 開始，像加法一樣一位一位加。`, view(), { maxK, n1: nA, n2: nB, tag: '開始' });
+      for (let k = 0; k < maxK; k++) {
+        const xa = A.find(t => oA.get(t) === k), xb = B.find(t => oB.get(t) === k), xs = [xa, xb, carry].filter(Boolean);
+        if (carry) col.c[k] = 1;
+        const inPlay = () => xs.map(t => ({ t, tag: t === cIn ? '進位' : t === xa ? names[0] : names[1] }));
+        xs.forEach(t => used.add(t)); const cIn = carry; carry = null;
+        if (!xs.length) { col.r[k] = 0; continue; }
+        if (xs.length === 1) {
+          out.push(xs[0]); col.r[k] = 1;
+          snap(`${BH.sub(k)}：只有${xs[0] === cIn ? '進位來的' : (xs[0] === xa ? ` ${names[0]} ` : ` ${names[1]} `)}一棵，直接留下。這一位是 1，不進位。`, view(), { on: [xs[0].k], cur: k, maxK, n1: nA, n2: nB, tag: '留下' });
+          continue;
+        }
+        const keep = xs.length === 3 ? xs[2] : null, pair = xs.length === 3 ? xs.slice(0, 2) : xs;
+        const [lo, hi] = pair[0].k <= pair[1].k ? pair : [pair[1], pair[0]];
+        snap(`${BH.sub(k)}：有 ${xs.length} 棵${keep ? `，先留下進位來的那棵（${keep.k}），另外兩棵合成一棵` : '，要合成一棵'}。根 ${lo.k} < ${hi.k}，${hi.k} 接到 ${lo.k} 下面。`, view(inPlay().filter(g => !out.includes(g.t))), { on: [lo.k, hi.k], cur: k, maxK, n1: nA, n2: nB, tag: '比根' });
+        if (keep) { out.push(keep); }
+        carry = BH.link(pair[0], pair[1]); links++; col.r[k] = keep ? 1 : 0;
+        snap(`變成一棵 ${BH.sub(k + 1)}（${BH.size(carry)} 個點），往上一位「進位」。${BH.sub(k)} 這一位是 ${keep ? 1 : 0}。`, view([{ t: carry, tag: '進位' }]), { on: [carry.k], cur: k, maxK, n1: nA, n2: nB, tag: '進位' });
+      }
+      if (carry) { out.push(carry); col.r[maxK] = 1; }
+      out.sort((p, q) => BH.ord(q) - BH.ord(p));
+      const n = nA + nB;
+      snap(`完成：${n} 個＝${n.toString(2)}₂，剩 ${out.map(t => BH.sub(BH.ord(t))).join('、')}，每種大小最多一棵；合成了 ${links} 次。`, out.map(t => ({ t, tag: '' })), { maxK, n1: nA, n2: nB, tag: '完成' });
+      return out;
+    };
+    if (op === 'union') {
+      const H2 = BH.build(b, 2); if (!H2.length && !H1.length) throw new Error('H1、H2 至少一邊要有數');
+      union(H1, H2, a.length, b.length, ['H1', 'H2']);
+    } else if (op === 'ins') {
+      if (!b.length) throw new Error('第二列寫要插入的數');
+      let n = a.length;
+      for (const k of b) { H1 = union(H1, [{ k, c: [], src: 2 }], n, 1, ['H1', '新的']); n++; }
+    } else {
+      if (!H1.length) throw new Error('H1 是空的');
+      const m = H1.reduce((p, t) => (t.k < p.k ? t : p));
+      for (const k of Object.keys(col)) col[k] = {};
+      snap(`最小值一定在某棵樹的根：比 ${H1.length} 個根，最小的是 ${m.k}（在 ${BH.sub(BH.ord(m))}）。`, H1.map(t => ({ t, tag: '' })), { on: H1.map(t => t.k), tag: '找最小' });
+      const kids = m.c.slice().reverse().map(t => { const c = BH.clone(t); const paint = n => { n.src = 2; n.c.forEach(paint); }; paint(c); return c; });
+      const rest = H1.filter(t => t !== m);
+      snap(`拿掉 ${m.k}：它的 ${kids.length} 個孩子剛好是 ${kids.map(t => BH.sub(BH.ord(t))).join('、') || '（沒有）'}，自己就是一個 binomial heap（另一個顏色）。`, [...rest.map(t => ({ t, tag: 'H1' })), ...kids.map(t => ({ t, tag: '孩子' }))].sort((p, q) => BH.ord(q.t) - BH.ord(p.t)), { tag: '拆開' });
+      union(rest, kids, a.length - 1 - (2 ** BH.ord(m) - 1), 2 ** BH.ord(m) - 1, ['H1', '孩子']);
+    }
+    return F;
+  },
+  render(f, st) {
+    const K = f.maxK, cols = Array.from({ length: K + 1 }, (_, i) => K - i);
+    const cell = (row, k) => row[k] == null ? '' : row[k];
+    const tbl = f.n1 != null ? htmlTable([
+      [f.names[0], ...cols.map(k => cell(f.col.H1, k) || (k < K ? 0 : ''))],
+      [f.names[1], ...cols.map(k => cell(f.col.H2, k) || (k < K ? 0 : ''))],
+      ['進位', ...cols.map(k => f.col.c[k] ? 1 : '')],
+      ['結果', ...cols.map(k => cell(f.col.r, k))],
+    ], { head: ['', ...cols.map(k => BH.sub(k))], cls: (i, j) => j && cols[j - 1] === f.cur ? 'cur' : '' }) : '';
+    st.innerHTML = BH.svg(f.groups, f.on) + tbl +
+      `<p class="lm-cap"><span class="cg-sw cl-1"></span>H1 的點　<span class="cg-sw cl-4"></span>另一邊的點　藍圈：這一步在比的根${f.tag ? `　<b>${f.tag}</b>` : ''}</p>`;
+  },
+});
