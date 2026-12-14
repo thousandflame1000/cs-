@@ -647,3 +647,178 @@ Labs.reg({
     st.innerHTML = `<div class="lf-row" style="justify-content:center;align-items:flex-start;gap:28px">${mat}${lst}</div><p class="lm-cap">左：相鄰矩陣　右：相鄰串列　藍：這一步動到的</p>`;
   },
 });
+
+/* ============ C 記憶體追蹤：變數住哪、指標指誰（基礎：f-c-array、f-c-pointer） ============
+   只認 int、int*、int 陣列。變數照宣告順序從位址 1000 一格一格往下放，每格 4 位元組（指標也當 4 位元組）。 */
+const CM = {
+  tok(s) {
+    const re = /\s*(\d+|[A-Za-z]\w*|\+\+|--|\+=|-=|[-+*/%&=\[\](){},])\s*/y, out = []; re.lastIndex = 0;
+    while (re.lastIndex < s.length) { const p = re.lastIndex, m = re.exec(s); if (!m) throw new Error('看不懂：' + s.slice(p, p + 8)); out.push(m[1]); }
+    return out;
+  },
+  parse(ts) {
+    let i = 0; const pk = () => ts[i], eat = t => ts[i] === t ? (i++, true) : false, need = t => { if (!eat(t)) throw new Error(`這裡要有「${t}」：${ts.join(' ')}`); };
+    const prim = () => {
+      const t = ts[i++]; if (t == null) throw new Error('式子沒寫完');
+      if (/^\d+$/.test(t)) return { k: 'num', v: +t };
+      if (t === 'NULL') return { k: 'null' };
+      if (/^[A-Za-z]\w*$/.test(t)) return { k: 'var', name: t };
+      if (t === '(') { const e = add(); need(')'); return { k: 'par', e }; }
+      throw new Error('看不懂「' + t + '」');
+    };
+    const post = () => { let e = prim(); for (;;) { if (eat('[')) { const x = add(); need(']'); e = { k: 'idx', a: e, i: x }; } else if (pk() === '++' || pk() === '--') e = { k: 'post', op: ts[i++], e }; else return e; } };
+    const un = () => { if (eat('*')) return { k: 'deref', e: un() }; if (eat('&')) return { k: 'addr', e: un() }; if (eat('-')) return { k: 'neg', e: un() }; return post(); };
+    const mul = () => { let e = un(); while (['*', '/', '%'].includes(pk())) { const op = ts[i++]; e = { k: 'bin', op, l: e, r: un() }; } return e; };
+    const add = () => { let e = mul(); while (pk() === '+' || pk() === '-') { const op = ts[i++]; e = { k: 'bin', op, l: e, r: mul() }; } return e; };
+    if (eat('int')) {
+      const ds = [];
+      do {
+        const ptr = eat('*'), name = ts[i++]; if (!/^[A-Za-z]\w*$/.test(name || '')) throw new Error('宣告要有名字');
+        let n = 0; if (eat('[')) { n = +ts[i++]; need(']'); if (!(n >= 1 && n <= 8)) throw new Error('陣列 1 到 8 格'); }
+        let init = null; if (eat('=')) { if (eat('{')) { init = []; if (!eat('}')) { do init.push(add()); while (eat(',')); need('}'); } } else init = add(); }
+        ds.push({ ptr, name, n, init });
+      } while (eat(','));
+      if (i < ts.length) throw new Error('多了「' + ts[i] + '」');
+      return { k: 'decl', ds };
+    }
+    const l = un(); let st;
+    if (eat('=')) st = { k: 'set', l, r: add() };
+    else if (pk() === '+=' || pk() === '-=') { const op = ts[i++][0]; st = { k: 'set', l, r: { k: 'bin', op, l, r: add() }, op }; }
+    else if (l.k === 'post') st = { k: 'expr', e: l };
+    else throw new Error('這一行沒有做事：' + ts.join(' '));
+    if (i < ts.length) throw new Error('多了「' + ts[i] + '」');
+    return st;
+  },
+  src(e) {
+    const s = CM.src;
+    switch (e.k) {
+      case 'num': return String(e.v); case 'null': return 'NULL'; case 'var': return e.name; case 'par': return `(${s(e.e)})`;
+      case 'idx': return `${s(e.a)}[${s(e.i)}]`; case 'post': return s(e.e) + e.op; case 'deref': return '*' + s(e.e); case 'addr': return '&' + s(e.e); case 'neg': return '-' + s(e.e);
+      case 'bin': return `${s(e.l)} ${e.op} ${s(e.r)}`;
+    }
+  },
+};
+
+Labs.reg({
+  id: 'mem', title: 'C 記憶體：變數住哪、指標指誰', subject: 'f', lessons: ['f-c-array', 'f-c-pointer'],
+  desc: '每個變數占一格、有一個位址；陣列是連在一起的格子；指標也是一格，裡面放的是別人的位址',
+  form: [{ id: 'code', label: 'C 程式（只認 int、int*、int 陣列；一行一句，或用 ; 分開）', type: 'area', rows: 6, wide: true,
+    value: 'int x = 5;\nint *p = &x;\n*p = 9;\nint a[3] = {7, 3, 9};\np = a + 1;\n*(p + 1) = 0;' }],
+  presets: [
+    { name: '指標入門', v: { code: 'int x = 5;\nint *p = &x;\n*p = 9;\nint a[3] = {7, 3, 9};\np = a + 1;\n*(p + 1) = 0;' } },
+    { name: '陣列名字就是位址', v: { code: 'int a[4] = {7, 3, 9, 4};\nint *p = a;\np++;\n*(p + 2) = 0;\nint k = p - a;' } },
+    { name: '對答案：例題', v: { code: 'int a = 1, b = 2;\nint *p = &a, *q = &b;\n*p = *q;\nq = p;\n*q = 7;' } },
+    { name: 'NULL：當掉', v: { code: 'int x = 3;\nint *p = NULL;\n*p = 5;' } },
+    { name: '超出範圍', v: { code: 'int a[3] = {1, 2, 3};\nint b = 9;\na[3] = 0;' } },
+  ],
+  build(v) {
+    const lines = String(v.code).split(/[;\n]+/).map(s => s.trim()).filter(Boolean);
+    if (!lines.length || lines.length > 12) throw new Error('1 到 12 句');
+    const prog = lines.map(l => CM.parse(CM.tok(l)));
+    const cells = [], vars = {}, F = [], A0 = 1000;
+    const at = a => cells.find(c => c.addr === a), lb = c => c ? c.label : '';
+    const ptrTxt = a => a === 0 ? 'NULL' : at(a) ? `${a}（指向 \`${at(a).label}\`）` : `${a}（那裡沒有變數）`;
+    let why, wr, rd, bad, crash;
+    const fail = (msg, a) => { crash = msg; if (a != null) bad.push(a); throw { cm: 1 }; };
+    const lv = (e, say) => {   // 回傳那一格；say：要寫進去時，順便說「沿著指標找到誰」
+      if (e.k === 'par') return lv(e.e, say);
+      if (e.k === 'var') { const x = vars[e.name]; if (!x) throw new Error(`\`${e.name}\` 還沒宣告`); if (x.n) throw new Error(`陣列名字 \`${e.name}\` 不能被指定`); return at(x.addr); }
+      if (e.k === 'deref' || e.k === 'idx') {
+        let p;
+        if (e.k === 'idx') { const b = rv(e.a), k = rv(e.i); if (b.t !== 'ptr' || k.t !== 'int') throw new Error(`\`${CM.src(e)}\`：中括號前面要是陣列或指標`); p = { t: 'ptr', v: b.v + 4 * k.v, obj: b.obj }; why.push(`\`${CM.src(e)}\` 在 ${b.v} + ${LP.n(k.v)} × 4 = ${p.v}`); }
+        else { p = rv(e.e); if (p.t !== 'ptr') throw new Error(`\`${CM.src(e)}\`：只有指標可以用 *`); }
+        if (p.v === 0) fail(`\`${CM.src(e)}\`：指標是 NULL，什麼都沒指，程式當掉（segmentation fault）。`);
+        const c = at(p.v); if (!c) fail(`\`${CM.src(e)}\`：位址 ${p.v} 不屬於任何變數，程式可能當掉。`);
+        if (c.kind !== 'int') { if (p.obj && c.owner !== p.obj) fail(`超出 \`${p.obj}\` 的範圍：${p.v} 是指標 \`${c.label}\` 自己的格子，寫進去會把它弄壞。`, c.addr); throw new Error('這裡只認 int 和 int*，不認指標的指標'); }
+        if (say && e.k === 'deref') why.push(`\`${CM.src(e)}\` 到 ${p.v} 找到 \`${c.label}\``);
+        if (p.obj && c.owner !== p.obj) { bad.push(c.addr); why.push(`超出 \`${p.obj}\` 的範圍：${p.v} 其實是 \`${c.label}\` 的格子，C 不會擋你`); }
+        return c;
+      }
+      throw new Error(`\`${CM.src(e)}\` 不能放在等號左邊`);
+    };
+    const rv = e => {
+      switch (e.k) {
+        case 'num': return { t: 'int', v: e.v };
+        case 'null': return { t: 'ptr', v: 0 };
+        case 'par': return rv(e.e);
+        case 'neg': { const x = rv(e.e); if (x.t !== 'int') throw new Error('指標不能加負號'); return { t: 'int', v: -x.v }; }
+        case 'var': {
+          const x = vars[e.name]; if (!x) throw new Error(`\`${e.name}\` 還沒宣告`);
+          if (x.n) return { t: 'ptr', v: x.addr, obj: e.name };
+          const c = at(x.addr); if (c.val == null) fail(c.kind === 'ptr' ? `指標 \`${e.name}\` 還沒指向任何地方（野指標），沿著它走會走到不知道哪裡。` : `\`${e.name}\` 還沒放東西就拿來用：C 會讀到垃圾值。`, c.addr);
+          return c.kind === 'ptr' ? { t: 'ptr', v: c.val, obj: c.obj } : { t: 'int', v: c.val };
+        }
+        case 'addr': { if (e.e.k === 'var' && vars[e.e.name] && vars[e.e.name].n) { why.push(`\`${CM.src(e)}\` = ${vars[e.e.name].addr}`); return { t: 'ptr', v: vars[e.e.name].addr, obj: e.e.name }; } const n0 = why.length, c = lv(e.e); why.splice(n0); why.push(`\`${CM.src(e)}\` = ${c.addr}（\`${c.label}\` 住的位址）`); return { t: 'ptr', v: c.addr, obj: c.owner }; }
+        case 'deref': case 'idx': { const c = lv(e); if (c.val == null) fail(`\`${c.label}\` 還沒放東西就拿來用。`, c.addr); rd.push(c.addr); if (e.k === 'deref') why.push(`\`${CM.src(e)}\` 到 ${c.addr} 拿到 ${LP.n(c.val)}（就是 \`${c.label}\`）`); else why.push(`拿到 ${LP.n(c.val)}`); return { t: 'int', v: c.val }; }
+        case 'post': { const c = lv(e.e, true); const o = c.val; if (o == null) fail(`\`${c.label}\` 還沒放東西。`, c.addr); c.val = o + (c.kind === 'ptr' ? 4 : 1) * (e.op === '++' ? 1 : -1); wr.push(c.addr); why.push(c.kind === 'ptr' ? `指標${e.op === '++' ? '加' : '減'} 1 就跳過一個 int：${o} → ${c.val}` : `\`${c.label}\` 從 ${LP.n(o)} 變 ${LP.n(c.val)}`); return c.kind === 'ptr' ? { t: 'ptr', v: o, obj: c.obj } : { t: 'int', v: o }; }
+        case 'bin': {
+          const l = rv(e.l), r = rv(e.r), op = e.op;
+          if (l.t === 'int' && r.t === 'int') { if ((op === '/' || op === '%') && r.v === 0) fail('除以 0。'); const v = { '+': l.v + r.v, '-': l.v - r.v, '*': l.v * r.v, '/': Math.trunc(l.v / r.v), '%': l.v % r.v }[op]; return { t: 'int', v }; }
+          if (l.t === 'ptr' && r.t === 'int' && (op === '+' || op === '-')) { const v = l.v + (op === '+' ? 4 : -4) * r.v; why.push(`\`${CM.src(e)}\` = ${l.v} ${op} ${r.v} × 4 = ${v}（加 1 跳過一個 int）`); return { t: 'ptr', v, obj: l.obj }; }
+          if (l.t === 'int' && r.t === 'ptr' && op === '+') { const v = r.v + 4 * l.v; why.push(`\`${CM.src(e)}\` = ${v}`); return { t: 'ptr', v, obj: r.obj }; }
+          if (l.t === 'ptr' && r.t === 'ptr' && op === '-') { const v = (l.v - r.v) / 4; why.push(`\`${CM.src(e)}\` = (${l.v} − ${r.v}) ÷ 4 = ${LP.n(v)}：中間隔幾個 int`); return { t: 'int', v }; }
+          throw new Error(`\`${CM.src(e)}\`：指標不能這樣算`);
+        }
+      }
+    };
+    const put = (c, x, what) => {
+      if (c.kind === 'ptr') { if (x.t !== 'ptr') throw new Error(`\`${c.label}\` 是指標，要放位址（例如 &x）`); c.val = x.v; c.obj = x.obj; }
+      else { if (x.t !== 'int') throw new Error(`\`${c.label}\` 是 int，不能放位址`); c.val = x.v; }
+      wr.push(c.addr); why.push(what || (c.kind === 'ptr' ? `\`${c.label}\` 存 ${ptrTxt(c.val)}` : `\`${c.label}\` 變成 ${LP.n(c.val)}`));
+    };
+    const snap = (k, note, ex = {}) => F.push(Object.assign({ cells: cells.map(c => Object.assign({}, c)), lines, cur: k, wr, rd, bad, note }, ex));
+    wr = []; rd = []; bad = [];
+    snap(-1, '記憶體是一長排有編號的格子，編號叫位址。這裡一格 4 位元組，從 1000 開始放。');
+    for (let k = 0; k < prog.length; k++) {
+      const s = prog[k]; why = []; wr = []; rd = []; bad = []; crash = null;
+      try {
+        if (s.k === 'decl') for (const d of s.ds) {
+          if (vars[d.name]) throw new Error(`\`${d.name}\` 宣告了兩次`);
+          const a = A0 + 4 * cells.length;
+          if (cells.length + (d.n || 1) > 12) throw new Error('變數太多了（最多 12 格）');
+          if (d.n) {
+            if (d.ptr) throw new Error('不認指標陣列');
+            vars[d.name] = { addr: a, n: d.n };
+            for (let j = 0; j < d.n; j++) cells.push({ addr: a + 4 * j, label: `${d.name}[${j}]`, kind: 'int', owner: d.name, val: null });
+            const init = d.init || []; if (!Array.isArray(init)) throw new Error('陣列初值要寫成 {1, 2, 3}'); if (init.length > d.n) throw new Error(`\`${d.name}\` 只有 ${d.n} 格，初值太多`);
+            init.forEach((e, j) => { const x = rv(e); if (x.t !== 'int') throw new Error('陣列初值要是整數'); cells[cells.length - d.n + j].val = x.v; wr.push(a + 4 * j); });
+            why.push(`\`${d.name}\` 占 ${d.n} 格連在一起：${a} 到 ${a + 4 * (d.n - 1)}，\`${d.name}[0]\` 到 \`${d.name}[${d.n - 1}]\``);
+          } else {
+            vars[d.name] = { addr: a }; const c = { addr: a, label: d.name, kind: d.ptr ? 'ptr' : 'int', owner: d.name, val: null }; cells.push(c);
+            if (d.init) { if (Array.isArray(d.init)) throw new Error('只有陣列用大括號'); const x = rv(d.init); put(c, x, d.ptr ? `\`${d.name}\` 住在 ${a}（指標也是變數，也有位址），存 ${ptrTxt(x.v)}` : `\`${d.name}\` 住在 ${a}，放 ${LP.n(x.v)}`); }
+            else { wr.push(a); why.push(`\`${d.name}\` 住在 ${a}，還沒放東西`); }
+          }
+        }
+        else if (s.k === 'set') { const x = rv(s.r); const c = lv(s.l, !s.op); put(c, x); }
+        else rv(s.e);
+      } catch (err) { if (!err || !err.cm) throw err; }
+      const head = `\`${lines[k]}\``;
+      if (crash) { snap(k, `${head}：${why.length ? why.join('；') + '；' : ''}${crash}`, { crash: true }); return F; }
+      snap(k, `${head}：${why.join('；')}。`);
+    }
+    const scal = Object.keys(vars).map(n => { const x = vars[n]; if (x.n) return `\`${n}\` = {${cells.filter(c => c.owner === n).map(c => c.val == null ? '?' : LP.n(c.val)).join(', ')}}`; const c = at(x.addr); return c.kind === 'ptr' ? `\`${n}\` 指向 ${c.val === 0 ? 'NULL' : at(c.val) ? `\`${at(c.val).label}\`` : c.val}` : `\`${n}\` = ${c.val == null ? '?' : LP.n(c.val)}`; });
+    wr = []; rd = []; bad = [];
+    snap(prog.length, `跑完了：${scal.join('，')}。`, { end: true });
+    return F;
+  },
+  render(f, st) {
+    const C = f.cells, R = 30, W = 360, H = Math.max(1, C.length) * R + 16, y0 = 8, row = a => C.findIndex(c => c.addr === a);
+    let s = '<defs><marker id="cmA" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="currentColor"/></marker></defs>';
+    C.forEach((c, i) => {
+      const y = y0 + i * R, cls = f.bad.includes(c.addr) ? 'bad' : f.wr.includes(c.addr) ? 'on' : f.rd.includes(c.addr) ? 'rd' : '';
+      const val = c.val == null ? '?' : c.kind === 'ptr' ? (c.val === 0 ? 'NULL' : c.val) : LP.n(c.val);
+      const grp = i === 0 || C[i - 1].owner !== c.owner;
+      if (grp && i) s += LM.line(10, y - 2, 196, y - 2, 'cm-sep');
+      s += LM.text(56, y + 19, c.label, 'cm-nm', 'end') + LM.text(110, y + 19, c.addr, 'cm-ad', 'end') + `<g class="lm-cell ${cls}"><rect x="118" y="${y + 2}" width="78" height="${R - 6}" rx="4"/></g>` + LM.text(157, y + 19, val, c.kind === 'ptr' ? 'cm-pv' : 'cm-v');
+    });
+    C.forEach((c, i) => {
+      if (c.kind !== 'ptr' || !c.val) return; const j = row(c.val), on = f.wr.includes(c.addr) || f.rd.includes(c.val);
+      const ya = y0 + i * R + R / 2 - 1;
+      if (j < 0) { s += LM.text(206, ya + 5, `→ ${c.val}：外面`, 'cm-out', 'start'); return; }
+      const yb = y0 + j * R + R / 2 - 1, bx = 212 + Math.min(130, 14 + Math.abs(j - i) * 12);
+      s += `<path d="M198 ${ya} C ${bx} ${ya}, ${bx} ${yb}, 201 ${yb}" class="lm-ln cm-ar${on ? ' ps-on' : ''}" marker-end="url(#cmA)"/>`;
+    });
+    const code = `<ol class="cm-code">${f.lines.map((l, k) => `<li class="${k === f.cur ? (f.crash ? 'bad' : 'cur') : k < f.cur || f.end ? 'done' : ''}"><code>${esc(l)};</code></li>`).join('')}</ol>`;
+    st.innerHTML = `<div class="cm-wrap">${code}${LM.W(W, H, s, 'cmem')}</div><p class="lm-cap">藍：剛寫入　藍虛線：經指標讀取　紅：出錯　箭頭：指標指向誰</p>`;
+  },
+});
