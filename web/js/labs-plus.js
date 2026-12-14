@@ -1640,3 +1640,64 @@ Labs.reg({
     }).join('') + `<p class="lm-cap">每一格＝一種挑法（第 i 個字母＝第 i 個括號挑的）　綠：剛好 ${f.k} 個 x</p>`;
   },
 });
+
+/* ============ Peterson 和兩個錯的版本（作業系統：os-sync#2） ============
+   一步＝某個行程執行一行。藍＝這一步執行的那行、橘＝卡在 while 空轉（白白燒 CPU）、綠＝在臨界區、紅＝兩個一起在臨界區（違反互斥）。 */
+const PT = {
+  code: {
+    peterson: [['flag[i] = true;', 'set', 1], ['turn = j;', 'turn'], ['while (flag[j] && turn == j) ;', 'spin'], ['/* 臨界區 */', 'cs'], ['flag[i] = false;', 'set', 0]],
+    turn: [['while (turn == j) ;', 'spin'], ['/* 臨界區 */', 'cs'], ['turn = j;', 'turn']],
+    flag: [['flag[i] = true;', 'set', 1], ['while (flag[j]) ;', 'spin'], ['/* 臨界區 */', 'cs'], ['flag[i] = false;', 'set', 0]],
+    reorder: [['r = flag[j];  // 讀被提前', 'read'], ['flag[i] = true;', 'set', 1], ['turn = j;', 'turn'], ['while (r && turn == j) ;', 'spin'], ['/* 臨界區 */', 'cs'], ['flag[i] = false;', 'set', 0]],
+  },
+  nm: { peterson: 'Peterson', turn: '只用 turn', flag: '只用 flag', reorder: 'Peterson，但讀被提前' },
+};
+Labs.reg({
+  id: 'peterson', title: 'Peterson：先舉手，再禮讓', subject: 'os', lessons: ['os-sync'],
+  desc: '兩個行程一行一行交錯執行。只用 turn 會違反進展、只用 flag 會互相等到死；Peterson 兩個都用：最後寫 turn 的人讓對方先。CPU 把讀寫對調，Peterson 也會失效',
+  form: [{ id: 'alg', label: '做法', type: 'select', value: 'peterson', options: Object.entries(PT.nm) },
+    { id: 's', label: '誰先走（0 1 0 1… 一個數字＝那個行程走一行；寫完之後兩個輪流）', value: '0 1 0 1', wide: true },
+    { id: 'r0', label: 'P0 要進幾次', type: 'number', value: '1', size: 3 }, { id: 'r1', label: 'P1 要進幾次', type: 'number', value: '1', size: 3 }],
+  presets: [{ name: '例題：同時要進', v: { alg: 'peterson', s: '0 1 0 1', r0: '1', r1: '1' } }, { name: 'P0 在等，P1 想一直進（剛剛的選擇）', v: { alg: 'peterson', s: '0 1 1 0 0 1 1 1 1 1 1', r0: '1', r1: '2' } },
+    { name: '只用 turn：對方不想進', v: { alg: 'turn', s: '0 0 0', r0: '2', r1: '0' } }, { name: '只用 flag：互相等到死', v: { alg: 'flag', s: '0 1', r0: '1', r1: '1' } },
+    { name: '讀被提前：一起進去', v: { alg: 'reorder', s: '0 1 0 1 0 1 0 1 0 1', r0: '1', r1: '1' } }],
+  build(v) {
+    const C = PT.code[v.alg]; if (!C) throw new Error('沒有這個做法');
+    const r = [Math.floor(+v.r0), Math.floor(+v.r1)]; if (!r.every(x => x >= 0 && x <= 3) || r[0] + r[1] === 0) throw new Error('每個行程進 0 到 3 次，至少一個要進');
+    const sch = (v.s || '').trim().split(/[\s,]+/).filter(Boolean).map(Number); if (sch.some(x => x !== 0 && x !== 1) || sch.length > 30) throw new Error('誰先走只能寫 0 或 1，最多 30 個');
+    const S = { flag: [0, 0], turn: 0, pc: [0, 0], left: r.slice(), rr: [0, 0], in: [0, 0], wait: [0, 0], cut: [0, 0] }, F = [], cs = C.findIndex(l => l[1] === 'cs');
+    const cond = i => { const j = 1 - i, t = C[S.pc[i]]; return v.alg === 'turn' ? S.turn === j : v.alg === 'flag' ? !!S.flag[j] : v.alg === 'reorder' ? !!S.rr[i] && S.turn === j : !!S.flag[j] && S.turn === j; };
+    const snap = (o) => F.push(Object.assign({ C, alg: v.alg, flag: S.flag.slice(), turn: S.turn, pc: S.pc.slice(), left: S.left.slice(), in: S.in.slice(), wait: S.wait.slice() }, o));
+    snap({ note: `flag[0] = flag[1] = false，turn = 0。P0 要進 ${r[0]} 次、P1 要進 ${r[1]} 次。每一步，一個行程執行一行。` });
+    const done = i => S.left[i] === 0 && S.pc[i] === 0, stuck = i => C[S.pc[i]][1] === 'spin' && cond(i);
+    let k = 0, last = 1, viol = false;
+    for (let step = 0; step < 40; step++) {
+      const live = [0, 1].filter(i => !done(i)); if (!live.length) { snap({ end: true, note: `兩個都做完了，從頭到尾沒有兩個同時在臨界區。` + [0, 1].filter(x => S.cut[x]).map(x => `P${1 - x} 等的時候，P${x} 先進去了 ${S.cut[x]} 次（bounded waiting：最多 1 次，因為它再來會先寫 turn = ${1 - x} 讓出去）。`).join('') }); break; }
+      if (live.every(i => stuck(i) && S.wait[i] >= 1)) { const why = live.length === 2 ? `兩個都卡在 while，而且誰都不會再改 flag 或 turn：互相等到死（deadlock）。` : `P${live[0]} 卡在 while，但能讓它過的 P${1 - live[0]} 已經不想進了，永遠不會改 ${v.alg === 'turn' ? 'turn' : 'flag'}：違反「進展」（沒人在臨界區，想進的卻進不去）。`; snap({ end: true, bad: true, note: why }); break; }
+      let i = k < sch.length ? sch[k++] : live.length === 1 ? live[0] : 1 - last;
+      if (done(i)) i = 1 - i; last = i;
+      const j = 1 - i, [txt, op, val] = C[S.pc[i]], P = `P${i}`;
+      let note = '', hl = '';
+      if (op === 'set') { S.flag[i] = val; note = `${P}：flag[${i}] = ${val ? 'true' : 'false'}${val ? '（我想進）' : '（我用完了）'}。`; hl = 'f' + i; S.pc[i]++; }
+      else if (op === 'turn') { S.turn = j; note = `${P}：turn = ${j}${v.alg === 'turn' ? '（換你）' : '（兩個都想進的話，你先）'}。`; hl = 't'; S.pc[i]++; }
+      else if (op === 'read') { S.rr[i] = S.flag[j]; note = `${P}：先讀了 flag[${j}] = ${S.flag[j] ? 'true' : 'false'}（CPU 把這個讀搬到寫 flag[${i}] 之前）。`; S.pc[i]++; }
+      else if (op === 'spin') { if (cond(i)) { S.wait[i]++; note = `${P}：條件成立，繼續等（空轉第 ${S.wait[i]} 圈）。`; } else { note = `${P}：條件不成立，通過，進臨界區。` + (v.alg === 'peterson' && S.flag[j] ? `（flag[${j}] 是 true，但 turn = ${S.turn} ≠ ${j}：最後寫 turn 的是 P${j}，它讓 P${i} 先。）` : ''); S.pc[i]++; S.wait[i] = 0; } }
+      else if (op === 'cs') { S.in[i] = 0; S.pc[i]++; if (S.left[i]) S.left[i]--; note = `${P} 離開臨界區。`; }
+      if (S.pc[i] === cs && op !== 'cs') { S.in[i] = 1; if (S.in[j]) { viol = true; note += `　P0、P1 同時在臨界區：違反互斥！` + (v.alg === 'reorder' ? '兩個都用了「舉手之前」讀到的舊 flag。' : ''); } else if (S.wait[j]) { S.cut[i]++; } }
+      if (S.pc[i] >= C.length) { S.pc[i] = 0; note += S.left[i] ? `${P} 還要再進 ${S.left[i]} 次，從頭再來。` : `${P} 不想再進了。`; }
+      snap({ who: i, hl, bad: viol && S.in[0] && S.in[1], note, end: viol });
+      if (viol) break;
+      if (step === 39) snap({ end: true, note: '走了 40 步，先停在這裡。' });
+    }
+    return F;
+  },
+  render(f, st) {
+    const col = i => {
+      const spin = f.wait[i] > 0, li = f.C.map((l, n) => `<li class="${n === f.pc[i] ? (f.in[i] ? (f.bad ? 'bad' : 'ok') : spin ? 'wait' : f.who === i ? 'cur' : 'nx') : ''}"><code>${esc(l[0].replace(/\bj\b/g, 1 - i).replace(/\bi\b/g, i))}</code></li>`).join('');
+      return `<div class="wp-side pt-side"><div class="wp-h">P${i}<small>${f.left[i] ? `還要進 ${f.left[i]} 次` : '不想進了'}${spin ? `　空轉 ${f.wait[i]} 圈` : ''}</small></div><ol class="cm-code" start="0">${li}</ol></div>`;
+    };
+    const ch = (t, on, cls) => `<span class="wp-c${on ? ' ' + cls : ''}">${t}</span>`;
+    const who = [0, 1].filter(i => f.in[i]);
+    st.innerHTML = `<div class="wp-ctr">${ch(`flag[0] <b>${f.flag[0] ? 'true' : 'false'}</b>`, f.hl === 'f0', 'on')}${ch(`flag[1] <b>${f.flag[1] ? 'true' : 'false'}</b>`, f.hl === 'f1', 'on')}${ch(`turn <b>${f.turn}</b>`, f.hl === 't', 'on')}${ch(`臨界區：<b>${who.length ? who.map(i => 'P' + i).join('、') : '空'}</b>`, who.length, who.length > 1 ? 'tl-bad' : 'ok')}</div><div class="wp-wrap">${col(0)}${col(1)}</div><p class="lm-cap">有色條的那行＝下一步要執行的　藍：剛走一步的行程　橘：卡在 while 空轉　綠：在臨界區　紅：兩個一起在</p>`;
+  },
+});

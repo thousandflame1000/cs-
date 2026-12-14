@@ -2388,3 +2388,11 @@ svg.lm .ps-s { font: 600 13px var(--f-mono); fill: var(--ink-2); }
 .ps-c b { color: var(--ink); } .ps-c i { font-style: normal; color: var(--ink-2); }
 .ps-c.ok { border-color: var(--good); background: color-mix(in srgb, var(--good) 16%, var(--surface)); }
 .ps-n { font: 700 .95rem var(--f-mono); min-width: 1.6em; text-align: right; }
+/* peterson */
+.pt-side { max-width: 300px; flex-basis: 150px; }
+.pt-side .cm-code { font-size: 12px; padding-left: 26px; }
+.cm-code li.ok { color: var(--ink); background: color-mix(in srgb, var(--good) 16%, transparent); box-shadow: inset 3px 0 0 var(--good); }
+.cm-code li.wait { color: var(--ink); background: color-mix(in srgb, var(--warn) 16%, transparent); box-shadow: inset 3px 0 0 var(--warn); }
+.cm-code li.nx { color: var(--ink); box-shadow: inset 3px 0 0 var(--line); }
+.pt-side { flex: 1 1 260px; max-width: 340px; }
+.pt-side .cm-code li code { white-space: pre-wrap; }
