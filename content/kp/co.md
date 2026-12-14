@@ -1251,6 +1251,8 @@ flow: 寫入命中 -> write-through：同時寫下一層 | write-back：只寫 c
 !! write-through 的 cache 會不會跟記憶體不一樣？
 >> write-through 永遠一致，不需要 dirty。
 
+@玩 wpol | 按播放，看同一串讀寫在兩種 cache 各傳了什麼：左邊寫命中只標 dirty，換出才寫回整塊；右邊每次寫都寫記憶體一個字。到「換數字」選「同一格寫 10 次（剛剛的寫題）」；做完例題，再選「例題（對答案）」。
+
 @例題 塊大小 16 位元組、int 4 位元組。程式依序寫 `a[0]`～`a[15]`（一開始都不在 cache，之後全部被換出）。比較「write-back＋write-allocate」和「write-through＋no-write-allocate」對記憶體的存取。
 @寫 write-back＋write-allocate | 16 個 int＝4 塊。每塊第一次寫沒中，搬進來（讀 4 次塊）；之後都命中。換出時 4 塊都 dirty，寫回 4 次塊。
 @寫 write-through＋no-write-allocate | 每次寫都直接寫到記憶體：16 次（每次一個 int），cache 裡什麼都不放。

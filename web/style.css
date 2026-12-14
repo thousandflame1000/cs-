@@ -2319,3 +2319,15 @@ svg.lm .lm-cell.miss circle { fill: none; stroke: var(--bad); stroke-dasharray: 
 svg.lm.latency .lt-n { font: 700 13px var(--f-body); fill: var(--ink); }
 svg.lm.latency .lt-h { font: 600 12px var(--f-body); fill: var(--ink-2); }
 .lab-form textarea { font: 13.5px/1.5 var(--f-mono); tab-size: 4; }   /* 程式碼、邊的清單：等寬才對得齊 */
+/* 寫入策略（wpol） */
+.wp-wrap { display: flex; flex-wrap: wrap; gap: 12px; justify-content: center; }
+.wp-side { flex: 1 1 140px; min-width: 0; max-width: 260px; }
+.wp-side .lab-tbl { margin: 0 auto; }
+.wp-h { font-weight: 800; font-size: .92rem; margin: 0 0 4px; text-align: center; }
+.wp-h small { display: block; font-weight: 600; font-size: .75rem; color: var(--ink-2); }
+.wp-ctr { display: flex; gap: 6px; justify-content: center; margin-top: 6px; flex-wrap: wrap; }
+.wp-c { padding: 3px 10px; border-radius: 99px; border: 1px solid var(--line); background: var(--surface); font-size: .85rem; color: var(--ink-2); }
+.wp-c b { color: var(--ink); font-family: var(--f-mono); }
+.wp-c.on { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 16%, var(--surface)); color: var(--ink); }
+.wp-d { color: var(--warn); }
+.wp-op { text-align: center; margin: 0 0 8px; font-family: var(--f-mono); }

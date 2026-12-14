@@ -1135,3 +1135,60 @@ Labs.reg({
     st.innerHTML = LM.W(W, y + 24, s, 'latency') + `<p class="lm-cap">長條長度是對數刻度（每一格差 1000 倍）　右邊的字：放大 10 億倍後的時間${f.a ? '　綠：比較快的一邊' : '　藍：這一層'}</p>`;
   },
 });
+
+/* ============ 寫入策略：write-back＋allocate vs write-through＋no-allocate（計組：co-cache#2） ============
+   直接映射、L 行、每塊 B 位元組。同一串讀寫，兩種 cache 並排跑，數各自對記憶體的傳輸。 */
+Labs.reg({
+  id: 'wpol', title: '寫入策略：write-back 和 write-through 並排跑', subject: 'co', lessons: ['co-cache'],
+  desc: 'write-back 只寫 cache、標 dirty，換出才寫回一整塊；write-through 每次寫都寫記憶體一個字。同一串讀寫，數兩邊各傳了多少',
+  form: [{ id: 'ops', label: '讀寫（W 0 = 寫位址 0，R 4 = 讀位址 4）', value: 'W 0 W 0 W 4 R 64 W 64 W 8', wide: true },
+    { id: 'L', label: 'cache 幾行', type: 'number', value: '4', size: 3 }, { id: 'B', label: '每塊幾位元組', type: 'number', value: '16', size: 3 },
+    { id: 'fl', label: '最後全部換出', type: 'check', value: true }],
+  presets: [{ name: '讀寫混合', v: { ops: 'W 0 W 0 W 4 R 64 W 64 W 8', fl: true } }, { name: '同一格寫 10 次（剛剛的寫題）', v: { ops: 'W 0 W 0 W 0 W 0 W 0 W 0 W 0 W 0 W 0 W 0', fl: true } },
+    { name: '例題（對答案）', v: { ops: 'W 0 W 4 W 8 W 12 W 16 W 20 W 24 W 28 W 32 W 36 W 40 W 44 W 48 W 52 W 56 W 60', fl: true } }],
+  build(v) {
+    const L = Math.floor(+v.L), B = Math.floor(+v.B), fl = v.fl === true || v.fl === 'true';
+    if (!(L >= 1 && L <= 8)) throw new Error('行數 1 到 8'); if (![4, 8, 16, 32, 64].includes(B)) throw new Error('每塊 4、8、16、32 或 64 位元組');
+    const t = String(v.ops).trim().toUpperCase().split(/[\s,，]+/).filter(Boolean); if (t.length % 2) throw new Error('寫成「W 0 R 4」：每個讀寫後面接位址');
+    const ops = []; for (let i = 0; i < t.length; i += 2) { const a = +t[i + 1]; if (!/^[RW]$/.test(t[i]) || !Number.isInteger(a) || a < 0 || a > 4095) throw new Error('看不懂：' + t[i] + ' ' + t[i + 1]); ops.push([t[i], a]); }
+    if (!ops.length || ops.length > 20) throw new Error('1 到 20 次讀寫');
+    const wb = { c: [...Array(L)].map(() => null), rd: 0, wbk: 0 }, wt = { c: [...Array(L)].map(() => null), rd: 0, ww: 0 }, F = [];
+    const snap = (note, ex = {}) => F.push(Object.assign({ L, B, wb: { c: wb.c.map(x => x && Object.assign({}, x)), rd: wb.rd, wbk: wb.wbk }, wt: { c: wt.c.map(x => x && Object.assign({}, x)), rd: wt.rd, ww: wt.ww }, note }, ex));
+    snap(`直接映射，${L} 行、每塊 ${B} 位元組：位址 a 在第 ⌊a ÷ ${B}⌋ 塊，放第（塊號 mod ${L}）行。左邊 write-back＋write-allocate，右邊 write-through＋no-write-allocate。`);
+    ops.forEach(([op, a], k) => {
+      const blk = Math.floor(a / B), ln = blk % L, ch = { wb: [], wt: [] };
+      // write-back + write-allocate
+      let x = wb.c[ln], s1;
+      if (x && x.b === blk) { if (op === 'W') { x.d = true; s1 = '命中，只寫 cache，標 dirty'; } else s1 = '命中'; }
+      else {
+        let ev = ''; if (x && x.d) { wb.wbk++; ch.wb.push('wbk'); ev = `先把 dirty 的塊 ${x.b} 寫回，`; } else if (x) ev = `塊 ${x.b} 沒改過，直接丟掉，`;
+        wb.rd++; ch.wb.push('rd'); wb.c[ln] = x = { b: blk, d: op === 'W' }; s1 = `沒中：${ev}從記憶體讀塊 ${blk} 進來${op === 'W' ? '再寫，標 dirty' : ''}`;
+      }
+      // write-through + no-write-allocate
+      let y = wt.c[ln], s2;
+      if (op === 'W') { wt.ww++; ch.wt.push('ww'); s2 = y && y.b === blk ? '命中，cache 和記憶體一起寫（記憶體寫 1 個字）' : '沒中，不搬進來，直接寫記憶體 1 個字'; }
+      else if (y && y.b === blk) s2 = '命中';
+      else { wt.rd++; ch.wt.push('rd'); wt.c[ln] = y = { b: blk }; s2 = `沒中：從記憶體讀塊 ${blk} 進來`; }
+      snap(`${op === 'W' ? '寫' : '讀'} ${a}（塊 ${blk}，第 ${ln} 行）。左：${s1}。右：${s2}。`, { k, op, a, ln, ch });
+    });
+    if (fl) {
+      const dl = wb.c.map((x, i) => x && x.d ? i : -1).filter(i => i >= 0); wb.wbk += dl.length;
+      wb.c = wb.c.map(() => null); wt.c = wt.c.map(() => null);
+      snap(`最後全部換出。左：dirty 的 ${dl.length} 塊要寫回${dl.length ? `（第 ${dl.join('、')} 行）` : ''}。右：記憶體一直是最新的，直接丟掉。`, { flush: true, ch: { wb: dl.length ? ['wbk'] : [], wt: [] } });
+    }
+    const wbT = (wb.rd + wb.wbk) * B, wtT = wt.rd * B + wt.ww * 4;
+    const verdict = wb.wbk < wt.ww ? 'write-back 寫記憶體的次數少：同一塊寫很多次，只在換出時寫一次。' : wb.wbk > wt.ww ? 'write-through 寫記憶體的次數反而少：這串讀寫很少重複寫同一塊。' : '兩邊寫記憶體的次數一樣。';
+    snap(`寫記憶體：左 ${wb.wbk} 次（每次一整塊 ${B} 位元組），右 ${wt.ww} 次（每次一個字 4 位元組）。${verdict}讀記憶體：左 ${wb.rd} 塊、右 ${wt.rd} 塊。全部算位元組：左 ${wbT}、右 ${wtT}。`, { end: true });
+    return F;
+  },
+  render(f, st) {
+    const side = (nm, c, cnt, ch, isWB) => {
+      const rows = c.map((x, i) => isWB ? [i, x ? `塊 ${x.b}` : '—', x ? (x.d ? '<b class="wp-d">dirty</b>' : '乾淨') : ''] : [i, x ? `塊 ${x.b}` : '—']);
+      const t = `<div class="lf-tight">${htmlTable(rows, { head: isWB ? ['行', '放哪塊', 'dirty'] : ['行', '放哪塊'], cls: i => i === f.ln && !f.flush ? 'cur' : '' })}</div>`;
+      const ctr = cnt.map(([k, lb, n]) => `<span class="wp-c${ch.includes(k) ? ' on' : ''}">${lb} <b>${n}</b></span>`).join('');
+      return `<div class="wp-side"><div class="wp-h">${nm}</div>${t}<div class="wp-ctr">${ctr}</div></div>`;
+    };
+    const ch = f.ch || { wb: [], wt: [] };
+    st.innerHTML = (f.op ? `<p class="wp-op"><b>${f.op === 'W' ? '寫' : '讀'} ${f.a}</b>　塊 ${Math.floor(f.a / f.B)} → 第 ${f.ln} 行</p>` : '') + `<div class="wp-wrap">${side('write-back<small>＋write-allocate</small>', f.wb.c, [['rd', '讀塊', f.wb.rd], ['wbk', '寫回塊', f.wb.wbk]], ch.wb, true)}${side('write-through<small>＋no-write-allocate</small>', f.wt.c, [['rd', '讀塊', f.wt.rd], ['ww', '寫字', f.wt.ww]], ch.wt, false)}</div><p class="lm-cap">藍框：這次動到的那一行　藍底：這一步增加的記憶體傳輸　dirty：改過、跟記憶體不一樣</p>`;
+  },
+});
