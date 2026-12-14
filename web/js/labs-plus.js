@@ -189,7 +189,7 @@ Labs.reg({
     res.push(!lack.length);
     F.push({ n, M: cp(), hl: new Set(lack.length ? [K(lack[0][0], lack[0][1]), K(lack[0][1], lack[0][2])] : []), miss: new Set(lack.map(([a, , c]) => K(a, c))), note: lack.length ? `遞移 ✗：${P(lack[0][0], lack[0][1])}、${P(lack[0][1], lack[0][2])} 都在，但 ${P(lack[0][0], lack[0][2])} 不在${lack.length > 1 ? `（共缺 ${lack.length} 對）` : ''}。` : '遞移 ✓：每個「走兩步」到得了的，都有直達的那一對。' });
     const nm = ['自反', '對稱', '反對稱', '遞移'];
-    F.push({ n, M: cp(), end: true, note: nm.map((x, i) => x + (res[i] ? ' ✓' : ' ✗')).join('、') + (res[0] && res[1] && res[3] ? '：自反、對稱、遞移都有，是等價關係。' : res[0] && res[2] && res[3] ? '：自反、反對稱、遞移，是偏序。' : '。') });
+    F.push({ n, M: cp(), end: true, note: nm.map((x, i) => x + (res[i] ? ' ✓' : ' ✗')).join('、') + (res[0] && res[1] && res[3] ? `：是等價關係。等價類：${(() => { const seen = new Set(), cl = []; rng.forEach(a => { if (seen.has(a)) return; const c = rng.filter(b => M[a][b]); c.forEach(x => seen.add(x)); cl.push(`{${c.join(', ')}}`); }); return cl.join('、'); })()}。` : res[0] && res[2] && res[3] ? '：自反、反對稱、遞移，是偏序。' : '。') });
     return F;
   },
   render(f, st) {
@@ -421,5 +421,42 @@ Labs.reg({
     f.po.forEach(p => { const c = f.dl && f.dl.has(p) ? 'bad' : p === f.cur ? (f.rel ? 'on mid' : 'on') : f.done.has(p) ? 'off' : ''; s += `<g class="lm-cell ${c}"><circle cx="${P[p]}" cy="${Y1}" r="22"/></g>` + LM.text(P[p], Y1 + 5, p, ''); });
     f.ro.forEach(r => { const x = RX[r], n = f.R[r]; s += `<g class="lm-cell"><rect x="${x - 34}" y="${Y2 - 22}" width="68" height="44" rx="4"/></g>` + LM.text(x, Y2 + 40, `${r}　剩 ${f.av[r]}`, 'am'); for (let i = 0; i < n; i++) s += `<circle cx="${x - (n - 1) * 7 + i * 14}" cy="${Y2}" r="4" class="rag-dot"/>`; });
     st.innerHTML = LM.W(W, Y2 + 50, s, 'rag') + `<p class="lm-cap">虛線：請求（P → R）　實線：分配（R → P）　方框裡的點＝實例數　藍：這一步　淡：已跑完${f.dl && f.dl.size ? '　紅：死結' : ''}</p>`;
+  },
+});
+
+/* ============ 堆疊 vs 佇列：同一串操作，拿出來的不一樣（地基：f-list） ============ */
+Labs.reg({
+  id: 'sq', title: '堆疊和佇列：誰先出來', subject: 'ds', lessons: [],
+  desc: '同一串「放、拿」：堆疊從頂端拿（後進先出），佇列從前面拿（先進先出）',
+  form: [{ id: 'ops', label: '操作（數字＝放進去，x＝拿一個）', value: '1 2 3 x 4 x x', wide: true }],
+  presets: [{ name: '放三個拿三個', v: { ops: '1 2 3 x x x' } }, { name: '邊放邊拿', v: { ops: '1 2 3 x 4 x x' } }, { name: '拿到空', v: { ops: '5 x x' } }],
+  build(v) {
+    const ops = String(v.ops).trim().split(/[\s,，]+/).filter(Boolean); if (!ops.length || ops.length > 12) throw new Error('操作 1 到 12 個');
+    const S = [], Q = [], outS = [], outQ = [], F = [];
+    const snap = (note, ex = {}) => F.push(Object.assign({ S: S.slice(), Q: Q.slice(), outS: outS.slice(), outQ: outQ.slice(), note }, ex));
+    snap('左邊是堆疊（從上面放、從上面拿），右邊是佇列（從後面排、從前面走）。');
+    for (const o of ops) {
+      if (/^x$/i.test(o)) {
+        if (!S.length) { snap('兩個都空了，拿不出東西。', { bad: true }); continue; }
+        const a = S.pop(), b = Q.shift(); outS.push(a); outQ.push(b);
+        snap(`拿一個：堆疊拿走最上面的 ${a}（最後放的），佇列拿走最前面的 ${b}（最早來的）。`, { got: [a, b] });
+      } else {
+        if (!/^-?\d+$/.test(o)) throw new Error('看不懂：' + o + '（數字或 x）');
+        S.push(o); Q.push(o); snap(`放 ${o}：堆疊疊在最上面，佇列排到最後面。`, { put: o });
+      }
+    }
+    snap(`拿出來的順序：堆疊 ${outS.join('、') || '（沒有）'}；佇列 ${outQ.join('、') || '（沒有）'}。`, { end: true });
+    return F;
+  },
+  render(f, st) {
+    const col = (lab, arr, top, side) => {
+      const w = 46, h = 34, n = Math.max(arr.length, 1); let s = '';
+      if (side === 's') { const cap = Math.max(5, arr.length); arr.forEach((x, i) => { const y = 10 + (cap - 1 - i) * (h + 4); s += `<g class="lm-cell ${i === arr.length - 1 && f.put ? 'on' : ''}"><rect x="40" y="${y}" width="${w}" height="${h}" rx="5"/><text class="v" x="${40 + w / 2}" y="${y + 23}" style="font-size:16px">${x}</text></g>`; }); const B = cap * (h + 4) + 8; s += LM.line(34, 10, 34, B, '') + LM.line(92, 10, 92, B, '') + LM.line(34, B, 92, B, '') + LM.text(63, B + 20, '堆疊（上面進出）', 'am'); return LM.W(130, B + 28, s); }
+      arr.forEach((x, i) => { const X = 10 + i * (w + 4); s += `<g class="lm-cell ${i === arr.length - 1 && f.put ? 'on' : ''}"><rect x="${X}" y="40" width="${w}" height="${h}" rx="5"/><text class="v" x="${X + w / 2}" y="63" style="font-size:16px">${x}</text></g>`; });
+      s += LM.text(10, 26, '← 前面（從這裡走）', 'am', 'start') + LM.text(10, 98, '後面排進來 →', 'am', 'start');
+      return LM.W(Math.max(10 + n * (w + 4) + 10, 200), 108, s);
+    };
+    const out = (lab, arr, last) => `<div class="lf-row"><span class="lf-lab">${lab}拿出</span><span class="lf-stk">${arr.map((x, i) => `<span class="lm-bit${i === arr.length - 1 && f.got ? ' on mid' : ''}">${x}</span>`).join('') || '<span class="muted small">—</span>'}</span></div>`;
+    st.innerHTML = `<div class="lf-row" style="justify-content:center;align-items:flex-end;gap:24px">${col('堆疊', f.S, 0, 's')}${col('佇列', f.Q, 0, 'q')}</div>` + out('堆疊', f.outS) + out('佇列', f.outQ) + `<p class="lm-cap">藍：剛放進去的　綠：剛拿出來的${f.bad ? '　<b class="bad-t">空了</b>' : ''}</p>`;
   },
 });
