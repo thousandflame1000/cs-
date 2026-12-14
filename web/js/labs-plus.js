@@ -1863,3 +1863,147 @@ Labs.reg({
     st.innerHTML = LM.W(W, 146, s) + `<p class="lm-cap">灰：送位址　橘：DRAM 存取（交錯時 ${f.w} 個 bank 疊在一起＝同時做）　白框：傳一個字　右邊：總週期</p>`;
   },
 });
+
+/* ============ DFS 的應用：強連通元件（Kosaraju）、關節點與橋（資結：ds-graph#5、#6） ============
+   kos：第一次 DFS 記 d/f，邊全部反過來，照 f 由大到小再 DFS；同一棵樹同一色（分類色，只代表分組）。
+   low：無向圖 DFS，點下面寫 d/low；虛線＝後向邊；關節點和橋標紅（拿掉就斷，和課文的圖一致）。 */
+const SC = {
+  R: 16,
+  parse(s, dir) {
+    const V = [], E = [], seen = new Set(), tok = String(s).trim().split(/[\s,，、]+/).filter(Boolean);
+    if (!tok.length) throw new Error('請輸入邊');
+    for (const t of tok) {
+      const m = t.match(dir ? /^([^>→\-–]+)(?:>|→)([^>→\-–]+)$/ : /^([^>→\-–]+)(?:-|–)([^>→\-–]+)$/);
+      if (!m) throw new Error(`看不懂「${t}」：${dir ? '有向邊寫成 a>b' : '無向邊寫成 a-b'}`);
+      const u = m[1], v = m[2]; if (u === v) throw new Error('不要自己連自己');
+      for (const x of [u, v]) if (!V.includes(x)) V.push(x);
+      const key = dir ? u + '>' + v : [u, v].sort().join('-'); if (seen.has(key)) continue; seen.add(key);
+      E.push([V.indexOf(u), V.indexOf(v)]);
+    }
+    if (V.length > 9) throw new Error('最多 9 個點');
+    const n = V.length, A = V.map(() => []), U = V.map(() => []);
+    E.forEach(([u, v], i) => { A[u].push({ v, i }); if (!dir) A[v].push({ v: u, i }); U[u].push(v); U[v].push(u); });
+    A.forEach(a => a.sort((x, y) => x.v - y.v));
+    // 版面：不管方向，從第一個點 BFS 分層，一層一行；邊只會連到同一行或隔壁行，不會穿過別的點
+    const lay = Array(n).fill(-1), cols = [];
+    for (let s = 0; s < n; s++) if (lay[s] < 0) {
+      lay[s] = cols.length; const q = [s];
+      while (q.length) { const u = q.shift(); (cols[lay[u]] = cols[lay[u]] || []).push(u); for (const w of U[u].slice().sort((a, b) => a - b)) if (lay[w] < 0) { lay[w] = lay[u] + 1; q.push(w); } }
+    }
+    const mr = Math.max(...cols.map(c => c.length)), sx = cols.length > 1 ? Math.min(84, 282 / (cols.length - 1)) : 0, sy = 66, P = [];
+    cols.forEach((c, ci) => c.forEach((u, r) => { P[u] = [30 + ci * sx, 30 + (r + (mr - c.length) / 2) * sy]; }));
+    const row = u => cols[lay[u]].indexOf(u);
+    return { dir, V, E, A, n, P, W: 60 + (cols.length - 1) * sx, H: 62 + (mr - 1) * sy, bend: i => { const [u, v] = E[i]; return dir && E.some(([a, b]) => a === v && b === u) ? 13 : lay[u] === lay[v] && Math.abs(row(u) - row(v)) > 1 ? 30 : 0; } };
+  },
+  mk: () => '<defs>' + ['b', 'tr', 'on', 'fd', 'bad', 'c1', 'c2', 'c3', 'c4', 'c5'].map(k => `<marker id="sc-${k}" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0L10 5L0 10z" class="sc-m ${k[0] === 'c' ? 'cl-' + k[1] : k}"/></marker>`).join('') + '</defs>',
+  edge(G, i, rev, cls) {
+    const R = SC.R, f = x => x.toFixed(1); let [u, v] = G.E[i]; if (rev) [u, v] = [v, u];
+    const [x1, y1] = G.P[u], [x2, y2] = G.P[v], L = Math.hypot(x2 - x1, y2 - y1) || 1, ux = (x2 - x1) / L, uy = (y2 - y1) / L, b = G.bend(i) * (rev ? -1 : 1);
+    const mx = (x1 + x2) / 2 - uy * b, my = (y1 + y2) / 2 + ux * b, a1 = Math.atan2(my - y1, mx - x1), a2 = Math.atan2(my - y2, mx - x2), gap = G.dir ? R + 2 : R;
+    const k = /\bon\b/.test(cls) ? 'on' : /\bbad\b/.test(cls) ? 'bad' : /\bfd\b/.test(cls) ? 'fd' : (cls.match(/\bcl-(\d)/) || [])[1] ? 'c' + cls.match(/\bcl-(\d)/)[1] : /\btr\b/.test(cls) ? 'tr' : 'b';
+    return `<path class="sc-e ${cls}" d="M${f(x1 + R * Math.cos(a1))},${f(y1 + R * Math.sin(a1))} Q${f(mx)},${f(my)} ${f(x2 + gap * Math.cos(a2))},${f(y2 + gap * Math.sin(a2))}"${G.dir ? ` marker-end="url(#sc-${k})"` : ''}/>`;
+  },
+  node(G, u, cls, lab, top) {
+    const [x, y] = G.P[u];
+    return `<circle class="sc-n ${cls}" cx="${x}" cy="${y}" r="${SC.R}"/>` + LM.text(x, y + 5, G.V[u], 'sc-t') + (lab ? LM.text(x, y + SC.R + 14, lab, 'sc-l') : '') + (top ? LM.text(x, y - SC.R - 6, top, 'sc-l') : '');
+  },
+  grp: (G, comp, k) => '{' + G.V.filter((_, u) => comp[u] === k).join(', ') + '}',
+  kos(G) {
+    const { n, V, A, E } = G, d = Array(n).fill(0), f = Array(n).fill(0), st = Array(n).fill(0), tree = new Set(), fin = [], F = [];
+    let t = 0;
+    const snap = (note, o = {}) => F.push(Object.assign({ mode: 'kos', G, ph: 1, d: d.slice(), f: f.slice(), st: st.slice(), tree: new Set(tree), fin: fin.slice(), note }, o));
+    snap(`第一次 DFS，在原圖上走：起點和鄰居都照 ${V.join('、')} 的順序。每個點記兩個時間：d＝第一次走到，f＝能走的都走完、退回去的時候。`);
+    const go = (u, from) => {
+      d[u] = ++t; st[u] = 1;
+      snap((from == null ? (t > 1 ? `還有沒走過的點，從 ${V[u]} 重新出發` : `從 ${V[u]} 出發`) : `${V[from]} → ${V[u]}`) + `，d = ${t}。`, { cur: u, st: st.slice() });
+      for (const { v, i } of A[u]) if (!st[v]) { tree.add(i); go(v, u); }
+      f[u] = ++t; st[u] = 2; fin.push(u);
+      snap(`${V[u]} ${A[u].length ? '的鄰居都走過了' : '沒有往外的邊'} → 退回去，f = ${t}。`, { cur: u });
+    };
+    for (let s = 0; s < n; s++) if (!st[s]) go(s, null);
+    const ord = fin.slice().reverse(), comp = Array(n).fill(0); let k = 0;
+    snap(`第一次 DFS 結束。現在把每條邊反過來（Gᵀ），照 f 由大到小（${ord.map(u => V[u]).join(' ')}）輪流當起點，再走一次。`, { ph: 2, ord, comp: comp.slice() });
+    for (const s of ord) if (!comp[s]) {
+      k++; const got = [], blk = [];
+      const go2 = u => { comp[u] = k; got.push(u); E.forEach(([a, b], i) => { if (b !== u) return; if (!comp[a]) go2(a); else if (comp[a] !== k) blk.push(i); }); };
+      go2(s);
+      const out = E.filter(([a, b]) => comp[a] === k && !comp[b]).map(([a, b]) => V[a] + '→' + V[b]);
+      snap(`在 Gᵀ 上從 ${V[s]} 出發（還沒分組的點裡 f 最大，f = ${f[s]}），走得到 ${SC.grp(G, comp, k)} → 第 ${k} 個 SCC。`
+        + (blk.length ? `反過來的 ${blk.map(i => V[E[i][1]] + '→' + V[E[i][0]]).join('、')} 通往已經分好的組，不走。` : '')
+        + (out.length ? `原本往外的 ${out.join('、')} 反過來變成指進來，所以走不出去。` : ''), { ph: 3, ord, comp: comp.slice(), cur: s, blk });
+    }
+    const ce = [...new Set(E.filter(([a, b]) => comp[a] !== comp[b]).map(([a, b]) => comp[a] + '>' + comp[b]))].map(x => x.split('>').map(Number));
+    snap(`共 ${k} 個 SCC：${[...Array(k)].map((_, j) => SC.grp(G, comp, j + 1)).join('、')}。每組縮成一點：` + (ce.length ? ce.map(([a, b]) => SC.grp(G, comp, a) + ' → ' + SC.grp(G, comp, b)).join('，') + '，沒有環，是 DAG。' : '組和組之間沒有邊。'), { ph: 4, ord, comp: comp.slice(), end: true });
+    return F;
+  },
+  low(G) {
+    const { n, V, A } = G, d = Array(n).fill(0), lo = Array(n).fill(0), par = Array(n).fill(-1), tree = new Set(), back = new Set(), art = new Set(), br = new Set(), roots = [], F = [];
+    let t = 0;
+    const snap = (note, o = {}) => F.push(Object.assign({ mode: 'low', G, d: d.slice(), lo: lo.slice(), tree: new Set(tree), back: new Set(back), art: new Set(art), br: new Set(br), roots: roots.slice(), note }, o));
+    snap(`從 ${V[0]} 開始 DFS，鄰居照 ${V.join('、')} 的順序。點下面寫 d/low：d＝第幾個走到；low＝這個點和它整棵子樹，繞一條後向邊最高能回到的 d。`);
+    const go = (u, rt) => {
+      d[u] = lo[u] = ++t;
+      snap(`走到 ${V[u]}：d = low = ${t}。`, { cur: u });
+      let kids = 0;
+      for (const { v, i } of A[u]) {
+        if (!d[v]) {
+          tree.add(i); par[v] = u; kids++; go(v, rt);
+          const old = lo[u]; lo[u] = Math.min(lo[u], lo[v]);
+          const pt = [];
+          if (u === rt) pt.push(`回到根 ${V[u]}：根不比 low，最後看它有幾個孩子`);
+          else if (lo[v] >= d[u]) { art.add(u); pt.push(`回到 ${V[u]}：low[${V[v]}] = ${lo[v]} ≥ d[${V[u]}] = ${d[u]}，${V[v]} 那棵子樹爬不過 ${V[u]} → ${V[u]} 是關節點`); }
+          else pt.push(`回到 ${V[u]}：low[${V[v]}] = ${lo[v]} < d[${V[u]}] = ${d[u]}，${V[v]} 那棵子樹能繞過 ${V[u]} 爬上去`);
+          if (lo[v] > d[u]) { br.add(i); pt.push(`low[${V[v]}] = ${lo[v]} > ${d[u]}，連 ${V[u]} 都回不到 → ${V[u]}–${V[v]} 是橋`); }
+          if (lo[u] < old) pt.push(`low[${V[u]}] 跟著變成 ${lo[u]}`);
+          const m = pt.join('；');
+          snap(m + '。', { cur: u, hl: i });
+        } else if (v !== par[u] && d[v] < d[u]) {
+          back.add(i); const old = lo[u]; lo[u] = Math.min(lo[u], d[v]);
+          snap(`${V[u]}–${V[v]}：${V[v]} 已經走過，是祖先 → 後向邊（虛線）。low[${V[u]}] = min(${old}, d[${V[v]}] = ${d[v]}) = ${lo[u]}。`, { cur: u, hl: i });
+        }
+      }
+      return kids;
+    };
+    for (let s = 0; s < n; s++) if (!d[s]) {
+      roots.push(s); const kids = go(s, s);
+      if (kids >= 2) art.add(s);
+      snap(`根 ${V[s]} 有 ${kids} 個孩子 → ` + (kids >= 2 ? '是關節點：拿掉它，孩子們之間沒有別的路（不然 DFS 會從第一個孩子就走過去，不會變成兩個孩子）。' : '不是關節點：只有一個孩子，拿掉根，剩下的還連在一起。'), { cur: s });
+    }
+    const es = [...br].sort((a, b) => Math.max(...G.E[a].map(x => d[x])) - Math.max(...G.E[b].map(x => d[x]))).map(i => V[G.E[i][0]] + '–' + V[G.E[i][1]]);
+    snap(`關節點：${art.size ? [...art].sort((a, b) => d[a] - d[b]).map(u => V[u]).join('、') : '沒有'}；橋：${es.length ? es.join('、') : '沒有'}。` + (br.size === G.E.length ? '整張圖是樹，每條邊都是橋。' : back.size ? '在環上的邊都不是橋。' : ''), { end: true });
+    return F;
+  },
+};
+Labs.reg({
+  id: 'scc', title: 'DFS 的應用：強連通元件、關節點與橋', subject: 'ds', lessons: ['ds-graph'],
+  desc: 'Kosaraju：DFS 記完成時間，邊全部反過來，照 f 由大到小再 DFS，每棵樹是一個 SCC。low 值：子樹繞一條後向邊最高回到哪，和 d 比，就知道拿掉哪個點、哪條邊會斷',
+  form: [{ id: 'mode', label: '找什麼', type: 'select', value: 'kos', options: [['kos', '強連通元件（Kosaraju，有向圖）'], ['low', '關節點和橋（low 值，無向圖）']] },
+    { id: 'e', label: '邊（有向 a>b、無向 a-b，空白隔開）', value: 'a>b b>c c>a b>d d>e e>d', wide: true }],
+  presets: [{ name: '上圖：{a, b, c} 和 {d, e}', v: { mode: 'kos', e: 'a>b b>c c>a b>d d>e e>d' } }, { name: '剛剛的選擇：1→2→3→1、3→4', v: { mode: 'kos', e: '1>2 2>3 3>1 3>4' } },
+    { name: '第一次從下游開始也一樣', v: { mode: 'kos', e: 'd>e e>d a>b b>c c>a b>d' } }, { name: 'SCC 例題', v: { mode: 'kos', e: '1>2 2>3 3>1 2>4 4>5 5>4' } },
+    { name: '關節點：上圖', v: { mode: 'low', e: '1-2 2-3 3-1 2-4 4-5' } }, { name: '剛剛的寫題（對答案）', v: { mode: 'low', e: '1-2 2-3 3-1 3-4' } },
+    { name: '根有兩個孩子：領結', v: { mode: 'low', e: '1-2 2-3 3-1 1-4 4-5 5-1' } }, { name: '關節點例題：一條路徑', v: { mode: 'low', e: '1-2 2-3 3-4' } }],
+  build(v) { const G = SC.parse(v.e, v.mode === 'kos'); return v.mode === 'kos' ? SC.kos(G) : SC.low(G); },
+  render(f, st) {
+    const G = f.G; let s = SC.mk();
+    if (f.mode === 'kos') {
+      const rev = f.ph === 2 || f.ph === 3, cc = u => f.comp && f.comp[u] ? ' cl-' + ((f.comp[u] - 1) % 5 + 1) : '';
+      G.E.forEach(([a, b], i) => {
+        let c = '';
+        if (f.ph === 1) c = f.tree.has(i) ? 'tr' : '';
+        else if (f.blk && f.blk.includes(i)) c = 'fd';
+        else if (f.comp[a] && f.comp[a] === f.comp[b]) c = 'tr' + cc(a);
+        else if (f.ph === 4) c = 'tr';
+        s += SC.edge(G, i, rev, c);
+      });
+      G.V.forEach((_, u) => { const c = (f.ph === 1 ? (f.st[u] === 1 ? 'stk' : f.st[u] === 2 ? 'vis' : '') : cc(u)) + (u === f.cur ? ' cur' : ''); s += SC.node(G, u, c, f.d[u] ? `${f.d[u]}/${f.f[u] || ''}` : ''); });
+      const L = f.ph === 1 ? f.fin.slice() : f.ord, chips = L.map(u => `<span class="wp-c sc-c${f.ph > 1 ? cc(u) : ''}${u === f.cur ? ' on' : ''}"><b>${G.V[u]}</b> ${f.f[u]}</span>`).join('');
+      st.innerHTML = LM.W(G.W, G.H, s) + `<div class="sc-row"><span class="wp-h">${f.ph === 1 ? '完成順序' : '起點順序（f 大到小）'}</span>${chips || '<span class="muted small">還沒有點完成</span>'}</div>`
+        + `<p class="lm-cap">${f.ph === 1 ? '點下面：d/f　藍粗框：現在這個點　藍虛框：還沒退回（在遞迴堆疊上）　粗線：DFS 樹邊' : (rev ? '箭頭全部反過來了（Gᵀ）　' : '箭頭是原圖方向　') + '同色＝同一個 SCC　' + (f.ph === 3 ? '淡虛線：通往已經分好的組，不走' : '黑粗線：組和組之間的邊')}</p>`;
+      return;
+    }
+    G.E.forEach((_, i) => s += SC.edge(G, i, false, (f.br.has(i) ? 'tr bad' : f.tree.has(i) ? 'tr' : f.back.has(i) ? 'bk' : '') + (i === f.hl ? ' on' : '')));
+    G.V.forEach((_, u) => s += SC.node(G, u, (f.art.has(u) ? 'bad' : f.d[u] ? 'vis' : '') + (u === f.cur ? ' cur' : ''), f.d[u] ? `${f.d[u]}/${f.lo[u]}` : '', f.roots.includes(u) ? '根' : ''));
+    st.innerHTML = LM.W(G.W, G.H + 14, `<g transform="translate(0,14)">${s}</g>`) + `<p class="lm-cap">點下面：d/low　粗線：DFS 樹邊　虛線：後向邊　藍：這一步　紅：關節點、橋（拿掉就斷）</p>`;
+  },
+});
