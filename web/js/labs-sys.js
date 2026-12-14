@@ -359,12 +359,13 @@ Labs.reg({
 
 Labs.reg({
   id: 'lintrans', title: '2×2 線性變換與特徵向量', subject: 'la', lessons: ['la-eigen', 'la-det'], desc: '看網格被矩陣拉伸、旋轉、剪切；特徵向量方向不變，面積倍率＝|det|',
-  custom(box) {
+  custom(box, P = {}) {
     box.innerHTML = `<div class="lab-form"><div class="lf"><label for="lt-a">矩陣 A（a b / c d）</label><input id="lt-a" value="2 1 1 2" size="14"></div>
       <div class="lf"><label for="lt-t">變換進度</label><input id="lt-t" type="range" min="0" max="100" value="100"></div><div class="lf"><button class="btn primary" id="lt-play" type="button">播放</button></div></div>
       <div class="lab-presets">範例：${[['對稱 2 1 1 2', '2 1 1 2'], ['剪切', '1 1 0 1'], ['旋轉 90°', '0 -1 1 0'], ['投影', '1 0 0 0'], ['重根不可對角化', '2 1 0 2'], ['反射', '0 1 1 0']].map(([n, v]) => `<button class="btn sm" data-v="${v}" type="button">${n}</button>`).join('')}</div>
       <div class="lab-note" id="lt-note"></div><div class="lab-stage"><canvas id="lt-c" width="520" height="520" style="max-width:100%"></canvas></div>`;
     const cv = $('#lt-c', box), ctx = cv.getContext('2d'); const inp = $('#lt-a', box), sl = $('#lt-t', box);
+    if (P.m) inp.value = decodeURIComponent(P.m).replace(/_/g, ' ');   // 知識點頁可以指定矩陣：@玩 lintrans m=2_1_1_2
     const css = k => getComputedStyle(document.body).getPropertyValue(k).trim() || '#888';
     const draw = () => {
       const v = inp.value.split(/[\s,]+/).map(Number); if (v.length < 4 || v.some(isNaN)) return;

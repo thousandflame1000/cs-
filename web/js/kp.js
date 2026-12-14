@@ -82,7 +82,7 @@ const KP = (() => {
   const QOF = {}, DIFF = {};   // 載入時 S.st 還沒好，不能碰 QBANK：直接用 DATA.quiz
   for (const q of DATA.quiz || []) { DIFF[q.id] = q.diff || 2; if (q.kp && N[q.kp]) (QOF[q.kp] = QOF[q.kp] || []).push(q.id); }
   for (const k in QOF) QOF[k].sort((x, y) => DIFF[x] - DIFF[y] || (x < y ? -1 : 1));
-  const INTER = { mc: 1, fill: 1, write: 1, order: 1, lab: 1 };
+  const INTER = { mc: 1, fill: 1, write: 1, order: 1 };   // @玩（實驗室）不擋路：玩不玩都能按「繼續」
   const STAGES = [{ k: 'teach', t: '教' }, { k: 'ex', t: '例' }, { k: 'prac', t: '練' }];
   const SHORT = { ds: '資結', al: '演算法', co: '計組', os: 'OS', dm: '離散', la: '線代', en: '英文' };
 
@@ -369,7 +369,10 @@ const KP = (() => {
         if (sg === 'prac' || sg === 'done') out.push(this.pracHtml());
         if (sg === 'done') out.push(this.doneHtml());
       }
+      const keepLabs = {};   // 已經掛好的實驗室整塊搬到新畫面，玩到一半的狀態不會因為按「繼續」被重來
+      $$('#kpStream .kp-lab-host').forEach(h => { if (h.firstElementChild) keepLabs[h.dataset.key] = h.firstElementChild; });
       $('#kpStream').innerHTML = out.join('');
+      this.mountLabs(keepLabs);
       if (this._hit) { const b = $(this._hit.sel, $('#kpStream')); if (b) b.classList.add(this._hit.ok ? 'kp-hit-ok' : 'kp-hit-bad'); this._hit = null; }   // I14
       this.wireStream();
       KPV.wire($('#kpStream'));
@@ -377,6 +380,25 @@ const KP = (() => {
       this.sync();
       this._until = performance.now() + 3000; this._userMoved = false;
       this.reveal();
+    },
+    /* 玩一玩：收起來的（在「前面」裡）等打開才掛；掛的時候表單收進「換數字」，捲到畫面裡自動播一次 */
+    mountLabs(keep) {
+      const k = this.k;
+      $$('#kpStream .kp-lab-host').forEach(h => {
+        if (keep[h.dataset.key]) { h.appendChild(keep[h.dataset.key]); return; }
+        const go = () => {
+          if (h.firstElementChild) return;
+          Labs.mountFolded(h.dataset.lab, h, h.dataset.p || '', true, true);
+          h.addEventListener('pointerdown', () => {
+            const L = S.day(); L.labs = L.labs || []; if (!L.labs.includes(h.dataset.lab)) L.labs.push(h.dataset.lab);
+            if (!h._logged) { h._logged = 1; log(k, 'lab', null, { id: h.dataset.lab }); }
+            S.save();
+          });
+        };
+        const d = h.closest('details');
+        if (d && !d.open) d.addEventListener('toggle', function once() { if (d.open) { d.removeEventListener('toggle', once); go(); } });
+        else go();
+      });
     },
     pastHtml(parts, kinds, label) {
       const q = kinds.filter(x => x && INTER[x.t]).length, r = kinds.length - q;
@@ -387,6 +409,7 @@ const KP = (() => {
       const k = this.k, s = st(k), r = s.res[idx];
       if (x.t === 'md') return `<div class="kp-blk kp-read${last ? ' kp-active' : ''}"><div class="prose">${md(x.text)}</div></div>`;
       if (x.t === 'video') return `<div class="kp-blk kp-vid${last ? ' kp-active' : ''}">${KPV.html(x.clip, x.a, x.b) || '<p class="muted small">（影片檔不在這台電腦上）</p>'}</div>`;
+      if (x.t === 'lab') return typeof Labs !== 'undefined' && Labs.get(x.id) ? `<div class="kp-blk kp-lab${last ? ' kp-active' : ''}" data-idx="${idx}"><div class="kp-q-tag">${ICON('target')}玩一玩</div>${x.task ? `<p class="kp-lab-task">${mdLine(x.task)}</p>` : ''}<div class="kp-lab-host" data-lab="${esc(x.id)}" data-p="${esc(x.p || '')}" data-key="${esc(k + '|' + idx)}"></div></div>` : '';
       if (INTER[x.t]) return interHtml(k, x, idx, r, last && !(r && r.done && (x.t !== 'write' || r.self)), this.ui);
       return '';
     },

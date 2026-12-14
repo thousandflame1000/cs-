@@ -74,10 +74,21 @@ def main():
         if lack:
             V['H6'].append(f'{k} 缺：{"、".join(lack)}')
     info['H6_缺項統計'] = dict(miss)
+    # @玩 引用的實驗室要真的存在（web/js/labs*.js 裡的 id）
+    labids = set()
+    for fn in os.listdir(cu.C('web', 'js')):
+        if fn.startswith('labs') and fn.endswith('.js'):
+            labids |= set(re.findall(r"^\s*id: '([\w-]+)', title:", io.open(cu.C('web', 'js', fn), encoding='utf-8').read(), flags=re.M))
+    for k in pi:
+        for x in ((G['kp'].get(k) or {}).get('items') or []):
+            if x['t'] == 'lab' and x['id'] not in labids:
+                V['H6'].append(f'{k}：@玩 {x["id"]} 這個實驗室不存在')
+    info['@玩_實驗室數'] = len(labids)
+    info['@玩_放進知識點'] = sum(1 for k in pi for x in ((G['kp'].get(k) or {}).get('items') or []) if x['t'] == 'lab')
 
     # H7 互動密度：顯示給學生的教學序列，任兩個互動間純閱讀 ≤250 字、影片 ≤90 秒
     V['H7'] = []
-    INTER = {'mc', 'fill', 'write', 'order', 'lab'}
+    INTER = {'mc', 'fill', 'write', 'order'}   # @玩（實驗室）不擋路、不算互動：讀幾個字照算，它本身算 0 字
     for k in pi:
         kp = G['kp'].get(k)
         if kp:
@@ -104,7 +115,7 @@ def main():
     # I1–I4 互動規格（課程規格「互動規格」）：手、筆、題目一起動
     for r in ('I1', 'I2', 'I3', 'I4'):
         V[r] = []
-    HAND, PEN = {'mc', 'fill', 'order', 'lab'}, {'write'}
+    HAND, PEN = {'mc', 'fill', 'order'}, {'write'}
     for k in pi:
         kp = G['kp'].get(k)
         seq = kp['items'] if kp else ([{'t': 'md', 'text': nodes[k]['text']}] if nodes[k]['text'] else [])
@@ -174,13 +185,18 @@ def main():
 
     # H16 影片不超前
     V['H16'] = []
+    nocap = not VID   # 影片工程（字幕）不在這台電腦（git 裡沒有影片）：只檢查對應關係，字幕內容沒辦法檢查
+    if nocap:
+        info['H16_字幕'] = '影片/工程/NN-*/film/timing.js 不在這台電腦：字幕內容沒檢查（只檢查影片 id 與時間段）'
     for clip, ref in G['vmap'].items():
         k, a, b = cu.vref(ref)
         if k not in nodes:
             V['H16'].append(f'{clip} 對應的 {k} 不存在'); continue
         cap = VID.get(clip)
         if not cap:
-            V['H16'].append(f'{clip} 找不到字幕檔'); continue
+            if not nocap:
+                V['H16'].append(f'{clip} 找不到字幕檔')
+            continue
         al = anc[k] | {k}
         b = b if b is not None else cap['dur']
         if b - a > 90:
@@ -194,7 +210,11 @@ def main():
             if x['t'] == 'video':
                 cap = VID.get(x['clip'])
                 if not cap:
-                    V['H16'].append(f'{k} 嵌的影片 {x["clip"]} 不存在'); continue
+                    if not nocap or x['clip'] not in G['vmap']:
+                        V['H16'].append(f'{k} 嵌的影片 {x["clip"]} 不存在')
+                    elif x['b'] is not None and x['b'] <= x['a']:
+                        V['H16'].append(f'{k} 嵌的 {x["clip"]} 時間段 {x["a"]}-{x["b"]} 不對')
+                    continue
                 b = x['b'] if x['b'] is not None else cap['dur']
                 txt = '\n'.join(t for s, e, t in cap['lines'] if e > x['a'] and s < b)
                 al = anc[k] | {k}

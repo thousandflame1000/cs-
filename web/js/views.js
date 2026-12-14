@@ -529,12 +529,9 @@ function mountPlay(id) {
   let cur = null;
   const mark = () => { const L = S.day(); if (cur && !L.labs.includes(cur)) { L.labs.push(cur); S.save(); const st = $('.route-st[data-to="#play"]'); if (st) { st.classList.add('done'); $('.route-ic', st).textContent = '✓'; } } };
   const show = lid => {
-    cur = lid; host.innerHTML = ''; Labs.mount(lid, host, ''); $$('.play-tabs .chip').forEach(b => b.classList.toggle('on', b.dataset.lab === lid));
-    // 先看動畫，輸入表單收進「換數字」；一進來就自動播
-    const box = $('.lab', host), form = box && $('.lab-form', box); if (!form) return;
-    const d = document.createElement('details'); d.className = 'lab-edit'; d.innerHTML = '<summary>' + ICON('pen') + ' 換數字</summary>'; d.appendChild(form);
-    ['.lab-stage', '.lab-note', '.lab-ctrl', '.lab-presets'].forEach(q => { const el = $(q, box); if (el) box.appendChild(el); }); box.appendChild(d);
-    const pb = $('.lab-ctrl [data-a="play"]', box); if (pb) setTimeout(() => pb.click(), 400);
+    cur = lid; host.innerHTML = ''; $$('.play-tabs .chip').forEach(b => b.classList.toggle('on', b.dataset.lab === lid));
+    Labs.mountFolded(lid, host, '', false);   // 先看動畫，輸入表單收進「換數字」；一進來就自動播
+    const pb = $('.lab-ctrl [data-a="play"]', host); if (pb) setTimeout(() => pb.click(), 400);
   };
   $$('.play-tabs .chip').forEach(b => b.onclick = () => { show(b.dataset.lab); mark(); });
   host.addEventListener('pointerdown', mark);

@@ -2170,3 +2170,15 @@ body.video-big { overflow: hidden; }
 .kp-goal ul { margin: 4px 0 0; padding-left: 1.2em; display: grid; gap: 2px; }
 .kp-goal li { line-height: 1.55; }
 .kp-goal-h { font-size: .8rem; letter-spacing: .08em; color: var(--ink-2); }
+
+/* 知識點頁的「玩一玩」：實驗室直接嵌在講解中間；外框交給 kp-blk，裡面不再套一層框 */
+.kp-lab .kp-q-tag .ic { width: 16px; height: 16px; }
+.kp-lab-task { margin: 2px 0 6px; font-size: 17px; line-height: 1.7; }
+.kp-lab .lab { border: 0; padding: 0; margin: 4px 0 0; background: transparent; }
+.kp-lab .lab-stage svg { max-width: 100%; height: auto; }
+.kp-lab .lab-ctrl .btn.sm { min-height: 44px; padding: 0 14px; font-size: 15px; }
+.kp-lab .lab-note { font-size: 16px; line-height: 1.65; }
+.lab-edit .lab-presets { margin-top: 8px; }
+.kp-lab .lab-presets .btn.sm { min-height: 40px; padding: 0 12px; font-size: 14px; }
+.kp-lab .lab-play, .kp-lab #lt-play { border-color: var(--accent); color: var(--accent); font-weight: 600; background: var(--surface); }
+.kp-lab .lab-play .ic { color: var(--accent); }

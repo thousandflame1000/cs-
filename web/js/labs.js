@@ -14,6 +14,25 @@ const Labs = {
       $('button', el).onclick = () => { el.innerHTML = ''; this.mount(lab.id, el, el.dataset.params || ''); const L = S.day(); if (!L.labs.includes(lab.id)) { L.labs.push(lab.id); S.save(); } };
     });
   },
+  /* 先看動畫：輸入表單收進「換數字」，畫面、說明、播放鍵在上面；auto＝捲到畫面裡就自動播一次 */
+  mountFolded(id, host, params = '', auto = true, quiet = false) {
+    if (!this.get(id)) return null;
+    if (quiet) host.dataset.quiet = '1';   // 知識點頁：整頁只有一個實心主按鈕（H14），實驗室的按鈕改成外框樣式
+    this.mount(id, host, params);
+    if (quiet) $$('.btn.primary', host).forEach(x => x.classList.remove('primary'));
+    const box = $('.lab', host), form = box && !this.get(id).custom && $('.lab-form', box);   // 自訂畫面的實驗室（線性變換）播放鍵在表單裡，不收
+    if (form) {
+      const d = document.createElement('details'); d.className = 'lab-edit'; d.innerHTML = '<summary>' + ICON('pen') + ' 換數字</summary>'; d.appendChild(form);
+      ['.lab-stage', '.lab-note', '.lab-ctrl'].forEach(q => { const el = $(q, box); if (el) box.appendChild(el); }); box.appendChild(d);
+      const pr = $('.lab-presets', box); if (pr) d.appendChild(pr);   // 範例也收進「換數字」：畫面上只留畫面、說明、播放鍵
+    }
+    const pb = box && ($('.lab-ctrl [data-a="play"]', box) || $('#lt-play', box));
+    if (pb && auto) {
+      if ('IntersectionObserver' in window) { const io = new IntersectionObserver(es => { if (es.some(e => e.isIntersecting && e.intersectionRatio >= .5)) { io.disconnect(); setTimeout(() => { if (box.isConnected) pb.click(); }, 400); } }, { threshold: [0, .5] }); io.observe(box); }
+      else setTimeout(() => pb.click(), 400);
+    }
+    return box;
+  },
   mount(id, host, params = '', full = false) {
     const lab = this.get(id);
     const P = Object.fromEntries((params || '').split(/\s+/).filter(Boolean).map(kv => kv.split('=')));
@@ -54,7 +73,8 @@ const Labs = {
 
 function makePlayer(ctrl, note, stage, frames, render) {
   let i = 0, timer = null, speed = 900;
-  ctrl.innerHTML = `<button class="btn sm ic-only" data-a="first" aria-label="第一步" title="第一步">${ICON('first')}</button><button class="btn sm ic-only" data-a="prev" aria-label="上一步" title="上一步">${ICON('prev')}</button><button class="btn sm primary" data-a="play">${ICON('play')} 播放</button><button class="btn sm ic-only" data-a="next" aria-label="下一步" title="下一步">${ICON('next')}</button><button class="btn sm ic-only" data-a="last" aria-label="最後一步" title="最後一步">${ICON('last')}</button>
+  const pc = ctrl.closest('[data-quiet]') ? 'btn sm lab-play' : 'btn sm primary lab-play';
+  ctrl.innerHTML = `<button class="btn sm ic-only" data-a="first" aria-label="第一步" title="第一步">${ICON('first')}</button><button class="btn sm ic-only" data-a="prev" aria-label="上一步" title="上一步">${ICON('prev')}</button><button class="${pc}" data-a="play">${ICON('play')} 播放</button><button class="btn sm ic-only" data-a="next" aria-label="下一步" title="下一步">${ICON('next')}</button><button class="btn sm ic-only" data-a="last" aria-label="最後一步" title="最後一步">${ICON('last')}</button>
     <label class="spd">速度<input type="range" min="150" max="2000" step="50" value="${2150 - speed}" aria-label="速度"></label><span class="stepc"></span>`;
   const show = () => {
     const f = frames[i];
@@ -226,10 +246,10 @@ const HeapSim = {
     snap('空堆積');
     for (const op of ops) {
       if (op.t === 'build') {
-        a.length = 0; a.push(...op.v); snap(`Build-Heap（Floyd）：先照順序放入陣列，再從最後一個內部節點 ${(a.length >> 1) - 1} 往前做下沉`);
-        for (let i = (a.length >> 1) - 1; i >= 0; i--) { snap(`對索引 ${i}（值 ${a[i]}）做 Heapify`, [i]); down(i); }
+        a.length = 0; a.push(...op.v); snap(`Build-Heap（Floyd）：先照順序放入陣列，再從最後一個有孩子的節點（第 ${a.length >> 1} 格）往前，每個都往下沉`);
+        for (let i = (a.length >> 1) - 1; i >= 0; i--) { snap(`第 ${i + 1} 格（值 ${a[i]}）往下沉`, [i]); down(i); }
         snap('Build 完成：總成本 Σ(節點高度) = O(n)');
-      } else if (op.t === 'ins') { a.push(op.v); snap(`插入 ${op.v} 到陣列尾端（索引 ${a.length - 1}）`, [a.length - 1]); up(a.length - 1); snap(`插入 ${op.v} 完成`); }
+      } else if (op.t === 'ins') { a.push(op.v); snap(`插入 ${op.v}：先放在最後一格（第 ${a.length} 格）`, [a.length - 1]); up(a.length - 1); snap(`插入 ${op.v} 完成`); }
       else if (op.t === 'del') {
         if (!a.length) { snap('空了'); continue; }
         const top = a[0]; const last = a.pop();
@@ -253,7 +273,7 @@ Labs.reg({
     { id: 'ops', label: '操作（分號分隔）', value: 'build 9,4,7,1,8,2,6,3,5; ins 0; del; del', wide: true }],
   presets: [{ name: '逐一插入 vs Build', v: { ops: 'ins 9; ins 4; ins 7; ins 1; ins 8; ins 2' } }],
   build: v => HeapSim.run(HeapSim.parse(v.ops), v.kind),
-  render(f, st) { st.innerHTML = svgTree(f.tree, { hl: f.hl }) + svgArray(f.a, { cls: k => f.hli && f.hli.includes(k) ? 'hl' : '' }); },
+  render(f, st) { st.innerHTML = svgTree(f.tree, { hl: f.hl }) + svgArray(f.a, { base: 1, cls: k => f.hli && f.hli.includes(k) ? 'hl' : '' }); },   // 跟課本一樣從 1 開始編號：爸爸 ⌊i/2⌋、孩子 2i、2i+1
 });
 
 /* =================== BST / AVL / RB =================== */
@@ -367,7 +387,7 @@ const HashSim = {
     let total = 0;
     for (const k of keys) {
       const h0 = ((k % m) + m) % m;
-      if (method === 'chain') { chains[h0].push(k); total++; snap(`${k} mod ${m} = ${h0}，接到串列尾端`, [h0]); continue; }
+      if (method === 'chain') { chains[h0].unshift(k); total++; snap(`${k} mod ${m} = ${h0}，插在第 ${h0} 格串列的開頭（CLRS 的做法，O(1)）`, [h0]); continue; }
       const h2 = 1 + (((k % (m - 1)) + (m - 1)) % (m - 1));
       const probes = [];
       let placed = false;

@@ -99,7 +99,10 @@ def parse_kp_body(body):
             continue
         if not infig and st.startswith('@玩'):
             close_cur(); flush_md(); ex = None
-            items.append({'t': 'lab', 'id': st[2:].strip()})
+            # @玩 實驗室id 參數=值 參數=值 | 這一格要你做什麼（一句話）
+            spec, _, task = st[2:].partition('|')
+            ws = spec.split()
+            items.append({'t': 'lab', 'id': ws[0] if ws else '', 'p': ' '.join(ws[1:]), 'task': task.strip()})
             continue
         if ex is not None:
             if not st:
