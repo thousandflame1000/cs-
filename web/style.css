@@ -2195,3 +2195,8 @@ body.video-big { overflow: hidden; }
 .kp-use-go:hover { text-decoration: underline; }
 .kp-use-go .ic { width: 16px; height: 16px; }
 .kp-use-pop { max-width: 760px; }
+
+/* 練習答錯、詳解只有算式時：附上那一節的「先記住」要點框 */
+.expl-rule { margin-top: 12px; }
+.expl-rule-h { font-size: .8rem; letter-spacing: .06em; color: var(--ink-2); margin-bottom: 4px; }
+.expl-rule .callout { margin: 0; }

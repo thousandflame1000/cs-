@@ -1,6 +1,19 @@
 /* 資工所衝刺站 — 練習引擎：章節練習、交錯練習、錯題複習、Agent 出題、隨機題、模擬考 */
 'use strict';
 
+/* 答錯時附上「這題考的那一節」的先記住要點框（跟知識點頁同一個框，認得出是學過的規則）
+   只在：題目出題時就標好知識點（q.kpx）、而且詳解只有算式（扣掉公式不到 20 字）或按了「完全不會」 */
+function ruleHtml(q, always) {
+  if (!q || !q.kpx || typeof KP === 'undefined' || !KP.N[q.kp]) return '';
+  if (!always && String(q.expl || '').replace(/\$[^$]*\$/g, '').replace(/\s/g, '').length >= 20) return '';
+  for (const x of KP.N[q.kp].items || []) {
+    if (x.t !== 'md') continue;
+    const m = x.text.match(/^> ?\[!先記住\][^\n]*\n((?:>.*(?:\n|$))+)/m);
+    if (m) return `<div class="expl-rule"><div class="expl-rule-h">這題考的是「${esc(KP.shortT(q.kp))}」</div>${md('> [!先記住]\n' + m[1].trimEnd())}</div>`;
+  }
+  return '';
+}
+
 function normAns(s) {
   return String(s).trim().toLowerCase()
     .replace(/[０-９]/g, c => String.fromCharCode(c.charCodeAt(0) - 0xFEE0))
@@ -747,6 +760,7 @@ const Practice = {
     fb.innerHTML = `<div class="fb ${ok ? 'good' : 'bad'}"><div class="fb-top"><span class="fb-ic" aria-hidden="true">${ok ? ICON('check') : ICON('close')}</span><b>${ok ? '答對了' : '再想一下'}</b></div><div class="fb-ans"><span>正解：<b>${esc(this.fmtAns(q))}</b></span>${ok ? '' : `<span>你選：${esc(this.fmtResp(q, resp))}</span>`}${this.ntuTag(q, resp)}</div>
       ${!ok && s.conf === 3 ? '<div class="hcw">很確定卻答錯：這題最值得弄懂</div>' : ''}</div>
       <div class="expl-box"><div class="expl-h"><span class="h-ic" aria-hidden="true">${ICON('book')}</span>為什麼</div><div class="prose expl">${md(fmtExpl(q.expl || ''))}</div></div>
+      ${ok ? '' : ruleHtml(q)}
       ${this._padDirty || this._photo ? `<div class="row work-row"><button class="btn ghost sm" id="sendWork" type="button">送 ${agName()} 看我的草稿</button></div>` : ''}<div id="afterFb"></div>`;
     { const sw = $('#sendWork', fb); if (sw) sw.onclick = () => this.sendWork(q, qid, sw); }
     if (!ok) this.causeUI(qid, $('#afterFb'), q, resp, reasoning);
@@ -763,7 +777,7 @@ const Practice = {
     this.persist();
     $('#toPaper, #toKey')?.setAttribute('disabled', '');
     Rescue.flag(q.ch, 'question', q.stem);
-    $('#feedback').innerHTML = `<div class="fb neutral"><b>先看懂</b>${q.type !== 'essay' ? `　正解：${esc(this.fmtAns(q))}` : ''}</div><div class="prose expl">${md(fmtExpl(q.expl || ''))}</div>${nx ? '<p class="muted small">下一題同類型，換你做</p>' : ''}<div id="afterFb"></div>`;
+    $('#feedback').innerHTML = `<div class="fb neutral"><b>先看懂</b>${q.type !== 'essay' ? `　正解：${esc(this.fmtAns(q))}` : ''}</div><div class="prose expl">${md(fmtExpl(q.expl || ''))}</div>${ruleHtml(q, true)}${nx ? '<p class="muted small">下一題同類型，換你做</p>' : ''}<div id="afterFb"></div>`;
     this.nextBtn($('#afterFb'), q, qid, null, ''); const ak = $('#askThis'); if (ak) ak.remove();
   },
   /* 打底的範例題：直接給解答，看懂了再換你做 */

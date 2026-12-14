@@ -443,7 +443,10 @@ def main():
             n['notes'] = secs.get(k, n['notes'])
     qmap = kp['qmap']
     for q in quiz:
-        q['kp'] = qmap.get(q['id'], q.get('kp') or '')
+        x = q.get('kp') or ''
+        q['kp'] = qmap.get(q['id'], x)
+        if x and q['kp'] == x:
+            q['kpx'] = 1      # 出題時就標好的知識點（不是自動猜的）：答錯時可以放心附上那一節的「先記住」
         q['req'] = kp['qreq'].get(q['id'], [])
     found = [dict(id=f['id'], subject=f['subject'], title=f['title'], mins=f.get('mins', 30), summary='', feynman='', recall=[], rubric=[], labs=[], body='', found=True)
              for f in foundations().values()]
