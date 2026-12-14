@@ -2555,3 +2555,17 @@ svg .cp-pt.look { fill: var(--surface); stroke: var(--accent); stroke-width: 2.4
 svg .cp-pt.out { opacity: .3; }
 svg.lm .cp-id { font: 600 11px var(--f-mono); fill: var(--ink); paint-order: stroke; stroke: var(--surface); stroke-width: 3px; }
 svg.lm .cp-id.out { opacity: .35; }
+
+/* vcover 2-近似：藍粗線＝挑到的邊（互不相碰）；虛線圈＝最佳解 */
+svg.lm .lm-ln.vc-pick { stroke: var(--accent); stroke-width: 4; opacity: 1; }
+svg.lm .vc-opt { fill: none; stroke: var(--ink-2); stroke-width: 1.6; stroke-dasharray: 4 3; }
+
+/* shuffle：虛線＝平均；綠柱＝剛好等於平均（均勻） */
+svg.lm .sh-avg { stroke: var(--ink-2); stroke-width: 1.2; stroke-dasharray: 5 4; }
+svg.lm .sh-bar { fill: color-mix(in srgb, var(--ink-2) 45%, var(--surface)); }
+svg.lm .sh-bar.ok { fill: color-mix(in srgb, var(--good) 55%, var(--surface)); }
+svg.lm .sh-n { font: 600 11px var(--f-mono); fill: var(--ink); text-anchor: middle; paint-order: stroke; stroke: var(--surface); stroke-width: 4px; stroke-linejoin: round; }
+svg.lm .sh-p { font: 11px var(--f-mono); fill: var(--ink-2); text-anchor: middle; }
+
+/* ratio：大數字的表，格子窄一點，手機上四欄放得下 */
+.rt-tbl .lab-tbl th, .rt-tbl .lab-tbl td { padding: 6px 5px; font-size: 12.5px; white-space: nowrap; }

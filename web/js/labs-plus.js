@@ -3292,3 +3292,127 @@ Labs.reg({
     st.innerHTML = LM.W(W, H, b, 'cp') + `<p class="lm-cap">${f.del != null ? `灰底：帶子（中線左右 δ = ${CP.f(f.del)}）　` : ''}${f.box ? '虛線框：δ × 2δ，8 小格　藍：這一步在比的　' : ''}綠：目前最近的一對${f.tag ? `　<b>${f.tag}</b>` : ''}</p>`;
   },
 });
+
+/* ============ 洗牌（演算法：al-prob#2）：Fisher–Yates 每種排列剛好一次；跟 RANDOM(1, n) 換就不平均 ============ */
+const SH = {
+  run(n, ch, bad) { const A = Array.from({ length: n }, (_, i) => i + 1), st = []; for (let i = 0; i < n; i++) { const j = ch[i]; st.push({ i, j, before: A.slice() }); [A[i], A[j]] = [A[j], A[i]]; } return { A, st }; },
+  all(n, bad) { /* 把每一種擲法都跑一次 */
+    const cnt = new Map(), ch = Array(n).fill(0); let tot = 0;
+    const go = i => { if (i === n) { const k = SH.run(n, ch, bad).A.join(''); cnt.set(k, (cnt.get(k) || 0) + 1); tot++; return; } for (let j = bad ? 0 : i; j < n; j++) { ch[i] = j; go(i + 1); } };
+    go(0); return { cnt, tot };
+  },
+  perms(n) { const out = [], a = Array.from({ length: n }, (_, i) => i + 1); const go = k => { if (k === n) { out.push(a.join('')); return; } for (let i = k; i < n; i++) { [a[k], a[i]] = [a[i], a[k]]; go(k + 1); [a[k], a[i]] = [a[i], a[k]]; } }; go(0); return out.sort(); },
+};
+Labs.reg({
+  id: 'shuffle', title: '洗牌：每種排列機會要一樣', subject: 'al', lessons: ['al-prob'],
+  desc: 'Fisher–Yates：第 i 格跟 RANDOM(i, n) 換，n! 種擲法剛好對到 n! 種排列；錯誤版跟 RANDOM(1, n) 換，nⁿ 種擲法分不平均',
+  form: [
+    { id: 'alg', label: '怎麼換', type: 'select', value: 'fy', options: [['fy', 'Fisher–Yates：跟 RANDOM(i, n) 換'], ['bad', '錯誤版：跟 RANDOM(1, n) 換']] },
+    { id: 'n', label: '幾張牌 n', type: 'select', value: '3', options: [['3', '3'], ['4', '4']] },
+  ],
+  presets: [
+    { name: 'Fisher–Yates，3 張', v: { alg: 'fy', n: '3' } },
+    { name: '錯誤版，3 張', v: { alg: 'bad', n: '3' } },
+    { name: '錯誤版，4 張', v: { alg: 'bad', n: '4' } },
+  ],
+  build(v) {
+    const n = +v.n, bad = v.alg === 'bad', F = [];
+    if (!(n === 3 || n === 4)) throw new Error('n 是 3 或 4');
+    /* 先跟一次：固定一組擲出來的數，看陣列怎麼換 */
+    const ch = bad ? [2, 0, 1, 2].slice(0, n) : [2, 2, 2, 3].slice(0, n).map((x, i) => Math.max(i, Math.min(n - 1, x)));
+    const r = SH.run(n, ch, bad);
+    F.push({ n, bad, arr: r.st[0].before, note: `${bad ? '錯誤版' : 'Fisher–Yates'}：i 從 1 到 ${n}，第 i 格跟 ${bad ? `RANDOM(1, ${n})` : `RANDOM(i, ${n})`} 那格交換。先跟著擲一次。`, tag: '跟一次' });
+    r.st.forEach(({ i, j, before }) => {
+      const after = before.slice(); [after[i], after[j]] = [after[j], after[i]];
+      F.push({ n, bad, arr: after, hi: [i, j], note: `i = ${i + 1}：從 ${bad ? 1 : i + 1}～${n} 擲出 ${j + 1}${bad ? '' : `（有 ${n - i} 種可能）`}，第 ${i + 1} 格和第 ${j + 1} 格交換${i === j ? '（自己跟自己，不動）' : ''}。`, tag: `i = ${i + 1}` });
+    });
+    const { cnt, tot } = SH.all(n, bad), P = SH.perms(n), C = P.map(p => cnt.get(p) || 0), fact = P.length;
+    const mx = Math.max(...C), mn = Math.min(...C);
+    F.push({ n, bad, bars: C, P, tot, tag: '全部擲法', note: bad
+      ? `把 ${n}${'³⁴'[n - 3]} = ${tot} 種擲法全部跑一遍：要平分給 ${fact} 種排列，但 ${tot} 不是 ${fact} 的倍數，不可能一樣多。最多的 ${mx} 次、最少的 ${mn} 次。`
+      : `把 ${Array.from({ length: n }, (_, i) => n - i).join(' × ')} = ${tot} 種擲法全部跑一遍：${fact} 種排列每種剛好 ${C[0]} 次，機率都是 1/${fact}。` });
+    if (bad) F.push({ n, bad, bars: C, P, tot, tag: '為什麼', note: `第 i 步也能把前面已經放好的牌換回來，所以擲法有 ${n}${'³⁴'[n - 3]} = ${n ** n} 種；Fisher–Yates 只在還沒放好的 i～n 裡挑，擲法剛好 ${n}! = ${n === 3 ? 6 : 24} 種，一種擲法對一種排列。` });
+    return F;
+  },
+  render(f, st) {
+    if (!f.bars) {
+      st.innerHTML = `<p class="lm-cap">${f.bad ? '錯誤版' : 'Fisher–Yates'}　<b>${f.tag}</b></p>` + svgArray(f.arr, { base: 1, cls: i => (f.hi && f.hi.includes(i) ? 'hl' : '') });
+      return;
+    }
+    const k = f.bars.length, w = Math.min(40, Math.floor(300 / k)), W = k * w + 20, H = 170, max = Math.max(...f.bars), min = Math.min(...f.bars), avg = f.tot / k, sy = 110 / max, base = 130;
+    let g = `<line class="sh-avg" x1="8" y1="${(base - avg * sy).toFixed(1)}" x2="${W - 8}" y2="${(base - avg * sy).toFixed(1)}"/>`;
+    f.bars.forEach((c, i) => {
+      const x = 10 + i * w, h = c * sy, even = Math.abs(c - avg) < 1e-9;
+      g += `<rect class="sh-bar${even ? ' ok' : ''}" x="${x + 2}" y="${(base - h).toFixed(1)}" width="${w - 4}" height="${h.toFixed(1)}" rx="2"/>` + (k <= 8 || c === max || c === min ? LM.text(x + w / 2, base - h - 4, String(c), 'sh-n') : '');
+      if (k <= 8) g += LM.text(x + w / 2, base + 16, f.P[i], 'sh-p');
+    });
+    st.innerHTML = LM.W(W, H, g) + `<p class="lm-cap">每種排列出現幾次（共 ${f.tot} 種擲法）　虛線：平均 ${LM.fmt(avg, 2)}${k > 8 ? '　（24 種排列照字典順序，只標最多和最少）' : ''}　<b>${f.tag}</b></p>`;
+  },
+});
+
+/* ============ 漸近比較（演算法：al-recurrence#1）：看 f(n)/g(n) 往 0、常數還是 ∞ ============ */
+const RT = {
+  /* 每個函數：log10 值、長法的「等級」（n! > 指數 > 多項式次數 > lg 次數 > lg lg 次數）和最高項係數 */
+  F: {
+    '1': { l: n => 0, r: [0, 0, 0, 0, 0], c: 1 },
+    'lg lg n': { l: n => Math.log10(Math.log2(Math.log2(n))), r: [0, 0, 0, 0, 1], c: 1 },
+    'lg n': { l: n => Math.log10(Math.log2(n)), r: [0, 0, 0, 1, 0], c: 1 },
+    '√n': { l: n => 0.5 * Math.log10(n), r: [0, 0, 0.5, 0, 0], c: 1 },
+    'n': { l: n => Math.log10(n), r: [0, 0, 1, 0, 0], c: 1 },
+    '2n + 10': { l: n => Math.log10(2 * n + 10), r: [0, 0, 1, 0, 0], c: 2 },
+    'n lg n': { l: n => Math.log10(n * Math.log2(n)), r: [0, 0, 1, 1, 0], c: 1 },
+    'n²': { l: n => 2 * Math.log10(n), r: [0, 0, 2, 0, 0], c: 1 },
+    'n² + n': { l: n => Math.log10(n * n + n), r: [0, 0, 2, 0, 0], c: 1 },
+    '3n² + 5n + 7': { l: n => Math.log10(3 * n * n + 5 * n + 7), r: [0, 0, 2, 0, 0], c: 3 },
+    'n³': { l: n => 3 * Math.log10(n), r: [0, 0, 3, 0, 0], c: 1 },
+    '2ⁿ': { l: n => n * Math.log10(2), r: [0, 1, 0, 0, 0], c: 1 },
+    '2ⁿ⁺¹': { l: n => (n + 1) * Math.log10(2), r: [0, 1, 0, 0, 0], c: 2 },
+    '2²ⁿ': { l: n => 2 * n * Math.log10(2), r: [0, 2, 0, 0, 0], c: 1 },
+    'n!': { l: n => (n * Math.log(n) - n + 0.5 * Math.log(2 * Math.PI * n)) / Math.LN10, r: [1, 0, 0, 0, 0], c: 1 },
+  },
+  nn: n => (n < 1e5 ? n.toLocaleString('en-US') : '10' + RT.sup(Math.round(Math.log10(n)))),
+  cmp(a, b) { for (let i = 0; i < 5; i++) if (a[i] !== b[i]) return a[i] > b[i] ? 1 : -1; return 0; },
+  sup: k => String(k).split('').map(d => '⁰¹²³⁴⁵⁶⁷⁸⁹⁻'['0123456789-'.indexOf(d)]).join(''),
+  /* 用 log10 表示的數 → 看得懂的字 */
+  num(l) {
+    if (l < 6) { const x = 10 ** l; return x >= 100 ? Math.round(x).toLocaleString('en-US') : String(+x.toPrecision(3)); }
+    if (l > -4 && l < 0) return String(+(10 ** l).toPrecision(3));
+    if (l <= -4 || l >= 6) { const e = Math.floor(l), m = 10 ** (l - e); return `${m.toFixed(e >= 100 ? 1 : 2)}×10${RT.sup(e)}`; }
+  },
+};
+Labs.reg({
+  id: 'ratio', title: '漸近比較：f(n)/g(n) 最後往哪走', subject: 'al', lessons: ['al-recurrence'],
+  desc: 'n 越來越大，f(n)/g(n) 往 0 是 f = o(g)；停在正的常數是 Θ；往 ∞ 是 f = ω(g)。常數倍不影響長法',
+  form: [
+    { id: 'f', label: 'f(n)', type: 'select', value: '3n² + 5n + 7', options: Object.keys(RT.F).map(k => [k, k]) },
+    { id: 'g', label: 'g(n)', type: 'select', value: 'n²', options: Object.keys(RT.F).map(k => [k, k]) },
+  ],
+  presets: [
+    { name: '3n² + 5n + 7 和 n²', v: { f: '3n² + 5n + 7', g: 'n²' } },
+    { name: 'n² 和 n² + n（剛剛的選擇）', v: { f: 'n²', g: 'n² + n' } },
+    { name: 'n lg n 和 n²', v: { f: 'n lg n', g: 'n²' } },
+    { name: '2ⁿ⁺¹ 和 2ⁿ：加在指數上', v: { f: '2ⁿ⁺¹', g: '2ⁿ' } },
+    { name: '2²ⁿ 和 2ⁿ：乘在指數上', v: { f: '2²ⁿ', g: '2ⁿ' } },
+    { name: 'lg n 和 √n', v: { f: 'lg n', g: '√n' } },
+  ],
+  build(v) {
+    const f = RT.F[v.f], g = RT.F[v.g]; if (!f || !g) throw new Error('請從清單選函數');
+    const NS = [10, 100, 1000, 1e4], rows = [], F = [];
+    F.push({ rows: [], v, note: `比 f(n) = ${v.f} 和 g(n) = ${v.g}：n 一直變大，看 f(n)/g(n) 往哪走。`, tag: '開始' });
+    for (const n of NS) {
+      const lf = f.l(n), lg = g.l(n); rows.push([n, lf, lg, lf - lg]);
+      F.push({ rows: rows.slice(), v, note: `n = ${RT.nn(n)}：f(n)/g(n) = ${RT.num(lf - lg)}。`, tag: `n = ${RT.nn(n)}` });
+    }
+    const c = RT.cmp(f.r, g.r), k = f.c / g.c;
+    F.push({ rows: rows.slice(), v, done: c, tag: c < 0 ? '→ 0' : c > 0 ? '→ ∞' : `→ ${+k.toFixed(3)}`, note: c < 0
+      ? `比值往 0 走：f 長得比較慢。f = o(g)，所以 f = O(g)，但不是 Θ(g)。`
+      : c > 0 ? `比值往 ∞ 走：f 長得比較快。f = ω(g)，所以 f = Ω(g)，但不是 O(g)。`
+      : `比值停在 ${+k.toFixed(3)}（正的常數）：一樣的長法，f = Θ(g)。${k !== 1 ? '常數倍不影響漸近。' : ''}` });
+    return F;
+  },
+  render(f, st) {
+    const last = f.rows.length - 1;
+    st.innerHTML = '<div class="rt-tbl">' + htmlTable(f.rows.map(([n, lf, lg, lr]) => [RT.nn(n), RT.num(lf), RT.num(lg), RT.num(lr)]), { head: ['n', 'f(n)', 'g(n)', 'f / g'], cls: (i, j) => (j === 3 && (i === last || f.done != null) ? 'cur' : '') }) + '</div>'
+      + `<p class="lm-cap">f(n) = ${f.v.f}　g(n) = ${f.v.g}　最右欄是比值${f.tag ? `　<b>${f.tag}</b>` : ''}</p>`;
+  },
+});

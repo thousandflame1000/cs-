@@ -195,12 +195,29 @@ Labs.reg({
 /* ============ 頂點覆蓋：找很難、驗證很快（演算法：al-np） ============ */
 Labs.reg({
   id: 'vcover', title: '頂點覆蓋：找很難，驗證很快', subject: 'al', lessons: ['al-np'],
-  desc: '暴力法要試 C(n, k) 組；但給你一組答案，看每條邊就能 O(E) 驗證——這就是「在 NP」',
-  form: [{ id: 'e', label: '邊（u-v）', value: '1-2 1-3 2-3 2-4 3-5 4-5 4-6 5-6', wide: true }, { id: 'k', label: 'k', type: 'number', value: '4', size: 3 }],
-  presets: [{ name: '6 點 8 邊、k = 4', v: { e: '1-2 1-3 2-3 2-4 3-5 4-5 4-6 5-6', k: '4' } }, { name: 'k = 3（找不到）', v: { e: '1-2 1-3 2-3 2-4 3-5 4-5 4-6 5-6', k: '3' } }, { name: '星形', v: { e: '1-2 1-3 1-4 1-5 1-6', k: '1' } }],
+  desc: '暴力法要試 C(n, k) 組；但給你一組答案，看每條邊就能 O(E) 驗證——這就是「在 NP」。另一個模式：2-近似，挑一條邊、兩端都選，保證不超過最佳的 2 倍',
+  form: [{ id: 'mode', label: '做什麼', type: 'select', value: 'find', options: [['find', '暴力找大小 k 的覆蓋'], ['apx', '2-近似：挑一條邊，兩端都選']] },
+    { id: 'e', label: '邊（u-v）', value: '1-2 1-3 2-3 2-4 3-5 4-5 4-6 5-6', wide: true }, { id: 'k', label: 'k（暴力找用）', type: 'number', value: '4', size: 3 }],
+  presets: [{ name: '6 點 8 邊、k = 4', v: { e: '1-2 1-3 2-3 2-4 3-5 4-5 4-6 5-6', k: '4' } }, { name: 'k = 3（找不到）', v: { e: '1-2 1-3 2-3 2-4 3-5 4-5 4-6 5-6', k: '3' } }, { name: '星形', v: { e: '1-2 1-3 1-4 1-5 1-6', k: '1' } },
+    { name: '2-近似：路徑 1–5（例題）', v: { mode: 'apx', e: '1-2 2-3 3-4 4-5' } }, { name: '2-近似：星形（圖上的）', v: { mode: 'apx', e: '1-2 1-3 1-4 1-5' } }, { name: '2-近似：6 點 8 邊', v: { mode: 'apx', e: '1-2 1-3 2-3 2-4 3-5 4-5 4-6 5-6' } }],
   build(v) {
     const E = String(v.e).trim().split(/[\s,，]+/).map(s => s.split('-').map(Number)); if (E.some(p => p.length !== 2 || p.some(isNaN))) throw new Error('格式：1-2 2-3 …');
     const V = [...new Set(E.flat())].sort((a, b) => a - b), k = +v.k; if (V.length > 10) throw new Error('最多 10 個點');
+    if (v.mode === 'apx') {
+      /* 最佳解：點最多 10 個，直接試所有子集合 */
+      let opt = V.slice();
+      for (let m = 0; m < 1 << V.length; m++) { const c = V.filter((_, i) => m >> i & 1); if (c.length < opt.length && E.every(([a, b]) => c.includes(a) || c.includes(b))) opt = c; }
+      const F = [], C = [], A = [], left = E.map((_, i) => i), es = e => `(${e[0]},${e[1]})`;
+      F.push({ V, E, s: [], apx: true, A: [], left: left.slice(), note: `一直做到沒有邊：挑一條還沒被蓋的邊（這裡照輸入順序挑第一條），兩端都選，再刪掉碰到這兩點的邊。` });
+      while (left.length) {
+        const i = left[0], [u, w] = E[i]; A.push(i); C.push(u, w);
+        const gone = left.filter(j => [u, w].includes(E[j][0]) || [u, w].includes(E[j][1]));
+        for (const j of gone) left.splice(left.indexOf(j), 1);
+        F.push({ V, E, s: C.slice(), apx: true, A: A.slice(), pick: i, left: left.slice(), note: `挑 ${es(E[i])}：選 ${u}、${w}；刪掉 ${gone.map(j => es(E[j])).join('、')}。${left.length ? `還剩 ${left.length} 條。` : '沒有邊了。'}` });
+      }
+      F.push({ V, E, s: C.slice(), apx: true, A: A.slice(), left: [], opt, end: true, note: `輸出 {${C.join(', ')}}，大小 ${C.length} = 2 × 挑到的 ${A.length} 條邊。${A.length > 1 ? `這 ${A.length} 條邊兩兩不相碰（碰到的都被刪了），最佳解每條都要至少選一端` : '最佳解至少要選這條邊的一端'} → 最佳 ≥ ${A.length}。所以輸出 ≤ 2 × 最佳。這張圖的最佳是 {${opt.join(', ')}}，大小 ${opt.length}${C.length === 2 * opt.length ? '：剛好 2 倍' : `：${C.length} ≤ 2 × ${opt.length}`}。` });
+      return F;
+    }
     const F = [], subs = []; (function gen(i, cur) { if (cur.length === k) { subs.push(cur.slice()); return; } if (i >= V.length) return; cur.push(V[i]); gen(i + 1, cur); cur.pop(); gen(i + 1, cur); })(0, []);
     let tried = 0, found = null;
     for (const s of subs) { tried++; const ok = E.every(([a, b]) => s.includes(a) || s.includes(b)); if (tried <= 6 || ok) F.push({ V, E, s, ok, tried, total: subs.length, note: ok ? `試第 ${tried} 組 {${s.join(', ')}}：每條邊都被蓋到 ✓` : `試第 ${tried} 組 {${s.join(', ')}}：有邊沒蓋到。` }); if (ok) { found = s; break; } }
@@ -210,9 +227,10 @@ Labs.reg({
   },
   render(f, st) {
     const n = f.V.length, R = 110, cx = 160, cy = 140, P = {}; f.V.forEach((x, i) => { const th = -Math.PI / 2 + i * 2 * Math.PI / n; P[x] = [cx + R * Math.cos(th), cy + R * Math.sin(th)]; });
-    let g = f.E.map(([a, b]) => { const cov = f.s.includes(a) || f.s.includes(b); return LM.line(P[a][0], P[a][1], P[b][0], P[b][1], f.s.length ? (cov ? 'good' : 'bad') : ''); }).join('');
+    let g = f.E.map(([a, b], i) => { const cov = f.s.includes(a) || f.s.includes(b); return LM.line(P[a][0], P[a][1], P[b][0], P[b][1], f.apx ? (f.A.includes(i) ? 'vc-pick' : cov ? 'good' : '') : f.s.length ? (cov ? 'good' : 'bad') : ''); }).join('');
     g += f.V.map(x => `<g class="lm-v ${f.s.includes(x) ? 'on' : ''}"><circle cx="${P[x][0]}" cy="${P[x][1]}" r="16"/><text x="${P[x][0]}" y="${P[x][1] + 5}">${x}</text></g>`).join('');
-    st.innerHTML = LM.W(320, 280, g) + `<p class="lm-cap">已試 <b>${f.tried}</b> / ${f.total} 組</p>`;
+    if (f.end && f.opt) g += f.opt.map(x => `<circle class="vc-opt" cx="${P[x][0]}" cy="${P[x][1]}" r="22"/>`).join('');
+    st.innerHTML = LM.W(320, 280, g) + `<p class="lm-cap">${f.apx ? `藍色粗線：挑到的邊（${f.A.length} 條，兩兩不相碰）　綠線：已經蓋到${f.end ? '　虛線圈：最佳解' : ''}` : `已試 <b>${f.tried}</b> / ${f.total} 組`}</p>`;
   },
 });
 
