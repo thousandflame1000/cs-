@@ -2613,3 +2613,7 @@ svg.lm .sh-p { font: 11px var(--f-mono); fill: var(--ink-2); text-anchor: middle
 .mn-ln.cur { background: color-mix(in srgb, var(--accent) 16%, var(--surface)); }
 .mn-at { font-size: 12px; color: var(--warn); border: 1px dashed var(--warn); border-radius: 4px; padding: 0 5px; }
 .mn-t.here { border-color: var(--accent); color: var(--accent); }
+
+/* 擬陣貪婪：綠色寬底線＝最佳解（答案），疊在貪婪選的邊下面 */
+svg .sc-e.gm-opt { stroke: var(--good); stroke-width: 9; opacity: .35; }
+svg.lm .sc-l.gm-cur { fill: var(--accent); font-weight: 700; }

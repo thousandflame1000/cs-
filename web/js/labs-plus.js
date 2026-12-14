@@ -3692,3 +3692,73 @@ Labs.reg({
     <p class="lm-cap">藍底：這步執行的行　藍框：在裡面　橘框：在等</p>`;
   },
 });
+
+/* ============ 擬陣上的貪婪（演算法：al-greedy#5） ============ */
+const GM = {
+  ok(G, set, mode) {   // set：邊的編號；無環或匹配
+    if (mode === 'match') { const used = new Set(); for (const i of set) for (const u of G.E[i]) { if (used.has(u)) return false; used.add(u); } return true; }
+    const p = G.V.map((_, i) => i), f = x => (p[x] === x ? x : (p[x] = f(p[x])));
+    for (const i of set) { const [u, v] = G.E[i], a = f(u), b = f(v); if (a === b) return false; p[a] = b; }
+    return true;
+  },
+  nm: (G, i) => G.V[G.E[i][0]] + G.V[G.E[i][1]],
+};
+Labs.reg({
+  id: 'greedymat', title: '擬陣：貪婪一定對嗎', subject: 'al', lessons: ['al-greedy'],
+  desc: '照權重由大到小、能加就加。獨立＝無環（圖擬陣）時一定拿到最佳；獨立＝匹配時交換性會壞，貪婪可能輸',
+  form: [
+    { id: 'e', label: '邊:權重', value: 'a-b:2 b-c:3 c-d:2', wide: true },
+    { id: 'mode', label: '怎樣算獨立', type: 'select', value: 'match', options: [['forest', '沒有環（圖擬陣）'], ['match', '沒有共用端點（匹配）']] },
+  ],
+  presets: [
+    { name: '例題的路徑：匹配', v: { e: 'a-b:2 b-c:3 c-d:2', mode: 'match' } },
+    { name: '同一條路徑：無環', v: { e: 'a-b:2 b-c:3 c-d:2', mode: 'forest' } },
+    { name: '圖上的四邊形：無環', v: { e: 'A-B:1 C-D:2 A-C:3 B-D:4', mode: 'forest' } },
+    { name: '四邊形：匹配', v: { e: 'A-B:1 C-D:2 A-C:3 B-D:4', mode: 'match' } },
+  ],
+  build(v) {
+    const mode = v.mode === 'forest' ? 'forest' : 'match', tok = String(v.e).trim().split(/[\s,，、]+/).filter(Boolean), wt = [];
+    const plain = tok.map(t => { const m = t.match(/^(.+):(-?\d+(?:\.\d+)?)$/); if (!m) throw new Error(`「${t}」要寫成 a-b:權重`); wt.push(+m[2]); return m[1]; });
+    const G = SC.parse(plain.join(' '), false); if (G.E.length !== wt.length) throw new Error('有重複的邊');
+    if (G.E.length > 9) throw new Error('最多 9 條邊');
+    if (wt.some(w => w <= 0)) throw new Error('權重要是正的');
+    const ord = G.E.map((_, i) => i).sort((a, b) => wt[b] - wt[a] || a - b), nm = i => GM.nm(G, i);
+    const rule = mode === 'forest' ? '加了還沒有環' : '加了還沒有共用端點';
+    const F = [], pick = [], skip = [], base = { G, wt, mode };
+    F.push({ ...base, pick: [], skip: [], tag: '開始', note: `照權重由大到小：${ord.map(i => `${nm(i)} ${wt[i]}`).join('、')}。${rule}就加，不然跳過。` });
+    for (const i of ord) {
+      const ok = GM.ok(G, [...pick, i], mode); let why = '', hot = [];
+      if (!ok && mode === 'match') { const j = pick.find(k => G.E[k].some(u => G.E[i].includes(u))), u = G.E[j].find(x => G.E[i].includes(x)); why = `和 ${nm(j)} 共用 ${G.V[u]}`; hot = [u]; }
+      if (!ok && mode === 'forest') { why = `${G.V[G.E[i][0]]}、${G.V[G.E[i][1]]} 已經連在一起，加了會成環`; hot = G.E[i].slice(); }
+      (ok ? pick : skip).push(i);
+      F.push({ ...base, pick: pick.slice(), skip: skip.slice(), cur: i, hot, tag: ok ? `加 ${nm(i)}` : `跳過 ${nm(i)}`,
+        note: `考慮 ${nm(i)}（${wt[i]}）：${ok ? `${rule} → 加。` : `${why} → 跳過。`}` });
+    }
+    const m = G.E.length, sum = s => s.reduce((a, i) => a + wt[i], 0), indep = [];
+    for (let b = 0; b < 1 << m; b++) { const s = []; for (let i = 0; i < m; i++) if (b >> i & 1) s.push(i); if (GM.ok(G, s, mode)) indep.push(s); }
+    const best = indep.reduce((a, s) => (sum(s) > sum(a) ? s : a), []), g = sum(pick), o = sum(best), set = s => `{${s.map(nm).join(', ')}}`;
+    let note;
+    if (o === g) note = `貪婪拿到 ${set(pick)}，總權重 ${g}，就是最佳。${mode === 'forest' ? '無環的邊集是擬陣，貪婪一定對。Kruskal 是同一件事（由小到大＝權重取負號）。' : '這次剛好對，但匹配不是擬陣，不保證。'}`;
+    else {
+      const cand = [pick, ...indep];
+      let A = null, B = null;
+      for (const a of cand) { const sa = new Set(a); B = indep.filter(b => b.length > a.length).find(b => b.every(x => sa.has(x) || !GM.ok(G, [...a, x], mode))); if (B) { A = a; break; } }
+      note = `貪婪拿到 ${set(pick)} = ${g}，但最佳是 ${set(best)} = ${o}（綠色）。` + (A ? `交換性壞了：A = ${set(A)}、B = ${set(B)}，A 比較小，但 B 裡的 ${B.filter(x => !A.includes(x)).map(nm).join('、')} 加進 A 都不獨立 → 不是擬陣。` : '');
+    }
+    F.push({ ...base, pick, skip, best, done: true, tag: o === g ? `最佳 ${o}` : `貪婪 ${g} < 最佳 ${o}`, note });
+    return F;
+  },
+  render(f, st) {
+    const G = f.G, pk = new Set(f.pick), sk = new Set(f.skip), bs = new Set(f.done ? f.best : []), hot = new Set(f.hot || []);
+    let b = '';
+    G.E.forEach((e, i) => { if (bs.has(i)) b += SC.edge(G, i, false, 'gm-opt'); });
+    G.E.forEach((e, i) => { b += SC.edge(G, i, false, i === f.cur ? 'on' : pk.has(i) ? 'tr' : sk.has(i) ? 'fd' : ''); });
+    G.E.forEach(([u, v], i) => {
+      const [x1, y1] = G.P[u], [x2, y2] = G.P[v], L = Math.hypot(x2 - x1, y2 - y1) || 1, bnd = G.bend(i) / 2 + 11;
+      b += LM.text((x1 + x2) / 2 - (y2 - y1) / L * bnd, (y1 + y2) / 2 + (x2 - x1) / L * bnd + 4, f.wt[i], 'sc-l' + (i === f.cur ? ' gm-cur' : ''));
+    });
+    G.V.forEach((_, u) => { b += SC.node(G, u, hot.has(u) ? 'cur' : ''); });
+    st.innerHTML = LM.W(G.W, G.H + 14, b, 'gm')
+      + `<p class="lm-cap">黑：選了　藍：正在看　虛線：跳過${f.done ? '　綠：最佳' : ''}　總權重 <b>${f.pick.reduce((a, i) => a + f.wt[i], 0)}</b></p>`;
+  },
+});
