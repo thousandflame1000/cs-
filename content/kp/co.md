@@ -566,6 +566,9 @@ title: 指令集設計：RISC vs. CISC、MIPS 與 RISC-V 的格式
 mins: 40
 goal: 分得清 RISC 和 CISC；會讀 MIPS 的 R、I、J 格式與 RISC-V 的 R、I、S 格式；會算 MIPS 與 RISC-V 分支的目標位址
 ---
+> [!先記住]
+> **RISC** 指令長度固定、只有 load／store 碰記憶體。MIPS 三種格式：**R**、**I**（16 位元立即值）、**J**（26 位元位址）。
+
 ```fig
 bits: op 6 | rs 5 | rt 5 | rd 5 | shamt 5 | funct 6
 ---
@@ -766,6 +769,9 @@ title: 多週期資料路徑：每條指令用自己需要的拍數
 mins: 30
 goal: 知道多週期把指令切成 IF、ID、EX、MEM、WB；會算各指令的週期數與平均 CPI；比較單週期和多週期的時間
 ---
+> [!先記住]
+> **多週期**：每條指令只走需要的步數（lw 5、R 型 4、beq 3）。
+
 ```fig
 lanes
 lw: 0 取指 解碼 算位址 讀記憶體 寫回
@@ -774,7 +780,7 @@ beq: 0 取指 解碼 比較
 cap: 多週期：每格一個週期（200 ps）。lw 5 個週期、R 型 4 個、beq 3 個
 ```
 
-單週期的問題：時脈被最慢的 lw 拖住，短的指令空等。
+單週期：時脈被最慢的 lw 拖住。
 
 **多週期**：把一條指令切成幾個步驟，**每步一個（短的）時脈週期**：
 1. **IF**：取指令
@@ -1189,6 +1195,9 @@ title: 寫入策略：write-through 和 write-back
 mins: 25
 goal: 分得清 write-through、write-back；知道 dirty 位元的用途；知道 write-allocate 和常見搭配；會算兩種策略寫回記憶體的次數
 ---
+> [!先記住]
+> 寫入命中時，**write-through** 同時寫下一層；**write-back** 只寫 cache、標 **dirty**，被換掉時才寫回，省很多次寫。
+
 ```fig
 flow: 寫入命中 -> write-through：同時寫下一層 | write-back：只寫 cache，標 dirty -> 被換掉時：dirty 才寫回*
 ```
@@ -1417,6 +1426,9 @@ title: Cache 進階最佳化
 mins: 25
 goal: 知道 victim cache、prefetch、non-blocking cache、critical word first 各解決什麼；會用 loop interchange 讓陣列存取符合列優先順序；知道 blocking 的想法
 ---
+> [!先記住]
+> 硬體：victim cache、prefetch、non-blocking；程式：loop interchange、blocking。
+
 ```fig
 plane
 range: 0 8 0 6 stretch
@@ -1429,7 +1441,7 @@ text (2.4,1.5) "最好" hl
 cap: 區塊大小（橫軸）和 miss 率（縱軸）的關係：一開始越大越好（空間區域性），太大時區塊數太少、衝突變多
 ```
 
-降低 AMAT 的三個方向：降 hit time、降 miss rate、降 miss penalty。常見技巧：
+降低 AMAT 三個方向：降 hit time、miss rate、miss penalty。
 
 **降 miss rate**
 - **victim cache**：一個很小的全關聯 cache，放「剛被踢出去的塊」。直接映射的衝突失誤常常馬上又要用回來
@@ -1550,6 +1562,9 @@ title: Scoreboard：用等待處理相依
 mins: 25
 goal: 知道 Scoreboard 的四個階段各檢查什麼；知道它用等待處理 RAW、WAR、WAW（沒有換名）
 ---
+> [!先記住]
+> **Scoreboard** 讓指令亂序執行，但**不換名**，所有相依都靠「等」：發出時等功能單元和 WAW、讀運算元時等 RAW、寫結果時等 WAR。
+
 ```fig
 flow: 發出：檢查單元與 WAW -> 讀運算元：等 RAW -> 執行 -> 寫結果：等 WAR*
 cap: Scoreboard 的四階段：沒有換名，以等待避免名稱相依破壞資料。
@@ -1603,6 +1618,9 @@ title: Tomasulo：保留站、換名、CDB
 mins: 40
 goal: 知道保留站的 Vj/Vk/Qj/Qk 的意思；知道 Tomasulo 在 issue 時就完成換名、消除 WAR 和 WAW；知道 CDB 廣播的作用；知道它的缺點
 ---
+> [!先記住]
+> **Tomasulo** 在發出時就把要讀的暫存器換成**保留站編號**（換名），WAR、WAW 直接消失，只剩真相依 RAW 要等；結果算完在 **CDB** 上廣播，在等它的保留站和暫存器同時抓走。
+
 ```fig
 flow: 發出：進保留站 -> 等運算元（從 CDB 抓） -> 執行 -> 寫回：在 CDB 廣播*
 cap: Tomasulo 的三步。保留站的編號取代了暫存器名字，所以 WAR、WAW 消失了
