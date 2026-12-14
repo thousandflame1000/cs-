@@ -4703,3 +4703,136 @@ Labs.reg({
     st.innerHTML = `<div class="sb-tbl sl-g">${htmlTable(rows, { head, cls })}</div>${cmp}<p class="lm-cap">字母：哪個執行緒的指令　點：浪費的槽　藍：這週期${f.all ? '　綠：最省的方式' : ''}</p>`;
   },
 });
+
+/* ============ 元素的階與 Lagrange 定理（離散：dm-nt-algebra#4） ============ */
+const GOR = {
+  gcd: (a, b) => (b ? GOR.gcd(b, a % b) : a),
+  sub: n => String(n).split('').map(d => '₀₁₂₃₄₅₆₇₈₉'[d]).join(''),
+  sup: n => String(n).split('').map(d => '⁰¹²³⁴⁵⁶⁷⁸⁹'[d]).join(''),
+  els: (mode, n) => (mode === 'add' ? [...Array(n).keys()] : [...Array(n).keys()].filter(x => x >= 1 && GOR.gcd(x, n) === 1)),
+  op: (mode, n) => (mode === 'add' ? (x, y) => (x + y) % n : (x, y) => (x * y) % n),
+  gen(mode, n, a) { const e = mode === 'add' ? 0 : 1, f = GOR.op(mode, n), P = [a]; while (P[P.length - 1] !== e) P.push(f(P[P.length - 1], a)); return P; },
+};
+Labs.reg({
+  id: 'gorder', title: '元素的階：一直乘，繞回單位元素', subject: 'dm', lessons: ['dm-nt-algebra'],
+  desc: '從 a 開始一直做運算，回到單位元素要幾步就是 a 的階。生出來的子群把整個群切成一樣大的幾塊，所以階整除群的大小',
+  form: [
+    { id: 'mode', label: '', type: 'select', options: [['mul', 'ℤₙ*：乘法 mod n'], ['add', 'ℤₙ：加法 mod n']], value: 'mul' },
+    { id: 'n', label: 'n（2 到 20）', type: 'number', value: 7, size: 3 },
+    { id: 'a', label: '元素 a', type: 'number', value: 2, size: 3 },
+  ],
+  presets: [
+    { name: '剛剛的寫：ℤ₇* 裡的 2', v: { mode: 'mul', n: 7, a: 2 } },
+    { name: '圖上的 (ℤ₆, +) 裡的 2', v: { mode: 'add', n: 6, a: 2 } },
+    { name: '例題：ℤ₁₀* 裡的 3', v: { mode: 'mul', n: 10, a: 3 } },
+    { name: 'ℤ₈*：沒有生成元', v: { mode: 'mul', n: 8, a: 3 } },
+  ],
+  build(v) {
+    const mode = v.mode === 'add' ? 'add' : 'mul', n = Math.floor(+v.n), a = Math.floor(+v.a);
+    if (!(n >= 2 && n <= 20)) throw new Error('n 請輸入 2 到 20');
+    const G = GOR.els(mode, n), f = GOR.op(mode, n), e = mode === 'add' ? 0 : 1, S = GOR.sub, U = GOR.sup;
+    if (!G.includes(a)) throw new Error(mode === 'add' ? `a 要在 0 到 ${n - 1}` : `a 要在 1 到 ${n - 1}，而且跟 ${n} 互質（ℤ${S(n)}* 的元素：${G.join('、')}）`);
+    const name = mode === 'add' ? `(ℤ${S(n)}, +)` : `ℤ${S(n)}*`, opw = mode === 'add' ? '加' : '乘', pw = k => (mode === 'add' ? `${k}·${a}` : `${a}${U(k)}`);
+    const P = GOR.gen(mode, n, a), H = [...P].sort((x, y) => x - y), F = [], base = { n, G, mode, a, name };
+    F.push({ ...base, pow: [], note: `${name} 有 ${G.length} 個元素：${G.join('、')}。單位元素是 ${e}。從 ${a} 開始一直${opw} ${a}${mode === 'add' ? '' : '、mod ' + n}。`, tag: `|G| = ${G.length}` });
+    P.forEach((x, k) => {
+      const back = x === e && k > 0;
+      F.push({ ...base, pow: P.slice(0, k + 1), cur: x, note: `${pw(k + 1)} = ${x}${k ? `（${P[k - 1]} ${mode === 'add' ? '+' : '×'} ${a}${mode === 'add' ? ` mod ${n}` : ` mod ${n}`}）` : ''}。${back ? `回到單位元素 ${e}：${a} 的階是 ${P.length}。生出來的 H = {${H.join(', ')}}，是一個 ${H.length} 階的子群。` : ''}`, tag: pw(k + 1) + ' = ' + x });
+    });
+    if (P.length === 1 && a === e) F[F.length - 1].note = `${a} 本身就是單位元素，階是 1，H = {${e}}。`;
+    const cos = [H], reps = [e], left = () => G.filter(x => !cos.some(c => c.includes(x)));
+    while (left().length) {
+      const g = left()[0], C = H.map(h => f(g, h)).sort((x, y) => x - y); cos.push(C); reps.push(g);
+      F.push({ ...base, pow: P, H, cos: cos.slice(), reps: reps.slice(), cur: g, note: `${g} 不在前面的塊裡。把 H 每個元素都${opw}上 ${g}：${mode === 'add' ? `${g} + H` : `${g}H`} = {${C.join(', ')}}，也是 ${H.length} 個、跟前面的塊不重疊。`, tag: `第 ${cos.length} 塊` });
+    }
+    const ord = G.map(x => [x, GOR.gen(mode, n, x).length]), gens = ord.filter(o => o[1] === G.length).map(o => o[0]);
+    F.push({ ...base, pow: P, H, cos, reps, ord, gens, done: true, tag: `${H.length} | ${G.length}`,
+      note: cos.length === 1 ? `H 就是整個群：${a} 的階 ${H.length} 等於群的大小，${a} 自己就能生出所有元素。下表每個元素的階都整除 ${G.length}；階 = ${G.length} 的 ${gens.join('、')} 都是生成元：循環群。` : `${G.length} 個元素剛好切成 ${cos.length} 塊、每塊 ${H.length} 個：${H.length} × ${cos.length} = ${G.length}，所以 ${H.length} 整除 ${G.length}（Lagrange）。下表每個元素的階都整除 ${G.length}。${gens.length ? `階 = ${G.length} 的 ${gens.join('、')} 能生出整個群：循環群。` : `沒有元素的階是 ${G.length}：不是循環群。`}` });
+    return F;
+  },
+  render(f, st) {
+    const G = f.G, m = G.length, cx = 180, cy = 132, R = m > 12 ? 104 : 92, ang = k => (-90 + (360 * k) / m) * Math.PI / 180, P = (k, rr) => [cx + rr * Math.cos(ang(k)), cy + rr * Math.sin(ang(k))];
+    const H = new Set(f.H || []), pw = new Set(f.pow), lastCos = f.cos && !f.ord ? new Set(f.cos[f.cos.length - 1]) : null;
+    let s = `<circle cx="${cx}" cy="${cy}" r="${R}" class="mc-ring"/>`;
+    G.forEach((x, k) => {
+      const [px, py] = P(k, R);
+      const cls = lastCos && f.cos.length > 1 && lastCos.has(x) ? 'on' : x === f.cur && !f.cos ? 'on' : (f.cos ? H.has(x) : pw.has(x)) ? 'on mid' : '';
+      s += `<g class="lm-cell ${cls}"><circle cx="${px}" cy="${py}" r="${m > 12 ? 12 : 15}"/></g>` + LM.text(px, py + 5, x, '');
+      const i = f.pow.indexOf(x);
+      if (i >= 0 && !f.cos) { const [lx, ly] = P(k, R + 28); s += LM.text(lx, ly + 5, f.mode === 'add' ? `${i + 1}·a` : `a${GOR.sup(i + 1)}`, 'am'); }
+    });
+    if (f.pow.length) s += LM.text(cx, cy + 6, `a = ${f.a}`, 'mc-c');
+    let tbl = '';
+    if (f.cos) tbl = `<div class="sb-tbl">${htmlTable(f.cos.map((c, i) => [i ? (f.mode === 'add' ? `${f.reps[i]} + H` : `${f.reps[i]}H`) : 'H', `{${c.join(', ')}}`]), { head: ['塊', '元素'], cls: i => (i === 0 ? 'ok' : !f.ord && i === f.cos.length - 1 ? 'cur' : '') })}</div>`;
+    if (f.ord) tbl += `<div class="sb-tbl sb-fu">${htmlTable([['元素', ...f.ord.map(o => o[0])], ['階', ...f.ord.map(o => o[1])]], { cls: (i, j) => (j && i === 1 && f.ord[j - 1][1] === f.G.length ? 'ok' : '') })}</div>`;
+    st.innerHTML = LM.W(360, 270, s, 'mclock') + tbl + `<p class="lm-cap">藍：這一步　綠：子群 H${f.ord ? '；表裡綠色的元素能生出整個群' : ''}</p>`;
+  },
+});
+
+/* ============ 雙模式：系統呼叫、例外、中斷（作業系統：os-process#4） ============ */
+const KMD = {
+  DEV: { 鍵盤: ['收按鍵', '把按下的鍵放進緩衝區'], 磁碟: ['讀完了', '磁碟讀完了，把等這筆資料的行程叫醒'], 網路卡: ['收封包', '收到封包，放進網路的緩衝區'] },
+  SYS: { read: '讀檔', write: '寫檔', fork: '複製出一個子行程' },
+  BAD: { cli: ['cli（關中斷）', '特權指令：結束程式', '關中斷是特權指令，使用者模式不能做：硬體產生 trap，OS 結束這個程式', 'cli'], div0: ['div r1, 0', '除以零：結束程式', '除以零：OS 送訊號，通常結束這個程式', '除以零'], badmem: ['load 壞位址', '不合法位址：結束程式', '存取不合法的位址：OS 送訊號（segmentation fault），結束這個程式', '不合法位址'] },
+  steps(tok) {
+    const R = [];
+    tok.forEach((t, i) => {
+      if (t === 'add') R.push({ u: 'add（一般指令）', note: 'add 是一般指令，在使用者模式直接做。' });
+      else if (t === 'loop') R.push({ u: 'while (1);', note: '程式進了無窮迴圈，自己永遠不會交出 CPU。' });
+      else if (KMD.SYS[t]) {
+        R.push({ u: `${t}()：trap 指令`, how: 'trap ↓', kind: 'trap', what: `${t}()`, note: `程式要 OS 幫忙${KMD.SYS[t]}，不能自己碰硬體：執行 trap 指令。這是指令當場造成的（同步），屬於 trap。` });
+        R.push({ k: `檢查參數，${KMD.SYS[t]}`, note: `模式位元變 0：CPU 跳到 OS 事先設好的系統呼叫處理程式。OS 先檢查要求合不合法，再去${KMD.SYS[t]}。` });
+        R.push({ u: '回到下一條', how: '返回 ↑', note: '做完，模式位元改回 1，回到使用者模式，從呼叫的下一條繼續。' });
+      } else if (KMD.BAD[t]) {
+        const [u, k, long, what] = KMD.BAD[t];
+        R.push({ u, note: `${u}：這條指令一執行就出事。` });
+        R.push({ k, how: 'trap ↓', kind: 'trap', what, bad: true, end: true, note: `${long}。是指令當場造成的（同步），屬於 trap（例外）。` });
+      } else if (KMD.DEV[t] || t === '計時器') {
+        const tm = t === '計時器';
+        R.push({ k: tm ? '計時器：OS 拿回 CPU' : `${t}：${KMD.DEV[t][0]}`, how: '中斷 ↓', kind: 'int', what: t, note: tm ? `計時器到期，硬體發出中斷（非同步，跟正在跑的指令無關）。${tok[i - 1] === 'loop' ? '就算程式卡在無窮迴圈，' : ''}OS 一定拿得回 CPU，排程器決定下一個誰跑。` : `${t}發出中斷：硬體隨時都可能來（非同步），跟正在跑的指令無關。CPU 切到核心模式，${KMD.DEV[t][1]}。` });
+        R.push({ u: '回到被打斷處', how: '返回 ↑', note: tm ? '這次還是輪到它：切回使用者模式，從被打斷的地方繼續。' : '處理完，切回使用者模式，程式根本不知道被打斷過。' });
+      }
+    });
+    return R;
+  },
+};
+Labs.reg({
+  id: 'kmode', title: '雙模式：什麼時候切進核心', subject: 'os', lessons: ['os-process'],
+  desc: '一般指令在使用者模式直接做；要 OS 幫忙就用 trap；指令出錯也是 trap；硬體隨時可以用中斷把 CPU 拉進核心',
+  form: [{ id: 'ops', label: '依序發生的事（add、read、write、fork、cli、div0、badmem、loop、鍵盤、磁碟、網路卡、計時器）', value: 'add read add', size: 30 }],
+  presets: [
+    { name: '讀一個檔', v: { ops: 'add read add' } },
+    { name: '剛剛的選擇：關中斷', v: { ops: 'add cli' } },
+    { name: '無窮迴圈靠計時器', v: { ops: 'loop 計時器 loop' } },
+    { name: '例題：四件事', v: { ops: 'add 網路卡 fork 計時器 badmem' } },
+  ],
+  build(v) {
+    const tok = String(v.ops).trim().split(/[\s,，_]+/).filter(Boolean), ok = ['add', 'loop', ...Object.keys(KMD.SYS), ...Object.keys(KMD.BAD), ...Object.keys(KMD.DEV), '計時器'];
+    const badT = tok.find(t => !ok.includes(t));
+    if (badT) throw new Error(`看不懂「${badT}」。可以用：${ok.join('、')}`);
+    if (!tok.length || tok.length > 8) throw new Error('寫 1～8 件事');
+    const cut = tok.findIndex(t => KMD.BAD[t]);
+    if (cut >= 0 && cut < tok.length - 1) throw new Error(`${tok[cut]} 會讓程式被結束，請放在最後`);
+    const R = KMD.steps(tok), F = [];
+    F.push({ R, i: -1, mode: 1, note: '程式從使用者模式開始跑（模式位元 1）。每一列是一件事，左邊是在使用者模式做的，右邊是在核心模式做的。', tag: '開始' });
+    let mode = 1;
+    R.forEach((r, i) => { mode = r.k ? 0 : 1; F.push({ R, i, mode, note: r.note, tag: r.how ? r.how.replace(/ [↓↑]/, '') : r.k ? '核心' : '使用者' }); });
+    const T = R.filter(r => r.kind === 'trap').map(r => r.what), I = R.filter(r => r.kind === 'int').map(r => r.what);
+    const loopEnd = tok[tok.length - 1] === 'loop';
+    F.push({ R, i: -1, mode, done: true, tag: `trap ${T.length}、中斷 ${I.length}`,
+      note: `${T.length ? `trap ${T.length} 次（${T.join('、')}）：${T.length > 1 ? '都' : ''}是正在跑的指令當場造成的。` : ''}${I.length ? `中斷 ${I.length} 次（${I.join('、')}）：硬體發出、隨時會來。` : ''}${!T.length && !I.length ? '一直在使用者模式：一般指令不用 OS。' : ''}${loopEnd ? '最後卡在無窮迴圈：要等下一次計時器中斷，OS 才拿得回 CPU。' : ''}` });
+    return F;
+  },
+  render(f, st) {
+    const rows = f.R.map((r, i) => (i <= f.i || f.done ? [r.u || '', r.k || '', r.how || ''] : ['', '', '']));
+    const cls = (i, j) => {
+      const r = f.R[i];
+      if (i > f.i && !f.done) return '';
+      if (j === 1 && r.bad) return 'flt';
+      if (i === f.i && ((j === 0 && r.u) || (j === 1 && r.k) || (j === 2 && r.how))) return 'cur';
+      return j === 1 ? 'km-k' : '';
+    };
+    st.innerHTML = `<div class="km-bit">模式位元 <b>${f.mode}</b>：${f.mode ? '使用者模式' : '核心模式'}</div><div class="sb-tbl km-t">${htmlTable(rows, { head: ['使用者模式', '核心模式', '切換'], cls })}</div>`
+      + `<p class="lm-cap">藍：這一步　灰底：在核心模式做的事　紅：程式出錯被結束</p>`;
+  },
+});
