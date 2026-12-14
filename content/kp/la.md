@@ -1168,6 +1168,8 @@ $$p(A)=0$$
 @步 驗算 | $7A-6I=\begin{bmatrix}1&7\\0&8\end{bmatrix}$；直接算 $A^3$ 也是 $\begin{bmatrix}1&7\\0&8\end{bmatrix}$ ✓
 @答 $A^3=7A-6I$
 
+@玩 cayley | 預設是例題：先看 A² − 3A + 2I 四格加起來全是 0，再看 A⁻¹ 和 A³ = 7A − 6I 怎麼來。再選「剛剛的寫：[2 1; 1 1]」對 A⁻¹ = 3I − A。
+
 === la-eigen#5
 title: Jordan 形式：不能對角化時的「最接近對角」
 mins: 30

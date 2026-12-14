@@ -2710,3 +2710,13 @@ svg.lm .sc-l.gm-cur { fill: var(--accent); font-weight: 700; }
 .km-t .lab-tbl td.km-k { background: var(--surface-2); }
 .sb-tbl.km-t .lab-tbl td { white-space: normal; text-align: left; font-family: var(--f-body); min-width: 4em; }
 .sb-tbl.km-t .lab-tbl td:nth-child(3) { white-space: nowrap; text-align: center; }
+/* FFT：座標軸用淡色細線 */
+svg.lm .ff-ax { stroke: var(--line); stroke-width: 1; }
+/* Cayley–Hamilton：方括號小矩陣，2 × 2 格子；綠＝對上了，藍＝這一步算出來的 */
+.cy-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 6px 0; font: 600 14px var(--f-mono); }
+.cy-m { display: inline-flex; align-items: center; border-radius: 6px; padding: 0 2px; }
+.cy-m.ok { background: color-mix(in srgb, var(--good) 18%, var(--surface)); }
+.cy-m.cur { background: color-mix(in srgb, var(--accent) 16%, var(--surface)); }
+.cy-b { font-size: 28px; font-weight: 300; line-height: 1; color: var(--ink-2); }
+.cy-g { display: grid; grid-template-columns: auto auto; gap: 0 8px; padding: 0 2px; }
+.cy-g i { font-style: normal; text-align: right; font: 600 13px var(--f-mono); }
