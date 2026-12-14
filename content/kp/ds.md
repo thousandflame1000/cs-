@@ -58,6 +58,8 @@ dequeue: front = (front + 1) % n; return q[front];
 !! 空的條件是 `front == rear`，裝滿 8 個時 rear 會在哪裡？
 >> 犧牲一格來區分滿和空，最多 7 個。
 
+@玩 cqueue | 按播放，看 rear 繞回第 0 格；最後 enq 60 時 (rear + 1) % 5 等於 front，5 格只放得下 4 個。
+
 **用兩個堆疊做佇列**：enqueue 一律 push 進 $S_1$；dequeue 時，如果 $S_2$ 是空的，就把 $S_1$ 全部倒進 $S_2$（順序剛好反過來），再從 $S_2$ pop。
 
 單次 dequeue 最壞要搬 $n$ 個，是 $\Theta(n)$。但**每個元素一輩子只會被搬一次**，所以平均每次操作是 $O(1)$——這叫**攤銷** $O(1)$，下面第 4 節會正式學。

@@ -1,4 +1,5 @@
-/* 資工所衝刺站 — 地基與入門的互動實驗：二分搜尋、進位轉換、二補數、遞迴呼叫堆疊、樹的走訪、中序轉後序
+/* 資工所衝刺站 — 地基與入門的互動實驗：二分搜尋、進位轉換、二補數、遞迴呼叫堆疊、樹的走訪、中序轉後序、
+   成長速度、真值表、環狀佇列、連續配置、活動選擇、找零錢、KMP 的 π
    顏色只有三種意思：藍＝現在看的這一格、綠＝確定的答案、淡掉＝已經丟掉不用看；紅只給「負的權重（二補數的最高位）」。 */
 'use strict';
 
@@ -199,5 +200,238 @@ Labs.reg({
     st.innerHTML = `<div class="lf-row"><span class="lf-lab">讀到</span><span class="lf-tok">${f.t == null ? '—' : f.t}</span></div>`
       + `<div class="lf-row"><span class="lf-lab">堆疊</span><span class="lf-stk">${f.stk.map((x, i) => `<span class="lm-bit${i === f.stk.length - 1 ? ' on m' : ''}">${x}</span>`).join('') || '<span class="muted small">（空）</span>'}<em>← 頂端</em></span></div>`
       + `<div class="lf-row"><span class="lf-lab">輸出</span><span class="lf-stk">${f.out.map(x => `<span class="lm-bit${f.end ? ' on mid' : ''}">${x}</span>`).join('') || '<span class="muted small">（還沒有）</span>'}</span></div>`;
+  },
+});
+
+/* ============ 成長速度（地基：f-func、f-bigo；演算法：al-recurrence#1） ============ */
+const LFT = {
+  sec(s) {   // 每秒 10⁹ 步要跑多久
+    if (s < 1e-6) return '不到 1 微秒';
+    const U = [[1e-3, 1e-6, '微秒'], [1, 1e-3, '毫秒'], [60, 1, '秒'], [3600, 60, '分鐘'], [86400, 3600, '小時'], [3.156e7, 86400, '天']];
+    for (const [lim, u, nm] of U) if (s < lim) return `${LM.fmt(s / u, 1)} ${nm}`;
+    const y = s / 3.156e7; return y > 1.38e10 ? '比宇宙年齡還久' : y >= 1e6 ? `約 ${LFT.big(y)} 年` : `${LM.fmt(y, 1)} 年`;
+  },
+  big(x) { if (x < 1e6) return Math.round(x).toLocaleString('en-US'); const k = Math.floor(Math.log10(x)); return `${LM.fmt(x / 10 ** k, 1)} × 10^${k}`; },
+};
+Labs.reg({
+  id: 'growth', title: '成長速度：n 變大時誰先跑不完', subject: 'al', lessons: [],
+  desc: '假設電腦每秒做 10⁹ 步：n 從 10 長到 100，n、n lg n、n² 都還很快，2ⁿ 早就跑不完',
+  form: [{ id: 'ns', label: 'n 依序是（最多 8 個）', value: '10 20 40 60 100', wide: true }],
+  presets: [{ name: 'n = 10 到 100', v: { ns: '10 20 40 60 100' } }, { name: '大資料', v: { ns: '1000 100000 10000000' } }],
+  build(v) {
+    const ns = nums(v.ns).filter(x => x >= 1).slice(0, 8); if (!ns.length) throw new Error('請輸入至少一個 n ≥ 1');
+    const fs = [['lg n', n => Math.log2(n)], ['n', n => n], ['n lg n', n => n * Math.log2(n)], ['n²', n => n * n], ['n³', n => n ** 3], ['2ⁿ', n => 2 ** n]];
+    const F = [{ rows: [], note: '假設電腦每秒做 10⁹ 步（十億步）。按播放，看 n 越來越大時每種長法要跑多久。' }];
+    ns.forEach(n => {
+      const rows = fs.map(([nm, f]) => { const s = f(n); return [nm, LFT.big(s), LFT.sec(s / 1e9), s / 1e9 > 86400]; });
+      const slow = rows.filter(r => r[3]).map(r => r[0]);
+      F.push({ n, rows, note: `n = ${n.toLocaleString('en-US')}：${slow.length ? `${slow.join('、')} 已經要跑超過一天` : '全部都在一天內跑完'}${rows[3][3] ? '' : `；n² 要 ${rows[3][2]}`}。` });
+    });
+    F.push(Object.assign({}, F[F.length - 1], { end: true, note: '常數再大也沒用：n 夠大時，指數一定輸給多項式，次數大的多項式一定輸給次數小的。' }));
+    return F;
+  },
+  render(f, st) {
+    st.innerHTML = (f.n ? `<p class="lm-cap">n = <b>${f.n.toLocaleString('en-US')}</b></p>` : '')
+      + htmlTable(f.rows.map(r => [r[0], r[1], r[2]]), { head: ['長法', '大約幾步', '要跑多久'], cls: (i, j) => j === 2 && f.rows[i][3] ? 'over' : '' })
+      + `<p class="lm-cap">紅字：超過一天</p>`;
+  },
+});
+
+/* ============ 真值表（離散：dm-logic#1；地基：f-gate） ============ */
+const LTruth = {
+  parse(src) {
+    const s = String(src).replace(/<->|<=>|↔|≡/g, ' IFF ').replace(/->|=>|→/g, ' IMP ').replace(/[∧&·*]/g, ' AND ').replace(/[∨|+]/g, ' OR ').replace(/[⊕^]/g, ' XOR ').replace(/[¬!~'’]/g, ' NOT ').replace(/\(/g, ' ( ').replace(/\)/g, ' ) ');
+    const tk = s.split(/\s+/).filter(Boolean).map(t => /^(and|or|not|xor|imp|iff)$/i.test(t) ? t.toUpperCase() : t); let i = 0;
+    const vars = new Set(), peek = () => tk[i], eat = t => { if (tk[i] !== t) throw new Error(`這裡應該是 ${t === ')' ? '右括號' : t}`); i++; };
+    const atom = () => { const t = tk[i++]; if (t === '(') { const e = iff(); eat(')'); return e; } if (t === 'NOT') return { op: 'NOT', a: atom() }; if (/^[a-z]$/.test(t || '')) { vars.add(t); return { v: t }; } throw new Error('式子看不懂：' + (t || '結尾少東西')); };
+    const bin = (sub, ops) => () => { let e = sub(); while (ops.includes(peek())) { const op = tk[i++]; e = { op, a: e, b: sub() }; } return e; };
+    const and = bin(atom, ['AND']), xor = bin(and, ['XOR']), or = bin(xor, ['OR']);
+    const imp = () => { const a = or(); if (peek() === 'IMP') { i++; return { op: 'IMP', a, b: imp() }; } return a; };   // 右結合
+    const iff = bin(imp, ['IFF']);
+    const e = iff(); if (i < tk.length) throw new Error('式子後面多了：' + tk.slice(i).join(' '));
+    return { e, vars };
+  },
+  ev(e, env) {
+    if (e.v) return env[e.v]; const a = LTruth.ev(e.a, env); if (e.op === 'NOT') return !a; const b = LTruth.ev(e.b, env);
+    return { AND: a && b, OR: a || b, XOR: a !== b, IMP: !a || b, IFF: a === b }[e.op];
+  },
+};
+Labs.reg({
+  id: 'truth', title: '真值表：每一種真假組合代進去', subject: 'dm', lessons: ['dm-logic'],
+  desc: '把 p、q（、r）的每一種真假組合代進去；兩個式子每一列都一樣，就是等價',
+  form: [{ id: 'e', label: '式子（可打 ! & | -> <-> ^）', value: 'p -> q', wide: true }, { id: 'e2', label: '跟這個比（可空白）', value: '!q -> !p', wide: true }, { id: 'bin', label: '用 1／0 表示', type: 'check', value: false }],
+  presets: [{ name: '逆否：等價', v: { e: 'p -> q', e2: '!q -> !p' } }, { name: '逆命題：不等價', v: { e: 'p -> q', e2: 'q -> p' } }, { name: '笛摩根', v: { e: '!(p & q)', e2: '!p | !q' } }, { name: 'XOR 閘', v: { e: 'a ^ b', e2: '(a | b) & !(a & b)', bin: true } }],
+  build(v) {
+    const A = LTruth.parse(v.e), B = String(v.e2 || '').trim() ? LTruth.parse(v.e2) : null;
+    const vars = [...new Set([...A.vars, ...(B ? B.vars : [])])].sort(); if (!vars.length || vars.length > 3) throw new Error('變數要 1 到 3 個（單一字母）');
+    const bin = v.bin === true || v.bin === 'true', T = x => bin ? (x ? '1' : '0') : (x ? 'T' : 'F');
+    const head = [...vars, String(v.e).trim(), ...(B ? [String(v.e2).trim()] : [])], rows = [], F = [{ head, rows: [], note: `${vars.length} 個變數，共 ${2 ** vars.length} 種真假組合。一列一列代進去。` }];
+    for (let m = 0; m < 2 ** vars.length; m++) {
+      const env = {}; vars.forEach((x, j) => { const bit = !!((m >> (vars.length - 1 - j)) & 1); env[x] = bin ? bit : !bit; });   // 0／1 從 00 開始；T／F 照課本從 TT 開始
+      const a = LTruth.ev(A.e, env), b = B ? LTruth.ev(B.e, env) : null;
+      rows.push({ c: [...vars.map(x => T(env[x])), T(a), ...(B ? [T(b)] : [])], a, diff: B ? a !== b : false });
+      F.push({ head, rows: rows.slice(), cur: m, note: `${vars.map(x => `${x} = ${T(env[x])}`).join('、')}：左邊 ${T(a)}${B ? `，右邊 ${T(b)}${a !== b ? '，不一樣' : ''}` : ''}。` });
+    }
+    const diff = rows.filter(r => r.diff).length, nt = rows.filter(r => r.a).length;
+    F.push({ head, rows, end: true, note: B ? (diff ? `有 ${diff} 列不一樣（紅字），所以不等價。` : '每一列都一樣，所以兩個式子等價。') : nt === rows.length ? '每一列都是真：這是恆真式。' : nt === 0 ? '每一列都是假：這是矛盾式。' : `${rows.length} 列裡有 ${nt} 列是真。` });
+    return F;
+  },
+  render(f, st) {
+    st.innerHTML = htmlTable(f.rows.map(r => r.c), { head: f.head.map(h => esc(h)), cls: (i, j) => [i === f.cur ? 'cur' : '', f.rows[i].diff && j >= f.head.length - 2 && f.end ? 'over' : ''].join(' ') });
+  },
+});
+
+/* ============ 環狀佇列（資結：ds-amortized#1；地基：f-list） ============ */
+Labs.reg({
+  id: 'cqueue', title: '環狀佇列：front、rear 繞一圈', subject: 'ds', lessons: ['ds-amortized'],
+  desc: 'front 指第一個元素的前一格、rear 指最後一個；空：front == rear；滿：(rear + 1) % n == front，所以最多放 n − 1 個',
+  form: [{ id: 'n', label: '格數 n（3 到 8）', type: 'number', value: '5', size: 3 }, { id: 'ops', label: '操作（enq 數字；deq）', value: 'enq 10; enq 20; enq 30; deq; enq 40; enq 50; enq 60', wide: true }],
+  presets: [{ name: '繞回第 0 格、最後滿了', v: { n: '5', ops: 'enq 10; enq 20; enq 30; deq; enq 40; enq 50; enq 60' } }, { name: '拿到空', v: { n: '4', ops: 'enq 1; enq 2; deq; deq; deq' } }],
+  build(v) {
+    const n = Math.floor(+v.n); if (!(n >= 3 && n <= 8)) throw new Error('格數請輸入 3 到 8');
+    const ops = String(v.ops).split(/[;；\n]+/).map(x => x.trim()).filter(Boolean); if (ops.length > 14) throw new Error('最多 14 個操作');
+    const q = Array(n).fill(''), F = []; let front = 0, rear = 0;
+    const cnt = () => (rear - front + n) % n, snap = (note, ex = {}) => F.push(Object.assign({ q: q.slice(), n, front, rear, cnt: cnt(), note }, ex));
+    snap(`front = rear = 0：空的。最多能放 ${n} − 1 = ${n - 1} 個。`);
+    for (const op of ops) {
+      const m = op.match(/^(enq|deq)\s*(-?\d+)?$/i); if (!m) throw new Error('看不懂：' + op);
+      if (m[1].toLowerCase() === 'enq') {
+        if ((rear + 1) % n === front) { snap(`enq ${m[2]}：(rear + 1) % ${n} = ${(rear + 1) % n} = front，滿了，放不進去。`, { full: true }); continue; }
+        rear = (rear + 1) % n; q[rear] = m[2] || '?'; snap(`enq ${m[2]}：rear = (rear + 1) % ${n} = ${rear}，放進第 ${rear} 格。${rear === 0 ? '繞回第 0 格了。' : ''}`, { hit: rear });
+      } else {
+        if (front === rear) { snap('deq：front == rear，空的，拿不出東西。', { empty: true }); continue; }
+        front = (front + 1) % n; const x = q[front]; q[front] = ''; snap(`deq：front = (front + 1) % ${n} = ${front}，拿出第 ${front} 格的 ${x}。`, { hit: front, out: x });
+      }
+    }
+    F.push(Object.assign({}, F[F.length - 1], { end: true, hit: null, note: `現在有 (rear − front + n) % n = (${rear} − ${front} + ${n}) % ${n} = ${cnt()} 個。` }));
+    return F;
+  },
+  render(f, st) {
+    const inq = i => { for (let k = 1; k <= f.cnt; k++) if ((f.front + k) % f.n === i) return true; return false; };
+    st.innerHTML = LF.cells(f.q.map(x => x === '' ? '·' : x), i => i === f.hit ? 'on' : inq(i) ? '' : 'off', { idx: true, lab: i => [i === f.front ? 'front' : '', i === f.rear ? 'rear' : ''].filter(Boolean).join(' / ') })
+      + `<p class="lm-cap">${f.full ? '<b class="bad-t">滿了</b>　' : f.empty ? '<b class="bad-t">空的</b>　' : ''}佇列裡有 ${f.cnt} 個　淡：不在佇列裡的格子</p>`;
+  },
+});
+
+/* ============ 連續配置：first／best／worst fit（OS：os-memory#2） ============ */
+Labs.reg({
+  id: 'fit', title: 'First／Best／Worst fit：洞要選哪個', subject: 'os', lessons: ['os-memory'],
+  desc: 'first 挑第一個夠大的、best 挑夠大的裡面最小的、worst 挑最大的；放不下時看外部碎片',
+  form: [{ id: 'alg', label: '策略', type: 'select', value: 'first', options: [['first', 'First-fit'], ['best', 'Best-fit'], ['worst', 'Worst-fit']] }, { id: 'holes', label: '空洞大小（照位址順序，KB）', value: '100 500 200 300 600', wide: true }, { id: 'req', label: '依序要放的行程（KB）', value: '212 417 112 426', wide: true }],
+  presets: [{ name: 'First-fit', v: { alg: 'first' } }, { name: 'Best-fit', v: { alg: 'best' } }, { name: 'Worst-fit', v: { alg: 'worst' } }],
+  build(v) {
+    const h = nums(v.holes), rq = nums(v.req); if (!h.length || h.length > 8 || !rq.length || rq.length > 8) throw new Error('洞和行程各 1 到 8 個');
+    const nm = { first: 'First-fit', best: 'Best-fit', worst: 'Worst-fit' }[v.alg] || 'First-fit', F = [{ h: h.slice(), note: `${nm}：依序放 ${rq.join('、')} KB。` }];
+    let fail = 0;
+    rq.forEach(r => {
+      const ok = h.map((x, i) => x >= r ? i : -1).filter(i => i >= 0);
+      F.push({ h: h.slice(), r, ok, note: `要放 ${r} KB：${ok.length ? `夠大的洞有 ${ok.map(i => h[i]).join('、')}` : '沒有一個洞夠大'}。` });
+      if (!ok.length) { fail++; const tot = h.reduce((a, b) => a + b, 0); F.push({ h: h.slice(), r, ok, bad: true, note: `${r} KB 放不下：洞加起來還有 ${tot} KB，但沒有一個洞連續夠大，這就是外部碎片。` }); return; }
+      const pick = v.alg === 'best' ? ok.reduce((a, b) => h[b] < h[a] ? b : a) : v.alg === 'worst' ? ok.reduce((a, b) => h[b] > h[a] ? b : a) : ok[0];
+      const why = v.alg === 'best' ? '夠大的裡面最小的' : v.alg === 'worst' ? '最大的' : '第一個夠大的';
+      F.push({ h: h.slice(), r, ok, pick, note: `選 ${h[pick]} KB（${why}），放進去後剩 ${h[pick] - r} KB。` });
+      h[pick] -= r;
+    });
+    F.push({ h: h.slice(), end: true, note: `${nm}：${fail ? `有 ${fail} 個放不下` : '全部放得下'}；剩下的洞 ${h.join('、')} KB。` });
+    return F;
+  },
+  render(f, st) {
+    st.innerHTML = LF.cells(f.h, i => i === f.pick ? 'on' : f.ok && f.ok.includes(i) ? '' : f.ok ? 'off' : '', { w: 64, idx: true }) + (f.r ? `<p class="lm-cap">要放 <b>${f.r}</b> KB${f.bad ? '　<b class="bad-t">放不下</b>' : ''}　淡：太小的洞</p>` : '');
+  },
+});
+
+/* ============ 活動選擇（演算法：al-greedy#2） ============ */
+Labs.reg({
+  id: 'activity', title: '活動選擇：先挑最早結束的', subject: 'al', lessons: ['al-greedy'],
+  desc: '照結束時間排序，能放就放；換成「最短的先」或「最早開始的先」，就可能排得比較少',
+  form: [{ id: 'acts', label: '活動（開始-結束）', value: '1-4 3-5 0-6 5-7 3-9 5-9 6-10 8-11 8-12 2-14 12-16', wide: true }, { id: 'rule', label: '規則', type: 'select', value: 'end', options: [['end', '最早結束的先（對）'], ['short', '最短的先'], ['start', '最早開始的先']] }],
+  presets: [{ name: '最早結束（課本例）', v: { rule: 'end' } }, { name: '最短的先：反例', v: { acts: '1-5 4-7 6-10', rule: 'short' } }, { name: '最早開始：反例', v: { acts: '1-10 2-3 4-5', rule: 'start' } }],
+  build(v) {
+    const A = String(v.acts).split(/[\s,，]+/).filter(Boolean).map((x, i) => { const m = x.match(/^(\d+)\s*-\s*(\d+)$/); if (!m || +m[1] >= +m[2]) throw new Error('活動要寫成 開始-結束，例如 1-4'); return { i, s: +m[1], e: +m[2], nm: String.fromCharCode(65 + i) }; });
+    if (!A.length || A.length > 12) throw new Error('活動 1 到 12 個');
+    const key = { end: a => a.e, short: a => a.e - a.s, start: a => a.s }[v.rule] || (a => a.e), rn = { end: '結束時間', short: '長度', start: '開始時間' }[v.rule] || '結束時間';
+    const ord = A.slice().sort((a, b) => key(a) - key(b) || a.e - b.e), pick = [], F = [{ A, pick: [], note: `照${rn}由小到大看：${ord.map(a => a.nm).join(' ')}。` }];
+    const clash = a => pick.some(b => a.s < b.e && b.s < a.e);
+    ord.forEach(a => {
+      if (clash(a)) F.push({ A, pick: pick.slice(), cur: a.i, skip: true, note: `${a.nm}（${a.s}–${a.e}）跟已經選的重疊，跳過。` });
+      else { pick.push(a); F.push({ A, pick: pick.slice(), cur: a.i, note: `${a.nm}（${a.s}–${a.e}）不衝突，選它。` }); }
+    });
+    let best = 0, last = -Infinity; A.slice().sort((a, b) => a.e - b.e).forEach(a => { if (a.s >= last) { best++; last = a.e; } });
+    F.push({ A, pick, end: true, note: `選了 ${pick.length} 個：${pick.map(a => a.nm).join(' ')}。最多能排 ${best} 個${pick.length < best ? '，這個規則排少了' : ''}。` });
+    return F;
+  },
+  render(f, st) {
+    const mx = Math.max(...f.A.map(a => a.e)), sx = Math.min(30, 560 / mx), W = mx * sx + 60, H = f.A.length * 26 + 34, on = new Set(f.pick.map(a => a.i));
+    let s = '';
+    for (let t = 0; t <= mx; t += mx > 20 ? 5 : 2) s += LM.line(40 + t * sx, 8, 40 + t * sx, H - 18, 'grid') + LM.text(40 + t * sx, H - 4, t, 'am');
+    f.A.forEach((a, k) => {
+      const y = 12 + k * 26, cls = a.i === f.cur ? (f.skip ? 'off' : 'on') : on.has(a.i) ? 'on mid' : '';
+      s += LM.text(30, y + 15, a.nm, 'am', 'end') + `<g class="lm-cell ${cls}"><rect x="${40 + a.s * sx}" y="${y}" width="${(a.e - a.s) * sx}" height="18" rx="4"/></g>`;
+    });
+    st.innerHTML = LM.W(W, H, s) + '<p class="lm-cap">綠：已經選的　藍：這次看的　淡：重疊、跳過</p>';
+  },
+});
+
+/* ============ 找零錢：貪婪 vs DP（演算法：al-greedy#6） ============ */
+Labs.reg({
+  id: 'coin', title: '找零錢：貪婪會錯，DP 不會', subject: 'al', lessons: ['al-greedy', 'al-dp'],
+  desc: '貪婪每次拿最大的；DP 算 M[a]＝湊 a 元最少幾枚＝1 + 最小的 M[a − 幣值]',
+  form: [{ id: 'c', label: '幣值', value: '1 3 4', size: 12 }, { id: 'a', label: '金額（1 到 30）', type: 'number', value: '6', size: 4 }],
+  presets: [{ name: '{1,3,4} 湊 6', v: { c: '1 3 4', a: '6' } }, { name: '{1,7,10} 湊 14', v: { c: '1 7 10', a: '14' } }, { name: '{1,5,10,25} 湊 30（貪婪對）', v: { c: '1 5 10 25', a: '30' } }],
+  build(v) {
+    const C = [...new Set(nums(v.c))].filter(x => x >= 1).sort((a, b) => a - b), amt = Math.floor(+v.a);
+    if (!C.includes(1)) throw new Error('幣值要有 1，才湊得出每個金額'); if (!(amt >= 1 && amt <= 30)) throw new Error('金額請輸入 1 到 30');
+    const F = [], g = []; let r = amt;
+    F.push({ g: [], M: [], note: `幣值 ${C.join('、')}，要湊 ${amt} 元。先用貪婪：每次拿不超過剩下金額的最大幣值。` });
+    while (r > 0) { const c = C.filter(x => x <= r).pop(); g.push(c); r -= c; F.push({ g: g.slice(), M: [], note: `剩 ${r + c} 元，拿 ${c}，剩 ${r}。` }); }
+    const M = [0], P = [0];
+    F.push({ g, M: M.slice(), gd: true, note: `貪婪用了 ${g.length} 枚：${g.join(' + ')}。再用 DP 算真正最少幾枚：M[0] = 0。` });
+    for (let a = 1; a <= amt; a++) {
+      let best = Infinity, bc = 0; C.forEach(c => { if (c <= a && M[a - c] + 1 < best) { best = M[a - c] + 1; bc = c; } });
+      M.push(best); P.push(bc);
+      F.push({ g, M: M.slice(), gd: true, cur: a, note: `M[${a}] = 1 + min(${C.filter(c => c <= a).map(c => `M[${a - c}]`).join(', ')}) = ${best}（最後一枚拿 ${bc}）。` });
+    }
+    const opt = []; for (let a = amt; a > 0; a -= P[a]) opt.push(P[a]);
+    F.push({ g, M, gd: true, cur: amt, end: true, note: opt.length < g.length ? `最少 ${opt.length} 枚：${opt.join(' + ')}。貪婪的 ${g.length} 枚不是最少，所以要用 DP。` : `最少 ${opt.length} 枚，跟貪婪一樣：這組幣值貪婪剛好是對的。` });
+    return F;
+  },
+  render(f, st) {
+    let h = `<div class="lf-row"><span class="lf-lab">貪婪</span><span class="lf-stk">${f.g.map(c => `<span class="lm-bit${f.gd ? '' : ' on m'}">${c}</span>`).join('') || '<span class="muted small">（還沒開始）</span>'}</span></div>`;
+    if (f.M.length) h += htmlTable([f.M.map((_, a) => a), f.M], { head: null, cls: (i, j) => (j === f.cur ? (f.end ? 'ok' : 'cur') : '') + (i === 0 ? ' kk' : '') }) + '<p class="lm-cap">上：金額 a　下：M[a]＝最少幾枚</p>';
+    st.innerHTML = h;
+  },
+});
+
+/* ============ KMP 的 prefix function π（演算法：al-prob#3） ============ */
+Labs.reg({
+  id: 'kmp', title: 'KMP 的 π：最長的「前綴＝後綴」', subject: 'al', lessons: ['al-prob'],
+  desc: 'π[q]＝前 q 個字裡，既是前綴又是後綴的最長長度；比不下去時退回 π[k]，不用從頭來',
+  form: [{ id: 'p', label: '模式字串 P', value: 'ababaca', size: 16 }],
+  presets: [{ name: 'ababaca', v: { p: 'ababaca' } }, { name: 'aabaaab（對答案）', v: { p: 'aabaaab' } }, { name: 'abcabcabd', v: { p: 'abcabcabd' } }],
+  build(v) {
+    const P = String(v.p).trim(); if (!P.length || P.length > 14 || /\s/.test(P)) throw new Error('請輸入 1 到 14 個字、不要空白');
+    const m = P.length, pi = Array(m + 1).fill(null); pi[1] = 0; let k = 0;
+    const F = [{ P, pi: pi.slice(), q: 1, k: 0, note: `π[1] = 0：只有 1 個字時，不能拿整段自己算。` }];
+    for (let q = 2; q <= m; q++) {
+      const fall = [];
+      while (k > 0 && P[k] !== P[q - 1]) { fall.push(k); k = pi[k]; }
+      if (P[k] === P[q - 1]) k++;
+      pi[q] = k;
+      F.push({ P, pi: pi.slice(), q, k, note: `前 ${q} 個字 \`${P.slice(0, q)}\`：${fall.length ? `接不下去，退回 π[${fall.join(']、π[')}]；` : ''}${k ? `開頭 \`${P.slice(0, k)}\` 和結尾 \`${P.slice(q - k, q)}\` 一樣，π[${q}] = ${k}。` : `沒有一樣的前綴和後綴，π[${q}] = 0。`}` });
+    }
+    F.push(Object.assign({}, F[F.length - 1], { end: true, note: `π = [${pi.slice(1).join(', ')}]。比對失敗時，模式直接往右滑到「前綴對齊後綴」的位置，文字不用往回讀。` }));
+    return F;
+  },
+  render(f, st) {
+    const w = 40, n = f.P.length, sh = f.q - f.k, H = 140;
+    let s = '';
+    for (let i = 0; i < n; i++) {
+      const X = 60 + i * w, cls = i < f.q ? (i >= f.q - f.k ? 'on' : '') : 'off';
+      s += `<g class="lm-cell ${cls}"><rect x="${X}" y="10" width="${w - 4}" height="34" rx="5"/><text class="v" x="${X + (w - 4) / 2}" y="33" style="font-size:16px">${esc(f.P[i])}</text></g>` + LM.text(X + (w - 4) / 2, 58, i + 1, 'am');
+      if (f.k && i < f.k) { const Y = 66, X2 = 60 + (sh + i) * w; s += `<g class="lm-cell on mid"><rect x="${X2}" y="${Y}" width="${w - 4}" height="34" rx="5"/><text class="v" x="${X2 + (w - 4) / 2}" y="${Y + 23}" style="font-size:16px">${esc(f.P[i])}</text></g>`; }
+      s += LM.text(X + (w - 4) / 2, 128, f.pi[i + 1] == null ? '' : f.pi[i + 1], i + 1 === f.q ? 'cur' : '');
+    }
+    s += LM.text(30, 33, 'P', 'am') + LM.text(30, 89, '前綴', 'am') + LM.text(30, 128, 'π', 'am');
+    st.innerHTML = LM.W(60 + n * w + 10, H, s) + '<p class="lm-cap">藍：後綴　綠：搬下來對齊的前綴（一樣長＝π[q]）</p>';
   },
 });
