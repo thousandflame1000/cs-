@@ -3260,7 +3260,7 @@ Labs.reg({
     let total = 0;
     S.forEach((p, i) => {
       const cmp = [];
-      for (let j = i + 1; j < S.length && S[j].y - p.y < del; j++) cmp.push(S[j]);
+      for (let j = i + 1; j < S.length && S[j].y - p.y < del - 1e-9; j++) cmp.push(S[j]);
       total += cmp.length;
       const got = cmp.map(q => [CP.d(p, q), p, q]).filter(c => c[0] < best[0] - 1e-12).sort((a, b) => a[0] - b[0])[0];
       const old = best; if (got) best = got;
@@ -3472,28 +3472,28 @@ Labs.reg({
         let u = 0; while (used.has(u)) u++;
         const waw = x.d ? S.findIndex((s, j) => j < n && I[j].d === x.d && act(j, c)) : -1;
         if (u < cnt[x.t] && waw < 0) E.push([n, 'is', u]);
-        else if (waw >= 0) { W[n] = ['is', 'WAW']; lost.waw++; why.push([`${n}is`, `${name(n)} 不能發出：${name(waw)} 還沒寫 ${x.d}（WAW）。後面的指令也跟著排隊`]); }
-        else { const h = S.findIndex((s, j) => j !== n && I[j].t === x.t && act(j, c)); W[n] = ['is', '結構']; lost.st++; why.push([`${n}is`, `${name(n)} 不能發出：${SB.T[x.t]}單元${h >= 0 && cnt[x.t] === 1 ? `還被 ${name(h)} 占著` : '都被占著'}（結構）`]); }
+        else if (waw >= 0) { W[n] = ['is', 'WAW']; lost.waw++; why.push([`${n}is`, `${name(n)} 不能發出：${name(waw)} 還沒寫 ${x.d}（WAW）。後面的指令也跟著排隊`, waw, 'wr', `${name(n)} 不能發出：${name(waw)} 這週期才寫 ${x.d}，下一週期才能發出（WAW）`]); }
+        else { const h = S.findIndex((s, j) => j !== n && I[j].t === x.t && act(j, c)); W[n] = ['is', '結構']; lost.st++; why.push([`${n}is`, `${name(n)} 不能發出：${SB.T[x.t]}單元${h >= 0 && cnt[x.t] === 1 ? `還被 ${name(h)} 占著` : '都被占著'}（結構）`, cnt[x.t] === 1 ? h : -1, 'wr', `${name(n)} 不能發出：${name(h)} 這週期才寫回、放出${SB.T[x.t]}單元，下一週期才能用（結構）`]); }
       }
       S.forEach((s, i) => {
         if (s.is == null || s.is >= c || s.rd != null) return;
         const miss = I[i].s.find(r => { const p = prod(i, r); return p >= 0 && !(S[p].wr != null && S[p].wr < c); });
         if (miss == null) E.push([i, 'rd']);
-        else { W[i] = ['rd', '等' + miss]; lost.raw++; why.push([`${i}rd`, `${name(i)} 等 ${miss}：${name(prod(i, miss))} 還沒寫回（RAW）`]); }
+        else { const p = prod(i, miss); W[i] = ['rd', '等' + miss]; lost.raw++; why.push([`${i}rd`, `${name(i)} 等 ${miss}：${name(p)} 還沒寫回（RAW）`, p, 'wr', `${name(i)} 等 ${miss}：${name(p)} 這週期才寫回，下一週期才能讀（RAW）`]); }
       });
       S.forEach((s, i) => { if (s.rd != null && s.ex == null) { if (s.rd + lat[I[i].t] === c) E.push([i, 'ex']); else W[i] = ['ex', '…']; } });
       S.forEach((s, i) => {
         if (s.ex == null || s.ex >= c || s.wr != null) return;
         const j = I[i].d ? I.findIndex((y, k) => k < i && y.s.includes(I[i].d) && !(S[k].rd != null && S[k].rd < c)) : -1;
         if (j < 0) E.push([i, 'wr']);
-        else { W[i] = ['wr', 'WAR']; lost.war++; why.push([`${i}wr`, `${name(i)} 算完了，但 ${name(j)} 還沒讀 ${I[i].d} 的舊值，不能寫（WAR）`]); }
+        else { W[i] = ['wr', 'WAR']; lost.war++; why.push([`${i}wr`, `${name(i)} 算完了，但 ${name(j)} 還沒讀 ${I[i].d} 的舊值，不能寫（WAR）`, j, 'rd', `${name(i)} 算完了，但 ${name(j)} 這週期才讀 ${I[i].d}，下一週期才能寫（WAR）`]); }
       });
       E.sort((a, b) => a[0] - b[0]).forEach(([i, k, u]) => {
         S[i][k] = c; if (k === 'is') S[i].u = u;
         const x = I[i];
         say.push(k === 'is' ? `${name(i)} 發出到${SB.uname(x.t, u, cnt)}` : k === 'rd' ? `${name(i)} 讀運算元` : k === 'ex' ? `${name(i)} 算完` : `${name(i)} 寫回${x.d ? ' ' + x.d : ''}`);
       });
-      const fresh = why.filter(([k]) => !seen[k]).map(([k, t]) => { seen[k] = 1; return t; });
+      const fresh = why.filter(([k]) => !seen[k]).map(([k, t, dj, ds, same]) => { seen[k] = 1; return same && E.some(e => e[0] === dj && e[1] === ds) ? same : t; });
       if (E.length || fresh.length) F.push({ I, S: S.map(s => ({ ...s })), E: E.map(([i, k]) => i + k), W, c, cnt, tag: `週期 ${c}`,
         note: `週期 ${c}：${[say.join('，'), ...fresh].filter(Boolean).join('。')}。` });
     }
@@ -3738,7 +3738,7 @@ Labs.reg({
     for (let b = 0; b < 1 << m; b++) { const s = []; for (let i = 0; i < m; i++) if (b >> i & 1) s.push(i); if (GM.ok(G, s, mode)) indep.push(s); }
     const best = indep.reduce((a, s) => (sum(s) > sum(a) ? s : a), []), g = sum(pick), o = sum(best), set = s => `{${s.map(nm).join(', ')}}`;
     let note;
-    if (o === g) note = `貪婪拿到 ${set(pick)}，總權重 ${g}，就是最佳。${mode === 'forest' ? '無環的邊集是擬陣，貪婪一定對。Kruskal 是同一件事（由小到大＝權重取負號）。' : '這次剛好對，但匹配不是擬陣，不保證。'}`;
+    if (o === g) note = `貪婪拿到 ${set(pick)}，總權重 ${g}，就是最佳。${mode === 'forest' ? '無環的邊集是擬陣，貪婪一定對。Kruskal 是同一件事，只是由小到大：把權重換成 w₀ − w（w₀ 比所有權重都大）再由大到小。' : '這次剛好對，但匹配不是擬陣，不保證。'}`;
     else {
       const cand = [pick, ...indep];
       let A = null, B = null;
@@ -3815,11 +3815,11 @@ Labs.reg({
   presets: [
     { name: '直接 test_and_set', v: { alg: 'tas', k: '3', h: '4' } },
     { name: 'test-and-test-and-set', v: { alg: 'ttas', k: '3', h: '4' } },
-    { name: '例題：7 個在等、TTAS', v: { alg: 'ttas', k: '7', h: '3' } },
+    { name: '例題：8 個在等、TTAS', v: { alg: 'ttas', k: '8', h: '3' } },
   ],
   build(v) {
     const alg = v.alg === 'ttas' ? 'ttas' : 'tas', k = parseInt(v.k, 10), H = parseInt(v.h, 10);
-    if (!(k >= 2 && k <= 7)) throw new Error('在等的核心數 2～7');
+    if (!(k >= 2 && k <= 8)) throw new Error('在等的核心數 2～8');
     if (!(H >= 1 && H <= 6)) throw new Error('持有 1～6 輪');
     const F = SPL.run(alg, k, H), z = F[F.length - 1], o = SPL.run(alg === 'tas' ? 'ttas' : 'tas', k, H, false);
     F.forEach(f => { f.tag = f.released ? `釋放後 ${f.busAfter} 次` : `持有中 ${f.busHold} 次`; });
