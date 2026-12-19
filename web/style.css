@@ -2950,3 +2950,7 @@ mark.co-k { background: none; color: var(--accent); font-weight: 700; box-shadow
 
 /* 會滑動的 HTML 方塊（data-k）：行內元素套不上 transform，改成 inline-block 才滑得動 */
 .lab-stage span[data-k], .lab-stage b[data-k] { display: inline-block; }
+
+/* 例題範例：例題做完才能點（淡＋虛線＝先放著） */
+.lab-presets .pre-lock { opacity: .45; border-style: dashed; cursor: not-allowed; }
+.lab-presets .pre-lock::after { content: '（做完例題）'; font-size: .85em; margin-left: 2px; }

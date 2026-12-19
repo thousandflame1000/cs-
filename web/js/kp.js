@@ -443,13 +443,23 @@ const KP = (() => {
       this.reveal();
     },
     /* 玩一玩：收起來的（在「前面」裡）等打開才掛；掛的時候表單收進「換數字」，捲到畫面裡自動播一次 */
+    /* 範例名稱是「例題…」的，是拿來對這一節例題答案的：例題還沒做完就先鎖著（淡、虛線），做完自動打開 */
+    lockEx(h) {
+      const k = this.k, s = peek(k) || {}, sg = stageOf(k), exs = (N[k] && N[k].examples) || [], L = exs[exs.length - 1];
+      const open = !exs.length || sg === 'prac' || sg === 'done' || (sg === 'ex' && (s.ex || 0) >= exs.length - 1 && L && (s.es || 0) >= L.steps.length);
+      $$('.lab-presets button', h).forEach(b => {
+        if (!/^例題/.test(b.textContent.trim())) return;
+        b.disabled = !open; b.classList.toggle('pre-lock', !open); b.title = open ? '' : '做完這一節的例題才開';
+      });
+    },
     mountLabs(keep) {
       const k = this.k;
       $$('#kpStream .kp-lab-host').forEach(h => {
-        if (keep[h.dataset.key]) { h.appendChild(keep[h.dataset.key]); return; }
+        if (keep[h.dataset.key]) { h.appendChild(keep[h.dataset.key]); this.lockEx(h); return; }
         const go = () => {
           if (h.firstElementChild) return;
           Labs.mountFolded(h.dataset.lab, h, h.dataset.p || '', true, true);
+          this.lockEx(h);
           h.addEventListener('pointerdown', () => {
             const L = S.day(); L.labs = L.labs || []; if (!L.labs.includes(h.dataset.lab)) L.labs.push(h.dataset.lab);
             if (!h._logged) { h._logged = 1; log(k, 'lab', null, { id: h.dataset.lab }); }

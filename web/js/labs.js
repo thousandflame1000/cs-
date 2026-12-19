@@ -150,12 +150,20 @@ function steady(note, stage, frames, render) {
     walk(root, '', true); return out;
   };
   // 每一組裡所有步驟出現過的塊，合成一個先後順序；om＝連上下 margin 的高度（留空白用）
-  const om = new Map(), merge = bs => {
+  const om = new Map(), ob = new Map(), merge = bs => {
     const by = new Map(); bs.forEach(([k, , g]) => { if (!by.has(g)) by.set(g, []); by.get(g).push(k); });
     by.forEach((ks, g) => {
       if (!order.has(g)) order.set(g, []); const o = order.get(g);
       ks.forEach((k, i) => { if (o.includes(k)) return; const prev = ks.slice(0, i).reverse().find(x => o.includes(x)); o.splice(prev ? o.indexOf(prev) + 1 : 0, 0, k); });
     });
+  };
+  // 一塊佔掉的垂直空間：[它上面的空隙＋自己的高, 它下面的空隙]（量實際位置，margin 疊在一起、從孩子穿出來的都算進去）
+  // 連續缺好幾塊時＝每塊的「上空隙＋高」加起來，再加最後一塊的下空隙（中間的空隙才不會算兩次）
+  const ctop = el => { const r = el.getBoundingClientRect(), cs = getComputedStyle(el); return r.top + parseFloat(cs.borderTopWidth) + parseFloat(cs.paddingTop); };
+  const slot = el => {
+    const r = el.getBoundingClientRect(), pv = el.previousElementSibling, nx = el.nextElementSibling;
+    const above = r.top - (pv ? pv.getBoundingClientRect().bottom : ctop(el.parentNode)), below = nx ? nx.getBoundingClientRect().top - r.bottom : parseFloat(getComputedStyle(el).marginBottom);
+    return [Math.max(0, above) + r.height, Math.max(0, below)];
   };
   // 只在上下疊的容器裡留空白（grid 或橫排插一塊空白會把位置擠掉）
   const vert = el => { const cs = getComputedStyle(el); return cs.display === 'block' || (cs.display.includes('flex') && cs.flexDirection.startsWith('column')); };
@@ -163,11 +171,19 @@ function steady(note, stage, frames, render) {
     const bs = blocks(stage), els = new Map(bs.map(([k, el]) => [k, el])), groups = new Map([['', stage], ...bs.map(([k, el]) => [k, el])]);
     order.forEach((o, g) => {
       const par = groups.get(g); if (!par || !vert(par)) return;
+      // 連續缺好幾塊就合成一塊空白；空白先放 1px，量出它上下實際的空隙，再把高度補到「缺的那幾塊原本佔的空間」
+      let run = 0;
       o.forEach((k, i) => {
-        if (els.has(k) || !om.get(k)) return;
-        const nxt = o.slice(i + 1).find(x => els.has(x)); if (!nxt) return;   // 後面沒有東西會被推動，就不用留
-        const el = els.get(nxt), sp = document.createElement('div'); sp.className = 'lx-sp'; sp.setAttribute('aria-hidden', 'true'); sp.style.height = om.get(k) + 'px';
+        if (els.has(k)) { run = 0; return; }
+        run += om.get(k) || 0;
+        const nk = o[i + 1]; if (nk !== undefined && !els.has(nk)) return;   // 下一塊也缺：繼續累積
+        const nxt = o.slice(i + 1).find(x => els.has(x)); if (!nxt || !run) return;   // 後面沒有東西會被推動，就不用留
+        run += ob.get(k) || 0;
+        const el = els.get(nxt), sp = document.createElement('div'); sp.className = 'lx-sp'; sp.setAttribute('aria-hidden', 'true'); sp.style.height = '1px';
         el.parentNode.insertBefore(sp, el);
+        const r = sp.getBoundingClientRect(), pv = sp.previousElementSibling;
+        const above = r.top - (pv ? pv.getBoundingClientRect().bottom : ctop(sp.parentNode)), below = el.getBoundingClientRect().top - r.bottom;
+        sp.style.height = Math.max(1, run - Math.max(0, above) - Math.max(0, below)) + 'px'; run = 0;
       });
     });
   };
@@ -183,10 +199,10 @@ function steady(note, stage, frames, render) {
     note.style.minHeight = '';
     for (const f of frames.length > 200 ? [] : frames) { note.innerHTML = f.note ? md(f.note) : ''; mx = Math.max(mx, note.offsetHeight); }
     note.innerHTML = keep; if (mx) note.style.minHeight = mx + 'px';
-    stage.style.minHeight = ''; hmax = 0; colw.clear(); rowh.clear(); bh.clear(); om.clear(); order.clear();
+    stage.style.minHeight = ''; hmax = 0; colw.clear(); rowh.clear(); bh.clear(); om.clear(); ob.clear(); order.clear();
     // 先在看不到的地方把每一步都畫一次：量出每一欄最寬多少、畫面最高多少，之後每一步都用這個尺寸，表格不會左右跳、下面的東西不會上下跳
     if (render && frames.length <= 200 && stage.parentNode) {
-      const meas = (g, f) => { render(f, g); fitLab(g); grow(g); setw(g); rows(g); const bs = blocks(g); bs.forEach(([k, el]) => { const cs = getComputedStyle(el); bh.set(k, Math.max(bh.get(k) || 0, el.offsetHeight)); om.set(k, Math.max(om.get(k) || 0, el.offsetHeight + parseFloat(cs.marginTop) + parseFloat(cs.marginBottom))); }); merge(bs); hmax = Math.max(hmax, g.offsetHeight); };
+      const meas = (g, f) => { render(f, g); fitLab(g); grow(g); setw(g); rows(g); const bs = blocks(g); bs.forEach(([k, el]) => { const [a, b] = slot(el); bh.set(k, Math.max(bh.get(k) || 0, el.offsetHeight)); om.set(k, Math.max(om.get(k) || 0, a)); ob.set(k, Math.max(ob.get(k) || 0, b)); }); merge(bs); hmax = Math.max(hmax, g.offsetHeight); };
       let i = 0; const my = w;
       const run = ms => {
         if (!stage.parentNode) return;
@@ -194,7 +210,7 @@ function steady(note, stage, frames, render) {
         g.style.cssText = `position:absolute;left:0;top:0;visibility:hidden;pointer-events:none;box-sizing:border-box;width:${stage.offsetWidth}px;min-height:0`;
         stage.parentNode.appendChild(g);
         const t0 = performance.now();
-        try { while (i < frames.length && performance.now() - t0 < ms) meas(g, frames[i++]); } catch (e) { i = frames.length; colw.clear(); rowh.clear(); bh.clear(); om.clear(); order.clear(); hmax = 0; }
+        try { while (i < frames.length && performance.now() - t0 < ms) meas(g, frames[i++]); } catch (e) { i = frames.length; colw.clear(); rowh.clear(); bh.clear(); om.clear(); ob.clear(); order.clear(); hmax = 0; }
         g.remove(); if (hmax) stage.style.minHeight = hmax + 'px';
       };
       // 開的時候最多花 50 ms；步驟很多的實驗（dp、陣列走訪）剩下的步驟等瀏覽器有空再一段一段量，量完套到現在這一步

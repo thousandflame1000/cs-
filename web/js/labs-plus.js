@@ -6550,7 +6550,7 @@ Labs.reg({
   form: [{ id: 'g', label: '圖', type: 'select', value: 'prism', options: [['prism', '三角柱（6 點 9 邊）'], ['k4', 'K₄'], ['k5', 'K₅'], ['k33', 'K₃,₃（三戶接水電瓦斯）']] },
     { id: 'mode', label: '看什麼', type: 'select', value: 'euler', options: [['euler', '加邊數面：V − E + F'], ['bound', '數邊：超過上限就畫不平']] }],
   presets: [{ name: '剛剛的填空：6 點 9 條邊', v: { g: 'prism', mode: 'euler' } }, { name: 'K₄', v: { g: 'k4', mode: 'euler' } },
-    { name: 'K₅：數到第 10 條', v: { g: 'k5', mode: 'bound' } }, { name: 'K₃,₃：要用 2V − 4', v: { g: 'k33', mode: 'bound' } }],
+    { name: 'K₅：數到第 10 條', v: { g: 'k5', mode: 'bound' } }, { name: 'K₃,₃：數邊', v: { g: 'k33', mode: 'bound' } }],
   build(v) {
     const g = PLN.G[v.g]; if (!g) throw new Error('選一個圖');
     const E = g.E.split(' ').map(s => s.split('-')), F = [], N = Object.keys(g.P), V = N.length;
