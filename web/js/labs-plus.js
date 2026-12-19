@@ -2450,7 +2450,7 @@ Labs.reg({
       const cls = n.id === f.cur ? 'on' : [].concat(f.thin).includes(n.id) ? 'thin' : n.id === f.sib ? 'sib' : '';
       n.c.forEach(c => { e += LM.line(n._x, y + 28, c._x, 10 + c._d * LH, ''); });
       b += `<g class="lm-node ${cls}"><rect x="${n._x - w / 2}" y="${y}" width="${w}" height="28" rx="6"/>`;
-      n.k.forEach((k, i) => { const kx = n._x - w / 2 + 4 + i * KW; b += `${i ? `<line class="lm-sep" x1="${kx}" y1="${y + 4}" x2="${kx}" y2="${y + 24}"/>` : ''}<text class="${k === f.hit ? 'hit' : f.hl.includes(k) ? 'hl' : ''}" x="${kx + KW / 2}" y="${y + 19}">${k}</text>`; });
+      n.k.forEach((k, i) => { const kx = n._x - w / 2 + 4 + i * KW; b += `${i ? `<line class="lm-sep" x1="${kx}" y1="${y + 4}" x2="${kx}" y2="${y + 24}"/>` : ''}<text data-k="${k}" class="${k === f.hit ? 'hit' : f.hl.includes(k) ? 'hl' : ''}" x="${kx + KW / 2}" y="${y + 19}">${k}</text>`; });
       b += '</g>';
     }));
     st.innerHTML = LM.W(W, H, e + b, 'btree') + cap;
@@ -3018,7 +3018,7 @@ Labs.reg({
       const w = wOf(n), cls = n.id === f.over ? 'over' : n.id === f.cur ? 'on' : f.walk.includes(n.id) ? 'bp-walk' : '';
       n.c.forEach(c => { e += LM.line(n._x, Y(n) + 28, c._x, Y(c), ''); });
       b += `<g class="lm-node ${n.leaf ? 'bp-leaf' : ''} ${cls}"><rect x="${n._x - w / 2}" y="${Y(n)}" width="${w}" height="28" rx="6"/>`;
-      n.k.forEach((k, i) => { const kx = n._x - w / 2 + 4 + i * KW; b += `${i ? `<line class="lm-sep" x1="${kx}" y1="${Y(n) + 4}" x2="${kx}" y2="${Y(n) + 24}"/>` : ''}<text class="${n.leaf && f.got.includes(k) ? 'hit' : k === f.cp || (!n.leaf && k === f.push) || f.hl.includes(k) ? 'hl' : ''}" x="${kx + KW / 2}" y="${Y(n) + 19}">${k}</text>`; });
+      n.k.forEach((k, i) => { const kx = n._x - w / 2 + 4 + i * KW; b += `${i ? `<line class="lm-sep" x1="${kx}" y1="${Y(n) + 4}" x2="${kx}" y2="${Y(n) + 24}"/>` : ''}<text data-k="${k}" class="${n.leaf && f.got.includes(k) ? 'hit' : k === f.cp || (!n.leaf && k === f.push) || f.hl.includes(k) ? 'hl' : ''}" x="${kx + KW / 2}" y="${Y(n) + 19}">${k}</text>`; });
       b += '</g>';
     }));
     const L = levels[levels.length - 1];

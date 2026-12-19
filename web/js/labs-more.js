@@ -57,7 +57,7 @@ Labs.reg({
       const y = 12 + n._d * LH, w = wOf(n), over = f.over && n.k.length === f.over.length && n.k.every((k, i) => k === f.over[i]);
       n.c.forEach(c => { e += LM.line(n._x, y + 30, c._x, 12 + c._d * LH, ''); });
       b += `<g class="lm-node ${over ? 'over' : ''}"><rect x="${n._x - w / 2}" y="${y}" width="${w}" height="30" rx="6"/>`;
-      n.k.forEach((k, i) => { const kx = n._x - w / 2 + 5 + i * KW; b += `${i ? `<line class="lm-sep" x1="${kx}" y1="${y + 4}" x2="${kx}" y2="${y + 26}"/>` : ''}<text class="${f.hl.includes(k) ? 'hl' : ''}" x="${kx + KW / 2}" y="${y + 20}">${k}</text>`; });
+      n.k.forEach((k, i) => { const kx = n._x - w / 2 + 5 + i * KW; b += `${i ? `<line class="lm-sep" x1="${kx}" y1="${y + 4}" x2="${kx}" y2="${y + 26}"/>` : ''}<text data-k="${k}" class="${f.hl.includes(k) ? 'hl' : ''}" x="${kx + KW / 2}" y="${y + 20}">${k}</text>`; });
       b += '</g>';
     }));
     st.innerHTML = LM.W(W, H, e + b, 'btree') + `<p class="lm-cap">上限 ${f.K} 個 key${f.over ? '　<b class="bad-t">超過了</b>' : ''}</p>`;
