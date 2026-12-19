@@ -32,3 +32,7 @@ tools/revise/
 # Bundled videos are distributed in the full Release ZIP
 web/media/*.mp4
 web/videos/*.mp4
+
+# 每次跑檢查都會重新產生的報告
+tools/check_report.json
+tests/beginner_walk_report.json
