@@ -104,6 +104,8 @@ cap: 介系詞跟著字一起背，克漏字常考
 !! result in＝導致；result from＝起因於。
 >> 抽菸會「導致」重病：result in。
 
+@玩 colloc | 預設是剛剛的填空：先找空格前決定介系詞的字（藍），再看前後兩塊誰是原因、誰是結果。再選「倒過來：result from」，主詞換成結果，介系詞跟著換；再選「剛剛的選擇：consist of」和「consist in（在於）」比一比。做完下面的例題，再選「例題：consistent with」對答案。
+
 ?? 寫 | 在手寫板用 assume 和 significant 各造一個英文句子（主題自選）。
 == 例：We assume that the data are correct.
 == 例：There was a significant increase in sales last year.

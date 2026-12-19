@@ -6774,3 +6774,97 @@ Labs.reg({
     st.innerHTML = `<p class="cz-s">${h}</p><ol class="cz-ol">${rows}</ol><p class="lm-cap">藍：這一格和決定它的線索字　綠：填進去的答案　紅字劃掉：不合的選項</p>`;
   },
 });
+
+/* ============ 英文：學術字＋搭配詞（en-reading#2） ============ */
+// 空格前緊鄰的字決定介系詞；同一個字有兩種搭配時，看前後兩塊各扮演什麼角色（原因／結果、整體／成員）
+const COL = {
+  // 字: [詞性, [介系詞, 意思, 前面的角色, 後面的角色, 例句]...]
+  D: {
+    result: ['動詞', ['in', '導致', '原因', '結果', 'Smoking can result in serious illness.'], ['from', '起因於', '結果', '原因', 'Serious illness can result from smoking.']],
+    consist: ['動詞', ['of', '由…組成', '整體', '組成的成員', 'The committee consists of seven members.'], ['in', '在於', '一件抽象的事', '它的關鍵', 'Happiness consists in being content.']],
+    depend: ['動詞', ['on', '取決於', '要看情況的事', '取決的條件', 'The answer depends on the method.']],
+    rely: ['動詞', ['on', '依賴', '依賴的一方', '被依賴的對象', 'Many students rely on online notes.']],
+    focus: ['動詞', ['on', '專注於', '專注的一方', '焦點', 'This study focuses on young adults.']],
+    contribute: ['動詞', ['to', '促成', '一部分原因', '結果', 'Poor sleep contributes to stress.']],
+    lead: ['動詞', ['to', '導致', '原因', '結果', 'Hard work can lead to success.']],
+    derive: ['動詞', ['from', '源自', '衍生出來的', '來源', 'Many English words derive from Latin.']],
+    refer: ['動詞', ['to', '指的是', '說法', '指的東西', 'This term refers to the total cost.']],
+    respond: ['動詞', ['to', '回應', '回應的一方', '被回應的事', 'The company responded to the complaints.']],
+    differ: ['動詞', ['from', '和…不同', '這一方', '對照的另一方', 'The new model differs from the old one.']],
+    account: ['動詞', ['for', '占（比例）、解釋', '占比的部分', '總數或要解釋的事', 'Women account for half of the users.']],
+    consistent: ['形容詞', ['with', '和…一致', '這一方', '對照的另一方', 'The results are consistent with the theory.']],
+    similar: ['形容詞', ['to', '和…相似', '這一方', '對照的另一方', 'This method is similar to the old one.']],
+    different: ['形容詞', ['from', '和…不同', '這一方', '對照的另一方', 'This method is different from the old one.']],
+    responsible: ['形容詞', ['for', '負責、是…的原因', '負責的一方', '負責的事', 'Who is responsible for the project?']],
+    aware: ['形容詞', ['of', '知道、意識到', '知道的人', '知道的事', 'Most users are aware of the risk.']],
+    capable: ['形容詞', ['of', '有能力做', '有能力的一方', '做得到的事', 'The system is capable of learning.']],
+    associated: ['形容詞', ['with', '和…有關', '這一方', '有關的另一方', 'Stress is associated with poor sleep.']],
+    involved: ['形容詞', ['in', '參與', '參與的人', '參與的事', 'Ten schools were involved in the study.']],
+    interested: ['形容詞', ['in', '對…有興趣', '有興趣的人', '感興趣的事', 'She is interested in data science.']],
+    approach: ['名詞', ['to', '處理…的方法', '方法', '要處理的問題', 'We need a new approach to the problem.']],
+    impact: ['名詞', ['on', '對…的影響', '影響', '受影響的對象', 'Social media has an impact on sleep.']],
+    effect: ['名詞', ['on', '對…的影響', '影響', '受影響的對象', 'Noise has an effect on memory.']],
+    emphasis: ['名詞', ['on', '對…的強調', '重點', '被強調的事', 'The course puts emphasis on writing.']],
+    access: ['名詞', ['to', '取得…的管道', '管道', '能取得的東西', 'Students need access to the library.']],
+  },
+  lemma(w) {
+    const x = w.toLowerCase(), D = COL.D;
+    if (D[x]) return x;
+    if (x === 'led') return 'lead';
+    for (const [s, r] of [['ies', 'y'], ['ied', 'y'], ['es', ''], ['ed', ''], ['ing', ''], ['s', ''], ['d', ''], ['ing', 'e']]) if (x.endsWith(s) && D[x.slice(0, -s.length) + r]) return x.slice(0, -s.length) + r;
+    return '';
+  },
+  parse(t) {
+    const m = String(t).match(/^(.*?)\[\s*([A-Za-z]+)\s*\](.*)$/);
+    if (!m) throw new Error('把空格的答案用 [ ] 包起來，例如：Smoking can result [in] serious illness.');
+    const before = m[1].trim().split(/\s+/), kw = (before.pop() || '').replace(/[^A-Za-z]/g, ''), w = COL.lemma(kw);
+    if (!w) throw new Error(`字典裡沒有「${kw}」。可用的字：${Object.keys(COL.D).join('、')}`);
+    const [pos, ...O] = COL.D[w], ans = m[2].toLowerCase(), k = O.findIndex(o => o[0] === ans);
+    if (k < 0) throw new Error(`${w} 常見的搭配是 ${O.map(o => w + ' ' + o[0]).join('、')}，沒有 ${w} ${ans}`);
+    // 前面一塊：最後一個子句開頭之後、去掉助動詞和 be 動詞；名詞就是它自己
+    let L = before.join(' ').split(/,|;|\b(?:that|which|who|whom|because|if|when)\b/i).pop().trim().split(/\s+/).filter(Boolean);
+    while (L.length && /^(can|could|may|might|will|would|should|must|do|does|did|is|are|was|were|be|been|being|not|also|often|largely|mainly|heavily|strongly|closely|directly|partly)$/i.test(L[L.length - 1])) L.pop();
+    if (pos === '名詞') L = [kw];
+    const R = m[3].trim().split(/[.,;!?]/)[0].trim();
+    return { pre: m[1], kw, w, pos, O, k, post: m[3], L: L.join(' ') || kw, R };
+  },
+};
+Labs.reg({
+  id: 'colloc', title: '搭配詞：介系詞跟著字走', subject: 'en', lessons: ['en-reading'],
+  desc: '空格前緊鄰的字決定介系詞。同一個字有兩種搭配時（result in／from、consist of／in），看空格前後兩塊各是什麼角色再選',
+  form: [{ id: 't', label: '句子（答案用 [ ] 包起來）', type: 'area', rows: 2, wide: true, value: 'Smoking can result [in] serious illness.' }],
+  presets: [{ name: '剛剛的填空：result in', v: { t: 'Smoking can result [in] serious illness.' } },
+    { name: '倒過來：result from', v: { t: 'Serious illness can result [from] smoking.' } },
+    { name: '剛剛的選擇：consist of', v: { t: 'The committee consists [of] seven members.' } },
+    { name: 'consist in（在於）', v: { t: 'Happiness consists [in] being content with what you have.' } },
+    { name: '名詞也有搭配：approach to', v: { t: 'We need a new approach [to] the problem.' } },
+    { name: '例題：consistent with', v: { t: 'These findings suggest that the approach is consistent [with] previous studies.' } }],
+  build(v) {
+    const P = COL.parse(v.t), o = P.O[P.k], multi = P.O.length > 1, F = [], S = (ph, note) => F.push({ P, ph, note });
+    S(0, '先找決定空格的字：介系詞看的是空格前緊鄰的那個字。');
+    S(1, `空格前是 ${P.kw}（${P.pos}）。介系詞跟著 ${P.w} 一起背，不是看中文意思猜。`);
+    S(2, multi ? `${P.w} 有 ${P.O.length} 個常見搭配，意思不同：要看空格前後兩塊各是什麼角色。` : `${P.w} 只有一個常見搭配：${P.w} ${o[0]}（${o[1]}）。`);
+    if (multi) S(3, `${P.L} 是${o[2]}，${P.R} 是${o[3]}：符合「${o[2]} ${P.w} ${o[0]} ${o[3]}」。` + P.O.filter((x, i) => i !== P.k).map(x => `用 ${x[0]} 的話前面要是${x[2]}，不合。`).join(''));
+    S(4, `填 ${o[0]}：${P.w} ${o[0]}＝${o[1]}。` + (multi ? '' : `${P.L} 是${o[2]}，${P.R} 是${o[3]}。`));
+    const alt = P.O.filter((x, i) => i !== P.k).map(x => x[4]);
+    S(5, '一個字配一個例句：把這一句連同搭配一起記。' + (alt.length ? '底下是另一個搭配的例句，兩句一起記才分得清。' : ''));
+    return F;
+  },
+  render(f, st) {
+    const P = f.P, ph = f.ph, o = P.O[P.k], multi = P.O.length > 1, roleOn = ph >= 4 || (multi && ph >= 3);
+    const w = Math.max(...P.O.map(x => x[0].length)) + 3;
+    const kw = ph >= 1 ? `<mark class="co-k">${esc(P.kw)}</mark>` : esc(P.kw);
+    const pre = esc(P.pre.replace(/\S+\s*$/, '')), blank = `<span class="co-b${ph >= 4 ? ' ok' : ph >= 1 ? ' cur' : ''}" style="min-width:${w}ch">${ph >= 4 ? esc(o[0]) : ''}</span>`;
+    const rows = P.O.map((x, i) => {
+      const cl = ph < 2 ? '' : ph >= 4 ? (i === P.k ? ' on ok' : ' on no') : (ph === 3 && i === P.k ? ' on cur' : ' on');
+      return `<tr class="co-r${cl}"><td class="co-p">${esc(P.w)} <b>${esc(x[0])}</b></td><td>${esc(x[1])}</td><td class="co-rl">${esc(x[2])} ＋ ${esc(P.w)} ${esc(x[0])} ＋ ${esc(x[3])}</td></tr>`;
+    }).join('');
+    const role = `<div class="co-role${roleOn ? ' on' : ''}${ph >= 4 ? ' ok' : ''}"><span class="co-box"><span>${esc(P.L)}</span><small>${esc(o[2])}</small></span><span class="co-ar">${esc(P.w)} ${esc(o[0])}</span><span class="co-box"><span>${esc(P.R)}</span><small>${esc(o[3])}</small></span></div>`;
+    const full = esc(P.pre) + `<b>${esc(o[0])}</b>` + esc(P.post);
+    const alt = P.O.filter((x, i) => i !== P.k).map(x => `<li class="co-alt"><div>${esc(x[4])}</div><span>${esc(P.w)} ${esc(x[0])}＝${esc(x[1])}</span></li>`).join('');
+    st.innerHTML = `<p class="co-s">${pre}${kw} ${blank}${esc(P.post)}</p>`
+      + `<table class="co-t"><thead><tr><th>搭配</th><th>意思</th><th>前後各是什麼</th></tr></thead><tbody>${rows}</tbody></table>${role}`
+      + `<ul class="co-memo${ph >= 5 ? ' on' : ''}"><li class="co-me"><div>${full}</div><span>${esc(P.w)} ${esc(o[0])}＝${esc(o[1])}</span></li>${alt}</ul>`
+      + '<p class="lm-cap">藍：決定空格的字和正在比對的搭配　綠：答案　虛線淡化：這句用不到的搭配</p>';
+  },
+});
