@@ -295,6 +295,33 @@ def main():
                 if bad:
                     V['H16'].append(f'{k} 嵌的 {x["clip"]} {x["a"]:.0f}-{b:.0f}s：用到還沒教的 {"、".join(bad)}')
 
+    # H20 先教再考：題目用到這一節才教的術語，不能要等到它「後面」的影片才第一次講（學生：「講解影片放題目後面，我怎麼讀」）
+    V['H20'] = []
+    CUE = cu.video_cues()
+    tl = lambda txt: {t.lower() for t, _ in G['terms'].match(txt)}
+    for k in pi:
+        kp = G['kp'].get(k)
+        seq = (kp or {}).get('items') or []
+        if not any(x['t'] == 'video' and x['clip'] in CUE for x in seq):
+            continue
+        def said(x):
+            b = x['b'] if x['b'] is not None else 1e9
+            return '\n'.join(t for s0, t in CUE.get(x['clip'], []) if x['a'] <= s0 < b)
+        known, nq = set(), 0
+        for i, x in enumerate(seq):
+            if x['t'] == 'md':   # 「先記住」摘要框只是預告，不算教過
+                known |= tl(re.sub(r'^> \[!先記住\].*\n(?:>.*\n?)*', '', x['text'].lstrip()))
+            elif x['t'] == 'video':
+                known |= tl(said(x))
+            elif x['t'] in INTER:
+                nq += 1
+                ask = '\n'.join([str(x.get('stem') or '')] + [o for o in (x.get('opts') or []) + (x.get('items') or []) if isinstance(o, str)])
+                later = tl('\n'.join(said(y) for y in seq[i + 1:] if y['t'] == 'video'))
+                for t, ds in G['terms'].match(ask):
+                    if t.lower() not in known and not (ds & anc[k]) and t.lower() in later:
+                        V['H20'].append(f'{k} 第 {nq} 題用到「{t}」，可是要到後面的影片才講')
+                known |= tl(ask + '\n' + str(x.get('why') or ''))
+
     # 影片有對應知識點、但那個知識點寫好了卻沒嵌進去（警告）
     unused = []
     for clip, ref in G['vmap'].items():
@@ -358,8 +385,8 @@ def main():
     print(f'π 前 12 個：{" → ".join(pi[:12])}')
     print()
     names = {'H1': '無環', 'H2': '可達', 'H3': 'π 是拓撲序', 'H4': '題目不超前', 'H6': '內容完整', 'H7': '互動密度', 'H8': '例題動手寫',
-             'H15': '單一播放器', 'H16': '影片不超前', 'H17': '份量', 'I1': '一進來就動手', 'I2': '不一直盯著', 'I3': '動手次數', 'I4': '手筆題目都有', 'I15': '不能猜位置'}
-    for r in ['H1', 'H2', 'H3', 'H4', 'H6', 'H7', 'H8', 'H15', 'H16', 'H17', None, 'I1', 'I2', 'I3', 'I4', 'I15']:
+             'H15': '單一播放器', 'H16': '影片不超前', 'H17': '份量', 'H20': '先教再考', 'I1': '一進來就動手', 'I2': '不一直盯著', 'I3': '動手次數', 'I4': '手筆題目都有', 'I15': '不能猜位置'}
+    for r in ['H1', 'H2', 'H3', 'H4', 'H6', 'H7', 'H8', 'H15', 'H16', 'H17', 'H20', None, 'I1', 'I2', 'I3', 'I4', 'I15']:
         if r is None:
             print('  ── 互動規格 ──'); continue
         v = V[r]

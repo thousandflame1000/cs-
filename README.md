@@ -15,6 +15,8 @@
 
 使用 Python 標準函式庫執行 `python build.py`，可重建 `web/js/data.js` 與 `dist/single.html`。教材與題庫原稿位於 `content`。完整本機版的影片位於 `web/media` 和 `web/videos`。影片隨 Release ZIP 提供。使用 git clone 的開發者請從完整 ZIP 取出這兩個資料夾。
 
+改教材後執行 `python3 tools/check.py`。排版硬規則：**題目一定排在教它的影片和文字後面**。`content/vcap.json` 是每支影片燒進畫面的字幕，附時間；check.py 的 H20 會用它找出「題目用到的詞，要到後面的影片才講」的情況。換影片或剪輯點時，要一起更新 vcap.json。
+
 ## 進度資料
 
 使用者的進度、對話、配對資料存放於本機瀏覽器與 `bridge`。儲存庫僅保留空目錄標記，發行包不含使用者紀錄。題庫解答尚未逐題全面覆核，原卷成績採人工核分。

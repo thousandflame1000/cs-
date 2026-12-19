@@ -93,10 +93,13 @@ function makePlayer(ctrl, note, stage, frames, render) {
   const pc = ctrl.closest('[data-quiet]') ? 'btn sm lab-play' : 'btn sm primary lab-play';
   ctrl.innerHTML = `<button class="btn sm ic-only" data-a="first" aria-label="第一步" title="第一步">${ICON('first')}</button><button class="btn sm ic-only" data-a="prev" aria-label="上一步" title="上一步">${ICON('prev')}</button><button class="${pc}" data-a="play">${ICON('play')} 播放</button><button class="btn sm ic-only" data-a="next" aria-label="下一步" title="下一步">${ICON('next')}</button><button class="btn sm ic-only" data-a="last" aria-label="最後一步" title="最後一步">${ICON('last')}</button>
     <label class="spd">速度<input type="range" min="150" max="2000" step="50" value="${2150 - speed}" aria-label="速度"></label><span class="stepc"></span>`;
+  let last = -1;
+  const keep = steady(note, stage, frames);
   const show = () => {
-    const f = frames[i];
+    const f = frames[i], was = keep.before();
     note.innerHTML = f.note ? md(f.note) : '';
     render(f, stage); fitLab(stage);
+    keep.after(was, Math.abs(i - last) === 1); last = i;
     $('.stepc', ctrl).textContent = `步驟 ${i + 1} / ${frames.length}`;
   };
   const stop = () => { clearInterval(timer); timer = null; const b = $('[data-a="play"]', ctrl); if (b) b.innerHTML = ICON('play') + ' 播放'; };
@@ -118,6 +121,39 @@ function makePlayer(ctrl, note, stage, frames, render) {
   $('input[type=range]', ctrl).oninput = e => { speed = 2150 - +e.target.value; if (timer) { stop(); play(); } };
   show();
   return { stop };
+}
+
+/* 換步驟時畫面不要跳，眼睛才跟得上：
+   ① 說明欄高度取所有步驟裡最高的（說明在畫面上面，長短不一會把整個畫面推上推下）
+   ② 畫面只長不縮　③ 同一張表的欄寬只變寬不變窄（數字變長時格子不會左右亂跳）
+   ④ 只走一步時，這一步改到的格子閃一下藍框（表格自己有 data-noflash 就不閃，例如消去法自己標） */
+function steady(note, stage, frames) {
+  let w = -1, hmax = 0; const colw = new Map();
+  const fit = () => {
+    if (!note.clientWidth || note.clientWidth === w) return;
+    w = note.clientWidth; const keep = note.innerHTML; let mx = 0;
+    note.style.minHeight = '';
+    for (const f of frames.length > 200 ? [] : frames) { note.innerHTML = f.note ? md(f.note) : ''; mx = Math.max(mx, note.offsetHeight); }
+    note.innerHTML = keep; if (mx) note.style.minHeight = mx + 'px';
+    stage.style.minHeight = ''; hmax = 0; colw.clear();
+  };
+  const cells = t => [...t.rows].map(r => [...r.cells].map(c => c.textContent));
+  return {
+    before: () => { fit(); return [...stage.querySelectorAll('table')].map(cells); },
+    after(was, near) {
+      fit();
+      stage.querySelectorAll('table').forEach((t, k) => {
+        const r0 = t.rows[0]; if (!r0 || [...r0.cells].some(c => c.colSpan > 1)) return;
+        const key = k + ':' + r0.cells.length, ws = colw.get(key) || [];
+        [...r0.cells].forEach((c, j) => { const x = c.getBoundingClientRect().width; if (x < ws[j]) c.style.width = ws[j] + 'px'; else ws[j] = x; });
+        colw.set(key, ws);
+        const o = was[k], n = cells(t);
+        if (!near || t.dataset.noflash || !o || o.length !== n.length || o.some((r, i) => r.length !== n[i].length)) return;
+        [...t.rows].forEach((r, i) => [...r.cells].forEach((c, j) => { if (o[i][j] !== n[i][j]) c.classList.add('lx-chg'); }));
+      });
+      const h = stage.offsetHeight; if (h > hmax) { hmax = h; stage.style.minHeight = h + 'px'; }
+    },
+  };
 }
 
 /* ---------- shared parsing ---------- */

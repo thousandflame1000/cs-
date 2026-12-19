@@ -2783,3 +2783,71 @@ svg.lm.id-w .id-x { fill: var(--bad); font-weight: 700; }
 .eg-g { display: flex; flex-wrap: wrap; gap: 4px; margin: 8px 0 4px; }
 .eg-g .mn-t { font-family: var(--f-mono); font-size: 12px; padding: 1px 5px; }
 .eg-g .mn-t.rb-x { opacity: .4; }
+/* 消去法：列號在左、這一步做什麼在右；藍＝這一步改的列（上面小字劃掉＝改之前），虛線框＝拿來用的列，粗框＝pivot */
+.gx-t { border-collapse: separate; border-spacing: 0; }
+.gx-t td, .gx-t th { font: 14px var(--f-mono); font-variant-numeric: tabular-nums; min-width: 3.4em; padding: 2px 6px 6px; vertical-align: bottom; white-space: nowrap; }
+.gx-t th.gx-r { background: transparent; border: 0; color: var(--ink-2); font-weight: 600; min-width: 2.4em; padding-right: 8px; }
+.gx-t th.gx-r.on { color: var(--accent); font-weight: 800; }
+.gx-t td.gx-op { border: 0; background: transparent; text-align: left; color: var(--accent); font-weight: 700; min-width: 6.8em; }
+.gx-t .gx-o { display: block; height: 15px; font-size: 11px; line-height: 15px; color: var(--ink-2); text-decoration: line-through; }
+.gx-t .gx-n { display: inline-block; min-width: 1.8em; padding: 0 3px; border: 2px solid transparent; border-radius: 6px; }
+.gx-t .gx-in { animation: gxIn .55s cubic-bezier(.2, .7, .2, 1); }
+@keyframes gxIn { from { opacity: 0; transform: translateY(-10px); } to { opacity: 1; transform: none; } }
+.gx-t td.gx-src { outline: 2px dashed var(--accent); outline-offset: -3px; }
+.gx-t td.gx-piv .gx-n { border-color: var(--ink); font-weight: 800; }
+.gx-t td.ok.gx-piv .gx-n { border-color: var(--good); }
+.gx-t td.gx-skip { opacity: .45; }
+/* 所有實驗換步驟：這一步改到的格子閃一下藍框（藍＝現在這一步），眼睛不用自己找哪裡變了 */
+.lab-tbl td.lx-chg, .lab-tbl th.lx-chg { animation: lxChg 1s ease-out; }
+@keyframes lxChg { 0%, 35% { box-shadow: inset 0 0 0 2px var(--accent); } 100% { box-shadow: inset 0 0 0 2px transparent; } }
+@media (prefers-reduced-motion: reduce) { .gx-t .gx-in, .lab-tbl td.lx-chg, .lab-tbl th.lx-chg { animation: none; } }
+/* 二進位計數器：每一位一格；藍＝這次翻轉的位，金點＝存著的金幣 */
+.bc-row { display: flex; gap: 6px; justify-content: center; margin: 8px 0 4px; }
+.bc-b { display: flex; flex-direction: column; align-items: center; min-width: 44px; padding: 6px 4px 4px; border: 1px solid var(--line); border-radius: 6px; background: var(--surface); }
+.bc-b.cur { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 12%, var(--surface)); }
+.bc-v { font: 700 22px var(--f-mono); }
+.bc-c { color: var(--star); font-size: 14px; min-height: 1.2em; line-height: 1.2; }
+.bc-i { font-size: 11px; color: var(--ink-2); }
+.rd-t td.rd-p{background:var(--surface-2);color:var(--ink-2)}
+.rd-t td small{font-family:var(--f-mono);letter-spacing:.05em}
+.rd-t td{text-align:center;white-space:nowrap}
+/* 多層頁表：位元條（藍＝這一步在用的位元、灰虛線＝位移／最外層沒用滿） */
+svg.lm.mp-w .mp-b { fill: color-mix(in srgb, var(--ink-2) 14%, var(--surface)); stroke: var(--ink-2); stroke-width: 1; }
+svg.lm.mp-w .mp-b.mp-off { fill: var(--surface); stroke-dasharray: 4 3; }
+svg.lm.mp-w .mp-b.mp-top { stroke-dasharray: 4 3; }
+svg.lm.mp-w .mp-b.mp-cur { fill: color-mix(in srgb, var(--accent) 22%, var(--surface)); stroke: var(--accent); stroke-width: 2; }
+svg.lm.mp-w .lm-t.mp-l { font-size: 12px; font-weight: 600; }
+svg.lm.mp-w .lm-t.mp-s { font-size: 11px; fill: var(--ink-2); }
+.mp-addr { font: 13px var(--f-mono); letter-spacing: .04em; word-break: break-all; margin: 6px 0; }
+.mp-addr span { padding: 1px 2px; border-radius: 3px; }
+.mp-addr .mp-on { background: color-mix(in srgb, var(--accent) 22%, transparent); color: var(--accent); font-weight: 700; }
+.sb-tbl td.mp-no { color: var(--ink-2); }
+/* 最大流：邊上「已送／容量」，滿了用粗體 */
+svg.lm.mf-w .mf-l { font-size: 12px; }
+svg.lm.mf-w .mf-l.mf-full { font-weight: 800; fill: var(--ink); }
+/* 比較排序下界：每格一種排法；紅＝這一問排除、淡＝之前排除、綠＝唯一剩下 */
+.dt-g .mn-t.dt-off { opacity: .28; text-decoration: line-through; }
+.dt-q { font-weight: 700; margin: 4px 0; }
+.dt-c { font: 13px var(--f-mono); margin: 6px 0 2px; }
+.dt-c .dt-now { font-weight: 800; }
+/* 最小平方：綠線＝最小平方直線、紅＝誤差、灰虛線＝自己猜的線 */
+svg.lm.ls-w .ls-ax { stroke: var(--line); stroke-width: 1; }
+svg.lm.ls-w .ls-fit { stroke: var(--good); stroke-width: 2.4; }
+svg.lm.ls-w .ls-own { stroke: var(--ink-2); stroke-width: 1.6; stroke-dasharray: 6 4; }
+svg.lm.ls-w .ls-res { stroke: var(--bad); stroke-width: 2; }
+svg.lm.ls-w .ls-pt { fill: var(--ink); }
+svg.lm.ls-w .lm-t.ls-tk { font: 11px var(--f-mono); fill: var(--ink-2); }
+/* LU 模式：L × U = A 排成一列；L 上三角的 0 固定不變，淡掉 */
+.gx-lu{display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px}
+.gx-lu .gx-h{font:600 13px/1.6 var(--f-mono);color:var(--ink-2);text-align:center}
+.gx-lu .gx-x{font-size:18px;color:var(--ink-2);padding-top:18px}
+.gx-lu .gx-a{color:var(--ink);font-size:15px;padding-top:18px}
+.gx-l td.gx-z{color:var(--ink-2);opacity:.45}
+.gx-l td.gx-d{color:var(--ink-2)}
+.gx-lu .gx-t td{min-width:2.2em;padding:2px 4px 6px}
+.gx-lu .gx-t th.gx-r{min-width:1.8em;padding-right:4px}
+.gx-opl{margin:6px 0 0;font:700 14px var(--f-mono);color:var(--accent)}
+/* SVD：單位正方形的像，淡淡的，只用來對照「推方格」 */
+svg.lm .svd-sq{fill:none;stroke:var(--ink-2);stroke-width:1.2;opacity:.5}
+svg.lm .lm-vec circle{fill:currentColor}
+svg.lm .lm-vec.b1 circle{fill:var(--accent)} svg.lm .lm-vec.b2 circle{fill:var(--star)}

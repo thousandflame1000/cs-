@@ -268,6 +268,15 @@ def video_captions():
     return out
 
 
+def video_cues():
+    """clip id → [(秒, 字幕)]；從影片畫面上燒進去的字幕逐句抄下來的（content/vcap.json），git 裡就有，每台電腦都能檢查"""
+    try:
+        d = J('content', 'vcap.json')
+    except Exception:
+        return {}
+    return {c: [(float(t), x) for t, x in v] for c, v in d.items() if not c.startswith('_')}
+
+
 # ======================= 圖 =======================
 def load():
     lessons = build.parse_lessons()

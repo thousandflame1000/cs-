@@ -346,28 +346,120 @@ const Frac = {
 };
 Sim.rref = function (M0) {
   const M = M0.map(r => r.map(x => Frac.mk(x))); const rows = M.length, cols = M[0].length; const ops = [];
-  const snap = (note, hl = []) => ops.push({ M: M.map(r => r.map(Frac.s)), note, hl });
-  snap('原矩陣');
+  const S = () => M.map(r => r.map(Frac.s)), N = x => String(x).replace(/-/g, '−');
+  // 每一步留下「改之前」的矩陣、這一步動到哪幾列、拿哪一列來用、目前找到的 pivot：畫面才能標出變了什麼
+  let prev = null; const pivs = [];
+  const snap = (note, hl = [], op = { k: 'info' }) => { const cur = S(); ops.push({ M: cur, prev, note, hl, op, pivs: pivs.map(p => p.slice()) }); prev = cur; };
+  snap('原矩陣。從左到右一行一行找 pivot，再用它把同一行的其他數消成 0。', [], { k: 'start' });
   let r = 0, sg = 1, prod = Frac.mk(1); const piv = [];
   for (let c = 0; c < cols && r < rows; c++) {
     let p = r; while (p < rows && Frac.z(M[p][c])) p++;
-    if (p === rows) { snap(`第 ${c + 1} 行在第 ${r + 1} 列以下全為 0 → 不是 pivot 行（對應自由變數）`); continue; }
-    if (p !== r) { [M[p], M[r]] = [M[r], M[p]]; sg = -sg; snap(`R${r + 1} ↔ R${p + 1}（列交換：det 變號）`, [r, p]); }
-    const pv = M[r][c]; prod = Frac.mul(prod, pv); if (!(pv.n === 1 && pv.d === 1)) { M[r] = M[r].map(x => Frac.div(x, pv)); snap(`R${r + 1} ÷ ${Frac.s(pv)}（列倍乘：det 乘上同倍數）`, [r]); }
-    for (let i = 0; i < rows; i++) if (i !== r && !Frac.z(M[i][c])) { const f = M[i][c]; M[i] = M[i].map((x, j) => Frac.sub(x, Frac.mul(f, M[r][j]))); snap(`R${i + 1} − (${Frac.s(f)})·R${r + 1}（列取代：det 不變）`, [i]); }
+    if (p === rows) { snap(`第 ${c + 1} 行在 R${r + 1} 以下全是 0：這一行沒有 pivot（對應自由變數），換下一行。`, [], { k: 'skip', c, r }); continue; }
+    if (p !== r) { [M[p], M[r]] = [M[r], M[p]]; sg = -sg; snap(`R${r + 1} ↔ R${p + 1}：第 ${c + 1} 行的 R${r + 1} 是 0，跟下面不是 0 的 R${p + 1} 交換（det 變號）。`, [r, p], { k: 'swap', t: r, s: p }); }
+    pivs.push([r, c]);
+    const pv = M[r][c]; prod = Frac.mul(prod, pv);
+    if (!(pv.n === 1 && pv.d === 1)) {
+      const ps = pv.n < 0 ? `(${N(Frac.s(pv))})` : Frac.s(pv);
+      M[r] = M[r].map(x => Frac.div(x, pv));
+      snap(`R${r + 1} ÷ ${ps}：讓 pivot 變成 1（det 也跟著除以 ${ps}）。`, [r], { k: 'scale', t: r, c, f: ps });
+    }
+    for (let i = 0; i < rows; i++) if (i !== r && !Frac.z(M[i][c])) {
+      const f = M[i][c], fa = Frac.s(f.n < 0 ? Frac.mk(-f.n, f.d) : f), k = `${f.n < 0 ? '+' : '−'} ${fa === '1' ? '' : fa + '·'}R${r + 1}`;
+      M[i] = M[i].map((x, j) => Frac.sub(x, Frac.mul(f, M[r][j])));
+      snap(`R${i + 1} ${k}：把 R${i + 1} 第 ${c + 1} 行的 ${N(Frac.s(f))} 消成 0（det 不變）。`, [i], { k: 'sub', t: i, s: r, c, f: k });
+    }
     piv.push(c); r++;
   }
   // 方陣：除掉的 pivot 乘起來、交換幾次就變幾次號，就是原矩陣的 det（列取代不改 det）
-  const det = rows === cols ? (piv.length < rows ? '0（有一列消成全 0）' : Frac.s(sg < 0 ? Frac.mul(prod, Frac.mk(-1)) : prod) + (piv.length > 1 ? `（除掉的 pivot 相乘${sg < 0 ? '，交換過奇數次所以變號' : ''}）` : '')) : '';
-  snap(`RREF 完成：rank = ${piv.length}，pivot 在第 ${piv.map(c => c + 1).join(', ')} 行；nullity = ${cols - piv.length}` + (det ? `。det = ${det}` : ''));
+  const det = rows === cols ? (piv.length < rows ? '0（有一列消成全 0）' : N(Frac.s(sg < 0 ? Frac.mul(prod, Frac.mk(-1)) : prod)) + (piv.length > 1 ? `（除掉的 pivot 相乘${sg < 0 ? '，交換過奇數次所以變號' : ''}）` : '')) : '';
+  snap(`RREF 完成：rank = ${piv.length}，pivot 在第 ${piv.map(c => c + 1).join(', ')} 行；nullity = ${cols - piv.length}` + (det ? `。det = ${det}` : ''), [], { k: 'done' });
   return { ops, rank: piv.length, piv, M };
 };
+// LU 分解：只往下消、不把 pivot 變 1、不往上消。每一步的倍數 ℓ 填進 L 的同一個位置；要換列就記在 P（PA = LU）
+Sim.lu = function (M0) {
+  const U = M0.map(r => r.map(x => Frac.mk(x))), n = U.length, m = U[0].length, ops = [];
+  const L = U.map((_, i) => U.map((_, j) => Frac.mk(i === j ? 1 : 0))), perm = U.map((_, i) => i);
+  const S = A => A.map(r => r.map(Frac.s)), N = x => String(x).replace(/-/g, '−');
+  let prev = null, Lprev = null; const pivs = [];
+  const snap = (note, op) => { const cur = S(U), Lc = S(L); ops.push({ M: cur, prev, L: Lc, Lprev, perm: perm.slice(), note, op, pivs: pivs.map(p => p.slice()) }); prev = cur; Lprev = Lc; };
+  snap('A = LU：右邊的 U 從 A 開始，只往下消成上三角；左邊的 L 從單位矩陣開始，每一步的倍數填進去。每一步 L × U 都還是等於 A。', { k: 'start' });
+  let r = 0, sw = 0;
+  for (let c = 0; c < m && r < n - 1; c++) {
+    let p = r; while (p < n && Frac.z(U[p][c])) p++;
+    if (p === n) { snap(`第 ${c + 1} 行在 R${r + 1} 以下全是 0，沒東西要消，換下一行。`, { k: 'skip', c, r }); continue; }
+    if (p !== r) {
+      [U[p], U[r]] = [U[r], U[p]]; [perm[p], perm[r]] = [perm[r], perm[p]]; sw++;
+      for (let j = 0; j < r; j++) [L[p][j], L[r][j]] = [L[r][j], L[p][j]];
+      snap(`R${r + 1} ↔ R${p + 1}：pivot 位置是 0，跟下面換列。這一步記在 P（變成 PA = LU），L 裡已經填好的倍數也跟著換。`, { k: 'swap', t: r, s: p });
+    }
+    pivs.push([r, c]);
+    for (let i = r + 1; i < n; i++) if (!Frac.z(U[i][c])) {
+      const a = U[i][c], l = Frac.div(a, U[r][c]), ls = Frac.s(l), la = Frac.s(l.n < 0 ? Frac.mk(-l.n, l.d) : l);
+      const k = `${l.n < 0 ? '+' : '−'} ${la === '1' ? '' : (l.d > 1 ? `(${la})` : la) + '·'}R${r + 1}`;
+      U[i] = U[i].map((x, j) => Frac.sub(x, Frac.mul(l, U[r][j]))); L[i][r] = l;
+      snap(`R${i + 1} ${k}：倍數 ${N(Frac.s(a))} ÷ ${N(Frac.s(U[r][c]))} = ${N(ls)}，把 R${i + 1} 第 ${c + 1} 行消成 0；這個倍數填進 L 的第 ${i + 1} 列第 ${r + 1} 行。`, { k: 'sub', t: i, s: r, c, f: k, li: i, lj: r });
+    }
+    r++;
+  }
+  if (r < n && !pivs.some(([pr]) => pr === r)) { for (let c = 0; c < m; c++) if (!Frac.z(U[r][c])) { pivs.push([r, c]); break; } }
+  snap(`完成：U 是上三角，L 是下三角、對角線全是 1、下面是每一步的倍數。` + (sw ? `換過 ${sw} 次列，所以是 PA = LU：P 把 A 的列排成 ${perm.map(i => 'R' + (i + 1)).join('、')} 的順序。` : '把 L 乘上 U 就變回 A。'), { k: 'done' });
+  return { ops };
+};
+// 消去法的畫面：列號固定在左邊，右邊寫這一步做什麼；改到的列是藍色（上面小字劃掉的是改之前的數），拿來用的列虛線框，pivot 粗框；列交換時兩列滑過去
+const GX = {
+  N: x => String(x).replace(/-/g, '−'),
+  render(f, st) {
+    const op = f.op || {}, M = f.M, P = f.prev, n = M.length, m = M[0].length, N = GX.N;
+    const tg = new Set(op.k === 'swap' ? [op.t, op.s] : op.k === 'sub' || op.k === 'scale' ? [op.t] : []);
+    const pv = new Set((f.pivs || []).map(([r, c]) => r + ',' + c)), done = op.k === 'done';
+    const tag = i => (!tg.has(i) ? '' : op.k === 'swap' ? `↔ R${(i === op.t ? op.s : op.t) + 1}` : op.k === 'scale' ? `÷ ${op.f}` : op.f);
+    let h = '<table class="lab-tbl gx-t" data-noflash="1"><tbody>';
+    for (let i = 0; i < n; i++) {
+      h += `<tr><th class="gx-r${tg.has(i) ? ' on' : ''}">R${i + 1}</th>`;
+      for (let j = 0; j < m; j++) {
+        const was = P && tg.has(i) && op.k !== 'swap' && P[i][j] !== M[i][j] ? P[i][j] : '';
+        const cl = [tg.has(i) ? 'cur' : '', op.k === 'sub' && i === op.s ? 'gx-src' : '', pv.has(i + ',' + j) ? (done ? 'ok gx-piv' : 'gx-piv') : '', op.k === 'skip' && j === op.c && i >= op.r ? 'gx-skip' : ''].filter(Boolean).join(' ');
+        h += `<td class="${cl}"><span class="gx-o">${was ? N(was) : ''}</span><span class="gx-n${was ? ' gx-in' : ''}">${N(M[i][j])}</span></td>`;
+      }
+      h += (f.L ? '' : `<td class="gx-op">${tag(i)}</td>`) + '</tr>';
+    }
+    h += '</tbody></table>';
+    if (f.L) {   // LU 模式：左邊 L，右邊 U；這一步填進去的倍數是藍色，上三角的 0 淡掉（固定是 0，不用看）
+      const Lm = f.L, Lp = f.Lprev; let t = '<table class="lab-tbl gx-t gx-l" data-noflash="1"><tbody>';
+      for (let i = 0; i < n; i++) {
+        t += '<tr>';
+        for (let j = 0; j < n; j++) {
+          const nw = op.k === 'sub' && i === op.li && j === op.lj, mv = op.k === 'swap' && (i === op.t || i === op.s) && j < Math.min(op.t, op.s);
+          const cl = nw ? 'cur' : j > i ? 'gx-z' : i === j ? 'gx-d' : mv ? 'cur' : '';
+          t += `<td class="${cl}"><span class="gx-o"></span><span class="gx-n${nw ? ' gx-in' : ''}">${N(Lm[i][j])}</span></td>`;
+        }
+        t += '</tr>';
+      }
+      t += '</tbody></table>';
+      const P = f.perm && f.perm.some((x, i) => x !== i);
+      h = `<div class="gx-lu"><div><div class="gx-h">L</div>${t}</div><div class="gx-x">×</div><div><div class="gx-h">U</div>${h}</div><div class="gx-x">=</div><div class="gx-h gx-a">${P ? 'PA' : 'A'}</div></div>` + (op.f ? `<p class="gx-opl">${op.k === 'swap' ? `R${op.t + 1} ↔ R${op.s + 1}` : `R${op.t + 1} ${op.f}`}</p>` : op.k === 'swap' ? `<p class="gx-opl">R${op.t + 1} ↔ R${op.s + 1}</p>` : '');
+    }
+    const lg = [tg.size ? (op.k === 'swap' ? '藍：交換的兩列' : '藍：這一步改的列（小字劃掉＝改之前）' + (f.L ? '，和填進 L 的倍數' : '')) : '', op.k === 'sub' ? `虛線框：拿來用的 R${op.s + 1}` : '', pv.size ? (done ? '綠框：pivot' : '粗框：pivot') : '', op.k === 'skip' ? '淡：這一行往下全是 0' : ''].filter(Boolean);
+    st.innerHTML = `<div class="tbl">${h}</div>` + (lg.length ? `<p class="lm-cap">${lg.join('　')}</p>` : '');
+    // 列交換：兩列從對方的位置滑回來，眼睛跟得上誰去了哪
+    if (op.k === 'swap' && window.matchMedia && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      const tr = st.querySelectorAll('tr'), a = tr[op.t], b = tr[op.s];
+      if (a && b && a.animate) {
+        const dy = b.getBoundingClientRect().top - a.getBoundingClientRect().top, ez = { duration: 520, easing: 'cubic-bezier(.2,.7,.2,1)' };
+        a.querySelectorAll('td,th').forEach(c => c.animate([{ transform: `translateY(${dy}px)` }, { transform: 'none' }], ez));
+        b.querySelectorAll('td,th').forEach(c => c.animate([{ transform: `translateY(${-dy}px)` }, { transform: 'none' }], ez));
+      }
+    }
+  },
+};
 Labs.reg({
-  id: 'gauss', title: '高斯消去法到 RREF', subject: 'la', lessons: ['la-systems'], desc: '分數精確計算，每一步列運算都標出對行列式的影響',
-  form: [{ id: 'm', label: '矩陣（一行一列）', type: 'area', rows: 4, value: '1 2 -1 -4\n2 3 -1 -11\n-2 0 -3 22', wide: true }],
-  presets: [{ name: '非滿秩', v: { m: '1 2 3\n2 4 6\n1 1 1' } }, { name: '3×5', v: { m: '1 3 0 2 0\n2 6 1 7 1\n0 0 1 3 2' } }],
-  build: v => Sim.rref(matrix(v.m)).ops,
-  render(f, st) { st.innerHTML = htmlTable(f.M, { cls: i => f.hl.includes(i) ? 'chg' : '' }); },
+  id: 'gauss', title: '高斯消去法到 RREF', subject: 'la', lessons: ['la-systems'], desc: '分數精確計算，每一步列運算都標出對行列式的影響；LU 模式把倍數填進 L',
+  form: [{ id: 'm', label: '矩陣（一行一列）', type: 'area', rows: 4, value: '1 2 -1 -4\n2 3 -1 -11\n-2 0 -3 22', wide: true },
+    { id: 'mode', label: '做到哪', type: 'select', value: 'rref', options: [['rref', '消到 RREF'], ['lu', 'LU 分解（只往下消）']] }],
+  presets: [{ name: '非滿秩', v: { m: '1 2 3\n2 4 6\n1 1 1' } }, { name: '3×5', v: { m: '1 3 0 2 0\n2 6 1 7 1\n0 0 1 3 2' } },
+    { name: 'LU：3×3', v: { m: '2 1 1\n4 3 3\n8 7 9', mode: 'lu' } }, { name: 'LU：要換列（PA = LU）', v: { m: '0 1 1\n1 1 2\n2 1 1', mode: 'lu' } }],
+  build: v => v.mode === 'lu' ? Sim.lu(matrix(v.m)).ops : Sim.rref(matrix(v.m)).ops,
+  render: (f, st) => GX.render(f, st),
 });
 
 Labs.reg({

@@ -5919,3 +5919,590 @@ Labs.reg({
     st.innerHTML = h + `<p class="lm-cap">${f.done ? '綠：符合限制的字串　淡：不符合' : f.ans != null ? '綠：EGF 算出的答案' : '每個字母的限制 → 一個 EGF，全部相乘'}</p>`;
   },
 });
+
+/* ============ 二進位計數器：三種攤銷算法（資結：ds-amortized#4） ============
+   每次 INCREMENT：最右邊連續 t 個 1 變 0，再一個 0 變 1，實際成本 t + 1。
+   會計法：每個 1 身上存 1 枚金幣，變回 0 時拿來付；位能法：Φ＝1 的個數。 */
+const BCN = {
+  run(k, n) {
+    const R = []; let b = Array(k).fill(0), tot = 0;
+    const flips = Array(k).fill(0);
+    for (let i = 1; i <= n; i++) {
+      const before = b.slice(); let j = 0, t = 0;
+      while (j < k && b[j] === 1) { b[j] = 0; flips[j]++; t++; j++; }
+      const set = j < k; if (set) { b[j] = 1; flips[j]++; }
+      const c = t + (set ? 1 : 0), ph0 = before.reduce((s, x) => s + x, 0), ph1 = b.reduce((s, x) => s + x, 0);
+      tot += c;
+      R.push({ i, before, after: b.slice(), t, set, j, c, ph0, ph1, hat: c + ph1 - ph0, tot, flips: flips.slice() });
+    }
+    return R;
+  },
+};
+Labs.reg({
+  id: 'bincnt', title: '二進位計數器：攤銷 2 是怎麼來的', subject: 'ds', lessons: ['ds-amortized'],
+  desc: 'INCREMENT 把最右邊連續的 1 變 0、再把一個 0 變 1。偶爾很貴，但每個 1 身上存著 1 枚金幣，變回 0 時自己付；所以每次只要收 2',
+  form: [
+    { id: 'k', label: '計數器幾位', type: 'number', value: 4, size: 3 },
+    { id: 'n', label: '做幾次 INCREMENT', type: 'number', value: 8, size: 3 },
+  ],
+  presets: [
+    { name: '剛剛的填空：4 位、8 次', v: { k: 4, n: 8 } },
+    { name: '5 位、16 次', v: { k: 5, n: 16 } },
+  ],
+  build(v) {
+    const k = Math.floor(+v.k), n = Math.floor(+v.n);
+    if (!(k >= 2 && k <= 6)) throw new Error('計數器用 2～6 位');
+    if (!(n >= 1 && n <= 2 ** k - 1 && n <= 32)) throw new Error(`次數用 1～${Math.min(32, 2 ** k - 1)}（不要超過計數器能數的）`);
+    const R = BCN.run(k, n), F = [], base = { k, n, R };
+    F.push({ ...base, upto: 0, note: `${k} 位的計數器從 0 開始。每次 INCREMENT：最右邊連續 t 個 1 變 0，再把一個 0 變 1，實際成本 t + 1。金幣規則：每把一個 0 變 1，收 2 枚——1 枚付這次翻轉，1 枚存在這個 1 身上。`, tag: '開始' });
+    R.forEach((r, i) => {
+      const pay = r.t ? `${r.t} 個 1 變 0，用${r.t === 1 ? "它" : "它們"}身上存的 ${r.t} 枚付；` : '';
+      F.push({ ...base, upto: i + 1, cur: i, note: `第 ${r.i} 次：${r.before.slice().reverse().join('')} → ${r.after.slice().reverse().join('')}。${pay}第 ${r.j} 位 0 變 1，收 2 枚。實際成本 ${r.c}，Φ 從 ${r.ph0} 變 ${r.ph1}：攤銷 = ${r.c} + (${r.ph1} − ${r.ph0}) = ${r.hat}。`, tag: `成本 ${r.c}` });
+    });
+    const L = R[R.length - 1];
+    F.push({ ...base, upto: n, done: true, note: `${n} 次的實際總成本 ${L.tot}，每次攤銷都是 2，總共 ${2 * n}：${L.tot} ≤ ${2 * n} ✓。聚集法看下表：第 0 位每次都翻，第 1 位每 2 次翻一次……總和 ${L.flips.join(' + ')} = ${L.tot} < 2n。`, tag: `總共 ${L.tot}` });
+    return F;
+  },
+  render(f, st) {
+    const r = f.upto ? f.R[f.upto - 1] : null, bits = r ? r.after : Array(f.k).fill(0), k = f.k;
+    const cells = [...Array(k).keys()].reverse().map(j => {
+      const changed = r && !f.done && r.before[j] !== bits[j];
+      return `<div class="bc-b ${changed ? 'cur' : ''}"><span class="bc-v">${bits[j]}</span><span class="bc-c">${bits[j] ? '●' : ''}</span><span class="bc-i">第 ${j} 位</span></div>`;
+    }).join('');
+    let h = `<div class="bc-row">${cells}</div>`;
+    const S = f.R.slice(0, f.upto);
+    if (S.length) {
+      const rows = S.slice(-6).map(x => [x.i, x.after.slice().reverse().join(''), x.c, x.ph1, x.hat, x.tot, 2 * x.i]);
+      h += `<div class="sb-tbl sb-fu">${htmlTable(rows, { head: ['第幾次', '計數器', '實際', 'Φ', '攤銷', '實際累計', '2n'], cls: (i, j) => (f.done && j === 5 && i === rows.length - 1 ? 'ok' : !f.done && i === rows.length - 1 ? 'cur' : '') })}</div>`;
+    }
+    if (f.done) h += `<div class="sb-tbl sb-fu">${htmlTable([['翻了幾次', ...[...Array(k).keys()].map(j => f.R[f.n - 1].flips[j])]], { head: ['位', ...[...Array(k).keys()].map(j => `第 ${j} 位`)] })}</div>`;
+    st.innerHTML = h + `<p class="lm-cap">${[f.upto && !f.done ? '藍：這次翻轉的位' : '', '金點：存在這個 1 身上的金幣', f.done ? '綠：實際總成本' : ''].filter(Boolean).join('　')}${S.length > 6 ? '<br>表只列最近 6 次' : ''}</p>`;
+  },
+});
+
+/* ============ RAID：資料塊放哪、壞一顆怎麼救、小寫入塞在哪（作業系統：os-storage#2） ============
+   0：條帶；1：兩兩鏡像（再條帶）；4：同位元集中最後一顆；5：同位元每一條輪流換一顆。 */
+const RDL = {
+  // 第 s 條（stripe）每一顆放什麼：{ k: 'D'|'P'|'M', b: 資料塊編號（1 起算） }
+  stripe(lv, n, s) {
+    const row = Array(n);
+    if (lv === 0) for (let d = 0; d < n; d++) row[d] = { k: 'D', b: s * n + d + 1 };
+    else if (lv === 1) for (let d = 0; d < n; d++) row[d] = { k: d % 2 ? 'M' : 'D', b: s * (n / 2) + Math.floor(d / 2) + 1 };
+    else {
+      const p = lv === 4 ? n - 1 : (((n - 1 - s) % n) + n) % n; let i = 0;
+      for (let d = 0; d < n; d++) row[d] = d === p ? { k: 'P', b: s + 1 } : { k: 'D', b: s * (n - 1) + ++i };
+    }
+    return row;
+  },
+  where(lv, n, b) { for (let s = 0; s < 64; s++) { const r = RDL.stripe(lv, n, s); const d = r.findIndex(c => c.k === 'D' && c.b === b); if (d >= 0) return { s, d, p: r.findIndex(c => c.k === 'P') }; } return null; },
+  cap: (lv, n) => (lv === 0 ? n : lv === 1 ? n / 2 : n - 1),
+  xor: (a, b) => a.split('').map((x, i) => (x === b[i] ? '0' : '1')).join(''),
+};
+Labs.reg({
+  id: 'raid', title: 'RAID：放哪、壞了怎麼救、寫入塞在哪', subject: 'os', lessons: ['os-storage'],
+  desc: 'RAID 0 條帶、1 鏡像、4 同位元集中、5 同位元輪流放。壞一顆時看能不能救（5 用 XOR 算回來）；小寫入每次要讀寫資料塊和同位元，RAID 4 全擠在同一顆',
+  form: [
+    { id: 'mode', label: '', type: 'select', options: [['fail', '壞一顆，救得回來嗎'], ['write', '連續小寫入：每顆被讀寫幾次']], value: 'fail' },
+    { id: 'lv', label: 'RAID 等級', type: 'select', options: [['0', 'RAID 0'], ['1', 'RAID 1+0（兩兩鏡像再條帶）'], ['4', 'RAID 4'], ['5', 'RAID 5']], value: '5' },
+    { id: 'n', label: '幾顆硬碟（3 到 6）', type: 'number', value: 4, size: 3 },
+    { id: 'f', label: '壞第幾顆', type: 'number', value: 2, size: 3 },
+    { id: 'vals', label: '第 1 條的資料（4 位元，空白隔開）', value: '1011 0110 1100', size: 18 },
+    { id: 'w', label: '小寫入哪些資料塊', value: '2 6 7 11', size: 16 },
+  ],
+  presets: [
+    { name: '剛剛的寫：RAID 5 壞第 2 顆', v: { mode: 'fail', lv: '5', n: 4, f: 2, vals: '1011 0110 1100' } },
+    { name: 'RAID 0 壞一顆', v: { mode: 'fail', lv: '0', n: 4, f: 2 } },
+    { name: 'RAID 1 壞一顆', v: { mode: 'fail', lv: '1', n: 4, f: 2 } },
+    { name: '剛剛的選擇：RAID 4 小寫入', v: { mode: 'write', lv: '4', n: 4, w: '2 6 7 11' } },
+    { name: 'RAID 5 小寫入', v: { mode: 'write', lv: '5', n: 4, w: '2 6 7 11' } },
+  ],
+  build(v) {
+    const lv = +v.lv, n = Math.floor(+v.n), mode = v.mode === 'write' ? 'write' : 'fail', F = [];
+    if (![0, 1, 4, 5].includes(lv)) throw new Error('RAID 等級選 0、1、4、5');
+    if (!(n >= 3 && n <= 6) && !(lv === 1 && n === 2)) throw new Error('硬碟用 3～6 顆');
+    if (lv === 1 && n % 2) throw new Error('RAID 1 兩兩鏡像，硬碟要偶數顆');
+    const S = 4, grid = [...Array(S).keys()].map(s => RDL.stripe(lv, n, s)), base = { lv, n, grid, mode };
+    const nm = lv === 1 && n > 2 ? '1+0' : lv, capN = RDL.cap(lv, n), what = { 0: '資料塊輪流放在每一顆（條帶）', 1: '每兩顆存一樣的東西（鏡像），各組之間再條帶', 4: '資料條帶在前 n − 1 顆，同位元 P 全放最後一顆', 5: '資料條帶，同位元 P 每一條換一顆放' }[lv];
+    F.push({ ...base, note: `RAID ${nm}，${n} 顆：${what}。可用容量 ${capN} 顆（${Math.round(capN / n * 100)}%）。`, tag: `可用 ${capN} 顆` });
+    if (mode === 'fail') {
+      const f = Math.floor(+v.f) - 1;
+      if (!(f >= 0 && f < n)) throw new Error(`壞第 1～${n} 顆`);
+      let vals = null;
+      if (lv === 4 || lv === 5) {
+        vals = String(v.vals || '').trim().split(/\s+/).filter(Boolean);
+        if (vals.length !== n - 1 || vals.some(x => !/^[01]{4}$/.test(x))) throw new Error(`第 1 條的資料要 ${n - 1} 個 4 位元（像 1011）`);
+      }
+      F.push({ ...base, fail: f, note: `第 ${f + 1} 顆壞了（紅）。它上面有 ${grid.map(r => r[f]).map(c => (c.k === 'P' ? `P${c.b}` : `D${c.b}${c.k === 'M' ? '（副本）' : ''}`)).join('、')}。`, tag: `第 ${f + 1} 顆壞` });
+      let note, bits = null;
+      if (lv === 0) note = `RAID 0 沒有多存任何東西：第 ${f + 1} 顆上的資料塊全部找不回來。檔案是切塊輪流放的，稍微大一點的檔案都會缺塊——壞一顆就等於全毀。`;
+      else if (lv === 1) note = `RAID ${nm}：第 ${f + 1} 顆的每一塊，跟它同一組的第 ${(f ^ 1) + 1} 顆都有一模一樣的副本，直接複製回來。同一組兩顆都壞才救不回來。`;
+      else {
+        const row = grid[0], data = []; let j = 0; row.forEach((c, d) => { if (c.k === 'D') data[d] = vals[j++]; });
+        const P = vals.reduce((a, b) => RDL.xor(a, b));
+        const val = row.map((c, d) => (c.k === 'P' ? P : data[d]));
+        const lost = val[f], others = val.filter((_, d) => d !== f), back = others.reduce((a, b) => RDL.xor(a, b));
+        bits = { val, back };
+        const lab = c => (c.k === 'P' ? `P${c.b}` : `D${c.b}`);
+        note = `第 1 條：P1 = ${vals.join(' ⊕ ')} = ${P}。${lab(row[f])} 不見了，把同一條其他塊 XOR 起來：${others.join(' ⊕ ')} = ${back}${back === lost ? ' ✓' : ''}。每一條都這樣算，第 ${f + 1} 顆整顆救回來；再壞第二顆就救不了。`;
+      }
+      F.push({ ...base, fail: f, rec: true, bits, done: true, note, tag: lv === 0 ? '全毀' : '救回來' });
+      return F;
+    }
+    if (lv !== 4 && lv !== 5) throw new Error('小寫入要選 RAID 4 或 5（有同位元才需要改 P）');
+    const ws = String(v.w).trim().split(/[\s,，]+/).filter(Boolean).map(Number), maxB = S * (n - 1);
+    if (!ws.length || ws.length > 8 || ws.some(b => !Number.isInteger(b) || b < 1 || b > maxB)) throw new Error(`資料塊編號 1～${maxB}，最多 8 個`);
+    const io = Array(n).fill(0);
+    ws.forEach((b, i) => {
+      const { s, d, p } = RDL.where(lv, n, b);
+      io[d] += 2; io[p] += 2;
+      F.push({ ...base, w: { s, d, p, b }, io: io.slice(), note: `寫 D${b}（第 ${d + 1} 顆）：讀舊 D${b}、讀舊 P${s + 1}（第 ${p + 1} 顆），算新 P = 舊 P ⊕ 舊 D ⊕ 新 D，再寫 D${b}、寫 P${s + 1}：4 次 I/O。`, tag: `寫 D${b}` });
+    });
+    const mx = Math.max(...io), hot = io.indexOf(mx);
+    F.push({ ...base, io, done: true, note: `${ws.length} 次小寫入共 ${4 * ws.length} 次 I/O。${lv === 4 ? `每一次都要改同位元，全擠在第 ${n} 顆（${mx} 次）：它就是瓶頸，其他顆再閒也沒用。` : (io.every(x => x === mx) ? `同位元輪流放，每顆都是 ${mx} 次` : `同位元輪流放，最忙的第 ${hot + 1} 顆也只有 ${mx} 次`) + '：寫入分散開來，可以同時進行。'}`, tag: `最忙 ${mx} 次` });
+    return F;
+  },
+  render(f, st) {
+    const n = f.n, lab = c => (c.k === 'P' ? `P${c.b}` : `D${c.b}${c.k === 'M' ? '′' : ''}`);
+    const rows = f.grid.map((r, s) => [`第 ${s + 1} 條`, ...r.map((c, d) => (f.bits && s === 0 ? `${lab(c)}<br><small>${d === f.fail && f.rec ? f.bits.back : f.bits.val[d]}</small>` : lab(c)))]);
+    if (f.io) rows.push(['讀寫次數', ...f.io]);
+    const cls = (i, j) => {
+      if (!j) return '';
+      const d = j - 1;
+      if (f.io && i === f.grid.length) return !f.done ? '' : f.lv === 4 ? (f.io[d] === Math.max(...f.io) ? 'flt' : '') : 'ok';
+      if (f.w && i === f.w.s && (d === f.w.d || d === f.w.p)) return 'cur';
+      if (f.fail === d) return f.rec ? (f.lv === 0 ? 'flt' : 'ok') : 'flt';
+      if (f.grid[i] && f.grid[i][d].k === 'P') return 'rd-p';
+      return '';
+    };
+    let h = `<div class="sb-tbl rd-t">${htmlTable(rows, { head: ['', ...[...Array(n).keys()].map(d => `第 ${d + 1} 顆`)], cls })}</div>`;
+    const lg = ['灰底：同位元 P', f.mode === 'fail' && f.lv === 1 ? '′：鏡像副本' : '', f.fail != null ? (f.rec ? (f.lv === 0 ? '紅：找不回來' : '綠：救回來的') : '紅：壞掉的那顆') : '', f.w ? '藍：這次要讀寫的兩塊' : '', f.done && f.io ? (f.lv === 4 ? '紅：瓶頸' : '綠：分散開來') : ''].filter(x => x && !(x.startsWith('灰底') && f.lv < 4));
+    st.innerHTML = h + `<p class="lm-cap">${lg.join('　')}</p>`;
+  },
+});
+
+/* ============ 多層頁表：兩層省多少、一個位址怎麼查、64 位元要幾層（作業系統：os-memory#4） ============ */
+const MLP = {
+  lg: x => Math.round(Math.log2(x)),
+  sz(b) { // 位元組 → 好讀的單位
+    const u = [['PB', 50], ['TB', 40], ['GB', 30], ['MB', 20], ['KB', 10]];
+    for (const [n, e] of u) if (b >= 2 ** e && Number.isInteger(b / 2 ** e)) return b / 2 ** e + ' ' + n;
+    return b + ' B';
+  },
+  hex: (n, w) => '0x' + n.toString(16).toUpperCase().padStart(w || 1, '0'),
+  bin: (n, w) => n.toString(2).padStart(w, '0'),
+  // 位元條：parts=[{n:位元數, t:標籤, c:class}]
+  bar(parts, tot) {
+    const W = 330, x0 = 4, m = 34; let x = x0, h = '';
+    parts.forEach(p => {
+      const w = m + (W - x0 * 2 - m * parts.length) * p.n / tot;
+      h += `<rect x="${x}" y="6" width="${w - 2}" height="38" rx="4" class="mp-b ${p.c || ''}"/>` + LM.text(x + w / 2 - 1, 22, p.t, 'mp-l', 'middle') + LM.text(x + w / 2 - 1, 38, p.n, 'mp-s', 'middle');
+      x += w;
+    });
+    return LM.W(W, 50, h, 'mp-w');
+  },
+};
+Labs.reg({
+  id: 'mlpt', title: '多層頁表：省多少、查幾次', subject: 'os', lessons: ['os-memory'],
+  desc: '單層頁表不管用多少都要整張；兩層只替用到的區域建內層表。再看一個位址怎麼一層一層查，以及 64 位元要切幾層',
+  form: [
+    { id: 'mode', label: '', type: 'select', options: [['size', '兩層頁表省多少'], ['walk', '查一個位址'], ['lv', '要切幾層']], value: 'size' },
+    { id: 'B', label: '位址幾位元', type: 'number', value: 32, size: 3 },
+    { id: 'P', label: '頁大小（KB）', type: 'number', value: 4, size: 3 },
+    { id: 'E', label: '每個 PTE 幾位元組', type: 'number', value: 4, size: 3 },
+    { id: 'used', label: '用到的區域（MB，像 0-4 4092-4096）', value: '0-4 4092-4096', size: 20 },
+    { id: 'addr', label: '要查的位址（16 進位）', value: '0x00403ABC', size: 12 },
+  ],
+  presets: [
+    { name: '剛剛的寫：最底 4 MB＋最頂 4 MB', v: { mode: 'size', B: 32, P: 4, E: 4, used: '0-4 4092-4096' } },
+    { name: '整個位址空間都用滿', v: { mode: 'size', B: 32, P: 4, E: 4, used: '0-4096' } },
+    { name: '查位址 0x00403ABC', v: { mode: 'walk', B: 32, P: 4, E: 4, addr: '0x00403ABC' } },
+    { name: '例題：64 位元、8 KB 頁、PTE 8 位元組', v: { mode: 'lv', B: 64, P: 8, E: 8 } },
+  ],
+  build(v) {
+    const B = Math.floor(+v.B), P = +v.P, E = Math.floor(+v.E), F = [];
+    if (!(B >= 16 && B <= 64)) throw new Error('位址 16～64 位元');
+    if (!(P >= 1 && P <= 64 && Number.isInteger(Math.log2(P)))) throw new Error('頁大小用 1、2、4…64 KB');
+    if (![2, 4, 8].includes(E)) throw new Error('PTE 用 2、4 或 8 位元組');
+    const page = P * 1024, d = MLP.lg(page), pn = B - d, k = MLP.lg(page / E);
+    const one = 2 ** pn * E, base = { B, d, pn, k };
+    if (v.mode === 'lv') {
+      const L = Math.ceil(pn / k), top = pn - k * (L - 1);
+      F.push({ ...base, parts: [{ n: pn, t: '頁號', c: '' }, { n: d, t: '位移', c: 'mp-off' }], note: `${P} KB＝2^${d}：位移 ${d} 位元，頁號剩 ${B} − ${d} = ${pn} 位元。單層頁表要 2^${pn} 項，${MLP.sz(one)}，根本放不下。`, tag: `頁號 ${pn} 位元` });
+      F.push({ ...base, parts: [{ n: pn, t: '頁號', c: '' }, { n: d, t: '位移', c: 'mp-off' }], note: `每一層的表要剛好放進一頁：一頁 ${page} 位元組 ÷ ${E} 位元組 = 2^${k} 個 PTE，所以每層吃 ${k} 位元。`, tag: `每層 ${k} 位元` });
+      const parts = [...Array(L).keys()].map(i => ({ n: i ? k : top, t: `L${i + 1}`, c: i ? '' : (top < k ? 'mp-top' : '') })).concat([{ n: d, t: '位移', c: 'mp-off' }]);
+      F.push({ ...base, parts, done: true, note: `⌈${pn} ÷ ${k}⌉ = ${L} 層${top < k ? `（最外層只剩 ${top} 位元）` : ''}。沒有 TLB 時，每次轉換要先讀 ${L} 次頁表，再讀 1 次資料${L > 4 ? '——太多了，所以 64 位元改用雜湊頁表、反轉頁表，或只用 48 位元' : ''}。`, tag: `${L} 層` });
+      return F;
+    }
+    const ob = pn - k;
+    if (ob < 1) throw new Error('頁號比一層還短，不用分兩層');
+    if (B > 40) throw new Error('「省多少」和「查位址」請用 40 位元以內（64 位元選「要切幾層」）');
+    const parts2 = [{ n: ob, t: '外層 p1', c: '' }, { n: k, t: '內層 p2', c: '' }, { n: d, t: '位移 d', c: 'mp-off' }];
+    const outer = 2 ** ob * E, chunk = 2 ** (k + d);
+    if (v.mode === 'walk') {
+      const s = String(v.addr).trim().replace(/^0x/i, '');
+      if (!/^[0-9a-f]{1,10}$/i.test(s)) throw new Error('位址用 16 進位，像 0x00403ABC');
+      const a = parseInt(s, 16);
+      if (a >= 2 ** B) throw new Error(`位址超過 ${B} 位元`);
+      const p1 = Math.floor(a / chunk), p2 = Math.floor(a / page) % 2 ** k, off = a % page;
+      const it = 0x2A0 + p1, fr = 0x1C30 + ((p1 * 37 + p2 * 11) % 997), pa = fr * page + off;
+      const W = Math.ceil(B / 4), bits = MLP.bin(a, B), g = [bits.slice(0, ob), bits.slice(ob, ob + k), bits.slice(ob + k)];
+      const wb = { ...base, ob, g, a: MLP.hex(a, W) };
+      F.push({ ...wb, parts: parts2, cur: -1, note: `${MLP.hex(a, W)} 寫成二進位，切成 ${ob}｜${k}｜${d}：p1 = ${p1}、p2 = ${p2}、d = ${MLP.hex(off)}。`, tag: `p1=${p1} p2=${p2}` });
+      F.push({ ...wb, parts: parts2, cur: 0, rows: [['外層第 ' + p1 + ' 項', `內層表在頁框 ${MLP.hex(it)}`]], note: `第 1 次讀記憶體：外層頁表第 ${p1} 項，拿到這一塊（${MLP.sz(chunk)}）的內層表在哪個頁框。`, tag: '讀外層' });
+      F.push({ ...wb, parts: parts2, cur: 1, rows: [['外層第 ' + p1 + ' 項', `內層表在頁框 ${MLP.hex(it)}`], ['內層第 ' + p2 + ' 項', `資料在頁框 ${MLP.hex(fr)}`]], note: `第 2 次讀記憶體：那張內層表的第 ${p2} 項，拿到資料所在的頁框 ${MLP.hex(fr)}。`, tag: '讀內層' });
+      F.push({ ...wb, parts: parts2, cur: 2, done: true, rows: [['外層第 ' + p1 + ' 項', `內層表在頁框 ${MLP.hex(it)}`], ['內層第 ' + p2 + ' 項', `資料在頁框 ${MLP.hex(fr)}`], ['實體位址', MLP.hex(pa, W)]], note: `頁框號 ${MLP.hex(fr)} 接上位移 d = ${MLP.hex(off)}，就是實體位址 ${MLP.hex(pa, W)}；第 3 次讀記憶體才拿到資料。兩層頁表：1 次存取變 3 次，所以要 TLB——命中就直接拿到頁框，只剩 1 次。（表裡的頁框號是假設的）`, tag: '3 次讀記憶體' });
+      return F;
+    }
+    const tot = 2 ** B / 2 ** 20, rs = String(v.used).trim().split(/[\s,，]+/).filter(Boolean);
+    const segs = rs.map(r => { const m = r.match(/^(\d+(?:\.\d+)?)-(\d+(?:\.\d+)?)$/); if (!m) throw new Error('區域寫成 起-迄（MB），像 0-4'); return [+m[1], +m[2]]; });
+    if (!segs.length || segs.some(([x, y]) => !(x < y && y <= tot))) throw new Error(`區域要在 0～${tot} MB 之間，起點小於終點`);
+    const cm = chunk / 2 ** 20, used = new Set();
+    segs.forEach(([x, y]) => { for (let c = Math.floor(x / cm); c * cm < y; c++) used.add(c); });
+    const n = used.size, N = 2 ** ob, two = outer + n * page;
+    F.push({ ...base, parts: [{ n: pn, t: '頁號', c: '' }, { n: d, t: '位移', c: 'mp-off' }], sum: [['單層', `2^${pn} 項 × ${E} B`, MLP.sz(one)]], note: `單層頁表：頁號 ${pn} 位元，2^${pn} 項 × ${E} 位元組 = ${MLP.sz(one)}。不管行程用了多少，整張都要建，而且要連續。`, tag: `單層 ${MLP.sz(one)}` });
+    F.push({ ...base, parts: parts2, sum: [['單層', `2^${pn} 項 × ${E} B`, MLP.sz(one)], ['外層', `2^${ob} 項 × ${E} B`, MLP.sz(outer)]], note: `兩層：頁號切成 ${ob} + ${k}。外層 2^${ob} 項 = ${MLP.sz(outer)}；每張內層表 2^${k} 項 = ${MLP.sz(2 ** k * E)}${2 ** k * E === page ? '，剛好一頁' : ''}，管 ${MLP.sz(chunk)} 的位址。`, tag: '切兩層' });
+    const runs = []; let c = 0;
+    while (c < N) { const u = used.has(c); let e = c; while (e + 1 < N && used.has(e + 1) === u) e++; runs.push([c, e, u]); c = e + 1; }
+    const orow = runs.flatMap(([x, y, u]) => (u && y - x < 2 ? [...Array(y - x + 1).keys()].map(i => [x + i, x + i, u]) : [[x, y, u]])).map(([x, y, u]) => [x === y ? `${x}` : `${x}～${y}`, u ? (x === y ? '→ 內層表' : `→ 內層表 × ${y - x + 1}`) : `空，不用建（${y - x + 1} 項）`, `${+(x * cm).toFixed(2)}～${+((y + 1) * cm).toFixed(2)} MB`, u]);
+    F.push({ ...base, parts: parts2, orow, sum: [['單層', `2^${pn} 項 × ${E} B`, MLP.sz(one)], ['外層', `2^${ob} 項 × ${E} B`, MLP.sz(outer)], ['內層', `${n} 張 × ${MLP.sz(page)}`, MLP.sz(n * page)]], note: `用到的區域 ${segs.map(([x, y]) => `${x}～${y} MB`).join('、')} 落在外層 ${n} 項裡，${n === N ? '每一項都要建內層表' : '只替它們建內層表'}：${n} 張。`, tag: `內層 ${n} 張` });
+    F.push({ ...base, parts: parts2, orow, done: true, sum: [['單層', `2^${pn} 項 × ${E} B`, MLP.sz(one)], ['外層', `2^${ob} 項 × ${E} B`, MLP.sz(outer)], ['內層', `${n} 張 × ${MLP.sz(page)}`, MLP.sz(n * page)], ['兩層合計', '', MLP.sz(two)]], win: two < one,
+      note: two < one ? `兩層合計 ${MLP.sz(outer)} + ${MLP.sz(n * page)} = ${MLP.sz(two)}，比單層的 ${MLP.sz(one)} 省很多：沒用到的區域，內層表根本不建。代價是查一次要多讀一次記憶體。` : `整個位址空間都用到：兩層合計 ${MLP.sz(two)}，反而比單層多了外層那 ${MLP.sz(outer)}。兩層省的是「沒用到的部分」。`, tag: `兩層 ${MLP.sz(two)}` });
+    return F;
+  },
+  render(f, st) {
+    const parts = f.parts.map((p, i) => ({ ...p, c: p.c + (f.cur === i ? ' mp-cur' : '') }));
+    let h = MLP.bar(parts, f.B);
+    if (f.g) h += `<p class="mp-addr"><span class="${f.cur === 0 ? 'mp-on' : ''}">${f.g[0]}</span> <span class="${f.cur === 1 ? 'mp-on' : ''}">${f.g[1]}</span> <span class="${f.cur === 2 ? 'mp-on' : ''}">${f.g[2]}</span></p>`;
+    if (f.rows) h += `<div class="sb-tbl">${htmlTable(f.rows, { cls: i => (i === f.rows.length - 1 ? (f.done ? 'ok' : 'cur') : '') })}</div>`;
+    if (f.orow) h += `<div class="sb-tbl">${htmlTable(f.orow.map(r => r.slice(0, 3)), { head: ['外層第幾項', '指到', '管的位址'], cls: i => (f.orow[i][3] ? 'ok' : 'mp-no') })}</div>`;
+    if (f.sum) h += `<div class="sb-tbl">${htmlTable(f.sum, { head: ['', '怎麼算', '大小'], cls: (i, j) => (f.done && i === f.sum.length - 1 && j === 2 ? (f.win ? 'ok' : 'flt') : '') })}</div>`;
+    const lg = [f.cur != null && f.cur >= 0 ? '藍：這一步在用的位元' : '', f.orow ? (f.done && f.win ? '綠：有建內層表／合計比單層省' : '綠：有建內層表') : '', f.orow && f.orow.some(r => !r[3]) ? '淡：空的，不用建' : '', f.done && f.sum && !f.win ? '紅：合計比單層還大' : '', f.rows && f.done ? '綠：查到的實體位址' : '', f.parts[0].t === 'L1' ? 'L1＝最外層，數字＝吃幾位元' : '', f.parts.some(p => p.c.includes('mp-top')) ? '虛線：最外層沒用滿' : ''].filter(Boolean);
+    st.innerHTML = h + (lg.length ? `<p class="lm-cap">${lg.join('　')}</p>` : '');
+  },
+});
+
+/* ============ 最大流／最小割：擴增路徑、反向邊、最後從 s 走得到的點就是割（演算法：al-mst-flow#2） ============ */
+const MXF = {
+  parse(src) {
+    const tok = String(src).trim().split(/[\s,，、]+/).filter(Boolean), cap = [], es = [];
+    for (const t of tok) {
+      const m = t.match(/^([^:：]+)[:：](\d+)$/);
+      if (!m) throw new Error(`看不懂「${t}」：寫成 s>a:3（從 s 到 a，容量 3）`);
+      es.push(m[1]); cap.push(+m[2]);
+    }
+    const G = SC.parse(es.join(' '), true);
+    if (G.E.length !== es.length) throw new Error('同一條邊不要寫兩次');
+    if (G.E.some(([u, v]) => G.E.some(([a, b]) => a === v && b === u))) throw new Error('兩點之間只放一個方向（反向邊由殘餘網路自己產生）');
+    const s = G.V.indexOf('s'), t = G.V.indexOf('t');
+    if (s < 0 || t < 0) throw new Error('要有源點 s 和匯點 t');
+    return { G, cap, s, t };
+  },
+  // 殘餘網路上的一步：從 u 走到 v，可以順著邊（還有空間）或逆著邊（退回已送的）
+  step(G, cap, f, u, v) {
+    const i = G.E.findIndex(([a, b]) => a === u && b === v);
+    if (i >= 0) return { i, fw: true, r: cap[i] - f[i] };
+    const j = G.E.findIndex(([a, b]) => a === v && b === u);
+    if (j >= 0) return { i: j, fw: false, r: f[j] };
+    return null;
+  },
+  bfs(G, cap, f, s) {
+    const prev = Array(G.n).fill(-1), seen = Array(G.n).fill(false), q = [s]; seen[s] = true;
+    while (q.length) {
+      const u = q.shift();
+      for (let v = 0; v < G.n; v++) if (!seen[v]) { const st = MXF.step(G, cap, f, u, v); if (st && st.r > 0) { seen[v] = true; prev[v] = u; q.push(v); } }
+    }
+    return { prev, seen };
+  },
+};
+Labs.reg({
+  id: 'mflow', title: '最大流：擴增路徑與最小割', subject: 'al', lessons: ['al-mst-flow'],
+  desc: '每次在殘餘網路找一條 s 到 t 的路，送「路上最細的那段」；反向邊可以把送錯的退回。走不到 t 時，從 s 走得到的點就是最小割的一邊',
+  form: [
+    { id: 'E', label: '邊（u>v:容量）', value: 's>a:3 s>b:2 a>b:1 a>t:2 b>t:3', wide: true },
+    { id: 'mode', label: '怎麼找路', type: 'select', options: [['bfs', 'BFS（Edmonds–Karp）'], ['own', '自己選路徑']], value: 'bfs' },
+    { id: 'P', label: '自己選的路徑（用 - 連，空白隔開）', value: 's-a-b-t s-b-a-t', size: 22 },
+  ],
+  presets: [
+    { name: '剛剛的寫：5 條邊', v: { E: 's>a:3 s>b:2 a>b:1 a>t:2 b>t:3', mode: 'bfs' } },
+    { name: '先走中間那條，再靠反向邊退回', v: { E: 's>a:1 s>b:1 a>b:1 a>t:1 b>t:1', mode: 'own', P: 's-a-b-t s-b-a-t' } },
+    { name: '只走中間那條就停：還不是最大', v: { E: 's>a:1 s>b:1 a>b:1 a>t:1 b>t:1', mode: 'own', P: 's-a-b-t' } },
+  ],
+  build(v) {
+    const { G, cap, s, t } = MXF.parse(v.E), f = cap.map(() => 0), F = [], N = u => G.V[u];
+    const snap = (o) => F.push({ G, cap, f: f.slice(), s, t, ...o });
+    snap({ note: `每條邊寫「已送／容量」。從 ${N(s)} 送到 ${N(t)}，每條邊不能超過容量，中間的點流進＝流出。` });
+    let tot = 0;
+    const aug = (path, how) => {
+      const st = []; for (let k = 0; k + 1 < path.length; k++) st.push(MXF.step(G, cap, f, path[k], path[k + 1]));
+      const bad = st.findIndex(x => !x || x.r <= 0);
+      if (bad >= 0) throw new Error(`${N(path[bad])}→${N(path[bad + 1])} ${st[bad] ? '已經沒有殘餘容量' : '沒有這條邊'}，這條路走不通`);
+      const b = Math.min(...st.map(x => x.r)), on = st.map(x => x.i), back = st.filter(x => !x.fw).map(x => x.i);
+      const pn = path.map(N).join('→');
+      snap({ on, back, note: `${how}${pn}。殘餘容量依序 ${st.map(x => x.r).join('、')}，被最細的卡住：送 ${b}。${back.length ? `其中 ${back.map(i => `${N(G.E[i][1])}→${N(G.E[i][0])}`).join('、')} 是反向邊：把原本 ${back.map(i => `${N(G.E[i][0])}→${N(G.E[i][1])}`).join('、')} 送的退回 ${b}。` : ''}` });
+      st.forEach(x => { f[x.i] += x.fw ? b : -b; }); tot += b;
+      snap({ on, back, note: `更新後總流量 ${tot}。` });
+    };
+    if (v.mode === 'own') {
+      const ps = String(v.P).trim().split(/\s+/).filter(Boolean);
+      if (!ps.length || ps.length > 6) throw new Error('寫 1～6 條路徑，像 s-a-t');
+      ps.forEach((p, i) => {
+        const path = p.split(/[-–→]/).map(x => G.V.indexOf(x));
+        if (path.some(x => x < 0)) throw new Error(`「${p}」裡有圖上沒有的點`);
+        if (path[0] !== s || path[path.length - 1] !== t) throw new Error(`「${p}」要從 s 開始、到 t 結束`);
+        aug(path, `第 ${i + 1} 條：`);
+      });
+    } else {
+      for (let it = 0; it < 12; it++) {
+        const { prev, seen } = MXF.bfs(G, cap, f, s);
+        if (!seen[t]) break;
+        const path = [t]; while (path[0] !== s) path.unshift(prev[path[0]]);
+        aug(path, `BFS 找到最短的擴增路徑 `);
+      }
+    }
+    const { seen, prev } = MXF.bfs(G, cap, f, s), S = G.V.map((_, u) => seen[u]);
+    if (seen[t]) {
+      const path = [t]; while (path[0] !== s) path.unshift(prev[path[0]]);
+      const st = []; for (let k = 0; k + 1 < path.length; k++) st.push(MXF.step(G, cap, f, path[k], path[k + 1]));
+      const back = st.filter(x => !x.fw).map(x => x.i);
+      snap({ done: true, on: st.map(x => x.i), back, warn: true, note: `殘餘網路還走得到 ${N(t)}：${path.map(N).join('→')}${back.length ? `（要走反向邊 ${back.map(i => `${N(G.E[i][1])}→${N(G.E[i][0])}`).join('、')}）` : ''}。所以 ${tot} 還不是最大流——沒有反向邊的話，就會卡在這裡。` });
+      return F;
+    }
+    const cut = G.E.map(([a, b], i) => (S[a] && !S[b] ? i : -1)).filter(i => i >= 0), cc = cut.reduce((x, i) => x + cap[i], 0);
+    snap({ done: true, S, cut, note: `殘餘網路從 ${N(s)} 只走得到 {${G.V.filter((_, u) => S[u]).join(', ')}}，到不了 ${N(t)}：沒有擴增路徑，最大流 ${tot}。這些點當 S，跨到另一邊的邊 ${cut.map(i => `${N(G.E[i][0])}→${N(G.E[i][1])}(${cap[i]})`).join('、')} 全都滿了，割的容量 ${cc}＝最大流。` });
+    return F;
+  },
+  render(f, st) {
+    const k = Math.min(1.4, 330 / f.G.W), G = { ...f.G, P: f.G.P.map(([x, y]) => [x * k, y * 1.25]), W: f.G.W * k, H: f.G.H * 1.25 }, on = new Set(f.on || []), bk = new Set(f.back || []), cut = new Set(f.cut || []);
+    let e = '', lab = '', nd = '';
+    G.E.forEach(([u, v], i) => {
+      const cls = on.has(i) ? 'on' + (bk.has(i) ? ' bk' : '') : '';
+      if (cut.has(i)) e += SC.edge(G, i, false, 'gm-opt').replace(/ marker-end="[^"]*"/, '');
+      e += SC.edge(G, i, false, cls);
+      const [x1, y1] = G.P[u], [x2, y2] = G.P[v], L = Math.hypot(x2 - x1, y2 - y1) || 1, b = G.bend(i) / 2;
+      const mx = (x1 + x2) / 2 - (y2 - y1) / L * b, my = (y1 + y2) / 2 + (x2 - x1) / L * b;
+      lab += LM.text(mx, my + 4, `${f.f[i]}/${f.cap[i]}`, 'sc-l mf-l' + (f.f[i] === f.cap[i] ? ' mf-full' : ''));
+    });
+    G.V.forEach((_, u) => { nd += SC.node(G, u, f.S && f.S[u] ? 'jn-ok' : ''); });
+    const svg = LM.W(G.W, G.H, SC.mk() + e + nd + lab, 'mf-w');
+    const lg = [f.on && !f.warn ? '藍：這次的擴增路徑' : '', f.back && f.back.length ? '藍虛線：逆著走（退回）' : '', f.warn ? '藍：還找得到的擴增路徑' : '', f.S ? '綠點：S（從 s 走得到）　綠底的邊：割' : '', '粗體數字：滿了'].filter(Boolean);
+    st.innerHTML = svg + `<p class="lm-cap">${lg.join('　')}</p>`;
+  },
+});
+
+/* ============ 比較排序下界：每問一次「x < y？」，對手專挑留下比較多排法的答案（資結：ds-sort#2） ============ */
+const DTL = {
+  perms(a) { if (a.length <= 1) return [a]; const r = []; a.forEach((x, i) => DTL.perms(a.filter((_, j) => j !== i)).forEach(p => r.push([x, ...p]))); return r; },
+  fact: n => (n <= 1 ? 1 : n * DTL.fact(n - 1)),
+  less: (p, x, y) => p.indexOf(x) < p.indexOf(y),
+};
+Labs.reg({
+  id: 'dtree', title: '比較排序下界：對手讓你最晚猜到', subject: 'ds', lessons: ['ds-sort'],
+  desc: '一開始 n! 種排法都有可能。每問一次「x < y？」，對手專挑留下比較多的答案；看要問幾次才剩一種，跟 ⌈lg n!⌉ 比',
+  form: [
+    { id: 'n', label: '幾個數（3～5）', type: 'number', value: 3, size: 3 },
+    { id: 'mode', label: '怎麼問', type: 'select', options: [['auto', '每次挑切得最平均的'], ['own', '自己決定問哪兩個']], value: 'auto' },
+    { id: 'q', label: '自己問的（像 ab cd ac，ab＝問 a < b？）', value: 'ab ac ad bc bd cd', size: 20 },
+  ],
+  presets: [
+    { name: '剛剛的填空：3 個數', v: { n: 3, mode: 'auto' } },
+    { name: '剛剛的選擇：4 個數', v: { n: 4, mode: 'auto' } },
+    { name: '4 個數，每一對都問一次', v: { n: 4, mode: 'own', q: 'ab ac ad bc bd cd' } },
+    { name: '白問：問過 ab 又問 ba', v: { n: 4, mode: 'own', q: 'ab ba ac' } },
+    { name: '5 個數', v: { n: 5, mode: 'auto' } },
+  ],
+  build(v) {
+    const n = Math.floor(+v.n);
+    if (!(n >= 3 && n <= 5)) throw new Error('3～5 個數');
+    const L = 'abcde'.slice(0, n).split(''), all = DTL.perms(L), N = all.length, lb = Math.ceil(Math.log2(N) - 1e-9), F = [];
+    let alive = all.map((_, i) => i), cnt = [N];
+    const kill = new Set(), snap = o => F.push({ L, all, alive: alive.slice(), kill: new Set(kill), cnt: cnt.slice(), lb, ...o });
+    snap({ note: `${n} 個不同的數有 ${n}! = ${N} 種排法（每一格是一種：由小到大的順序）。每問一次「x < y？」最多把可能砍一半，所以至少要問 ⌈lg ${N}⌉ = ${lb} 次。` });
+    let qs = [];
+    if (v.mode === 'own') {
+      qs = String(v.q).trim().toLowerCase().split(/[\s,，]+/).filter(Boolean).map(s => {
+        const m = s.match(/^([a-e])\s*[<>]?\s*([a-e])$/);
+        if (!m || m[1] === m[2] || !L.includes(m[1]) || !L.includes(m[2])) throw new Error(`「${s}」要寫成兩個不同的字母，像 ab（只能用 ${L.join('、')}）`);
+        return [m[1], m[2]];
+      });
+      if (!qs.length || qs.length > 10) throw new Error('問 1～10 次');
+    }
+    for (let k = 0; alive.length > 1 && k < (v.mode === 'own' ? qs.length : 12); k++) {
+      let x, y;
+      if (v.mode === 'own') [x, y] = qs[k];
+      else {
+        let best = null;
+        for (let i = 0; i < n; i++) for (let j = i + 1; j < n; j++) {
+          const yes = alive.filter(p => DTL.less(all[p], L[i], L[j])).length, m = Math.max(yes, alive.length - yes);
+          if (!best || m < best.m) best = { x: L[i], y: L[j], m };
+        }
+        ({ x, y } = best);
+      }
+      const yes = alive.filter(p => DTL.less(all[p], x, y)), no = alive.filter(p => !DTL.less(all[p], x, y));
+      const ans = yes.length >= no.length, keep = ans ? yes : no, drop = ans ? no : yes;
+      if (!drop.length) { snap({ q: [x, y], waste: true, note: `問「${x} < ${y}？」：剩下的 ${alive.length} 種答案都一樣，這一問白問了，一種都沒砍掉。` }); continue; }
+      drop.forEach(p => kill.add(p));
+      alive = keep; cnt.push(alive.length);
+      snap({ q: [x, y], drop: new Set(drop), note: `問「${x} < ${y}？」：剩下的排法裡 ${yes.length} 種是、${no.length} 種否。對手回答「${ans ? '是' : '否'}」，留下 ${keep.length} 種${yes.length === no.length ? '（剛好一半）' : ''}。` });
+    }
+    const k = cnt.length - 1 + F.filter(f => f.waste).length;
+    if (alive.length === 1) snap({ done: true, note: `問了 ${k} 次只剩一種：${all[alive[0]].join(' < ')}。${k === lb ? `剛好等於下界 ⌈lg ${N}⌉ = ${lb}：沒辦法更少，因為 2^${lb - 1} = ${2 ** (lb - 1)} < ${N}。` : `比下界 ${lb} 多了 ${k - lb} 次。`}` });
+    else snap({ done: true, note: `問完了，還剩 ${alive.length} 種分不出來：至少還要再問 ⌈lg ${alive.length}⌉ = ${Math.ceil(Math.log2(alive.length))} 次。` });
+    return F;
+  },
+  render(f, st) {
+    const chips = f.all.map((p, i) => {
+      const c = f.drop && f.drop.has(i) ? 'bad' : f.kill.has(i) ? 'dt-off' : f.done && f.alive.length === 1 ? 'ok' : '';
+      return `<span class="mn-t ${c}">${p.join('')}</span>`;
+    }).join('');
+    const bar = f.cnt.map((c, i) => `<span class="${i === f.cnt.length - 1 ? 'dt-now' : ''}">${c}</span>`).join(' → ');
+    const lg = [f.drop ? '紅：這一問被排除的' : '', f.kill.size ? '淡：之前就排除了' : '', f.done && f.alive.length === 1 ? '綠：唯一剩下的' : ''].filter(Boolean);
+    st.innerHTML = (f.q ? `<p class="dt-q">問：${f.q[0]} &lt; ${f.q[1]}？</p>` : '') + `<div class="eg-g dt-g">${chips}</div><p class="dt-c">剩下幾種：${bar}　｜　下界 ${f.lb} 次</p>` + (lg.length ? `<p class="lm-cap">${lg.join('　')}</p>` : '');
+  },
+});
+
+/* ============ 最小平方：資料點、最佳直線、誤差垂直於 A 的每一行（線性代數：la-ortho#3） ============ */
+const LSQ = {
+  g: (a, b) => (b ? LSQ.g(b, a % b) : Math.abs(a) || 1),
+  q(n, d = 1) { if (d < 0) { n = -n; d = -d; } const k = LSQ.g(Math.abs(n), d); return { n: n / k, d: d / k }; },
+  add: (x, y) => LSQ.q(x.n * y.d + y.n * x.d, x.d * y.d),
+  sub: (x, y) => LSQ.q(x.n * y.d - y.n * x.d, x.d * y.d),
+  mul: (x, y) => LSQ.q(x.n * y.n, x.d * y.d),
+  div: (x, y) => LSQ.q(x.n * y.d, x.d * y.n),
+  v: x => x.n / x.d,
+  s: x => (x.d === 1 ? `${x.n}` : `${x.n}/${x.d}`).replace('-', '−'),
+  // 讀一個數（最多兩位小數）成分數
+  rd(t) { const m = String(t).match(/^(-?)(\d+)(?:\.(\d{1,2}))?$/); if (!m) return null; const f = m[3] || ''; return LSQ.q((m[1] ? -1 : 1) * (+m[2] * 10 ** f.length + (+f || 0)), 10 ** f.length); },
+};
+Labs.reg({
+  id: 'lsq', title: '最小平方：誤差和每一行都垂直', subject: 'la', lessons: ['la-ortho'],
+  desc: '資料點配一條直線 y = C + Dt：寫出 A、b，解正規方程 AᵀA x̂ = Aᵀb。畫出每一點的誤差，檢查它跟 A 的兩行都垂直；也可以自己畫一條線比平方和',
+  form: [
+    { id: 'pts', label: '資料點 (t, y)', value: '(0,1) (1,3) (2,4)', size: 24 },
+    { id: 'own', label: '自己猜一條線 C D（空白＝不比）', value: '', size: 8 },
+  ],
+  presets: [
+    { name: '剛剛的寫：(0,1) (1,3) (2,4)', v: { pts: '(0,1) (1,3) (2,4)', own: '' } },
+    { name: '剛剛的填空：(0,6) (1,0) (2,0)', v: { pts: '(0,6) (1,0) (2,0)', own: '' } },
+    { name: '自己猜 y = 6 − 3t 來比', v: { pts: '(0,6) (1,0) (2,0)', own: '6 -3' } },
+    { name: '四個點', v: { pts: '(0,0) (1,1) (2,1) (3,3)', own: '' } },
+  ],
+  build(v) {
+    const P = [...String(v.pts).matchAll(/\(\s*(-?[\d.]+)\s*[,，]\s*(-?[\d.]+)\s*\)/g)].map(m => [LSQ.rd(m[1]), LSQ.rd(m[2])]);
+    if (P.length < 2 || P.length > 6 || P.some(p => !p[0] || !p[1])) throw new Error('寫 2～6 個點，像 (0,1) (1,3)，最多兩位小數');
+    if (P.some(([t, y]) => Math.abs(LSQ.v(t)) > 20 || Math.abs(LSQ.v(y)) > 20)) throw new Error('座標請在 −20～20 之間');
+    const Z = LSQ.q(0), sum = f => P.reduce((a, p) => LSQ.add(a, f(p)), Z), n = LSQ.q(P.length);
+    const St = sum(p => p[0]), Stt = sum(p => LSQ.mul(p[0], p[0])), Sy = sum(p => p[1]), Sty = sum(p => LSQ.mul(p[0], p[1]));
+    const det = LSQ.sub(LSQ.mul(n, Stt), LSQ.mul(St, St));
+    if (!det.n) throw new Error('每個點的 t 都一樣：A 的兩行相依，直線不唯一');
+    const C = LSQ.div(LSQ.sub(LSQ.mul(Stt, Sy), LSQ.mul(St, Sty)), det), D = LSQ.div(LSQ.sub(LSQ.mul(n, Sty), LSQ.mul(St, Sy)), det);
+    const p = P.map(([t]) => LSQ.add(C, LSQ.mul(D, t))), e = P.map(([, y], i) => LSQ.sub(y, p[i]));
+    const sse = e.reduce((a, x) => LSQ.add(a, LSQ.mul(x, x)), Z), s = LSQ.s, F = [];
+    let own = null;
+    if (String(v.own).trim()) {
+      const w = String(v.own).trim().split(/[\s,，]+/).map(LSQ.rd);
+      if (w.length !== 2 || w.some(x => !x)) throw new Error('自己的線寫兩個數：C D（像 6 -3）');
+      const oe = P.map(([t, y]) => LSQ.sub(y, LSQ.add(w[0], LSQ.mul(w[1], t))));
+      own = { C: w[0], D: w[1], e: oe, sse: oe.reduce((a, x) => LSQ.add(a, LSQ.mul(x, x)), Z) };
+    }
+    const base = { P, C, D, e, own: null };
+    const A = P.map(([t]) => `[1, ${s(t)}]`).join(' '), b = P.map(([, y]) => s(y)).join(', ');
+    F.push({ ...base, note: `每個點給一列 C + D·t = y：A 的列是 ${A}，b = (${b})。${P.length} 個方程、2 個未知數，${P.length > 2 ? '通常沒有一條線穿過全部的點' : '剛好可以解'}。`, tbl: [['A 的第 1 行', P.map(() => '1').join(', ')], ['A 的第 2 行', P.map(([t]) => s(t)).join(', ')], ['b', b]] });
+    F.push({ ...base, note: `正規方程 AᵀA x̂ = Aᵀb：AᵀA = [[${s(n)}, ${s(St)}], [${s(St)}, ${s(Stt)}]]，Aᵀb = (${s(Sy)}, ${s(Sty)})。`, tbl: [['AᵀA', `[${s(n)}, ${s(St)}]　[${s(St)}, ${s(Stt)}]`], ['Aᵀb', `(${s(Sy)}, ${s(Sty)})`]] });
+    F.push({ ...base, line: true, note: `解出 C = ${s(C)}、D = ${s(D)}：最佳直線 y = ${s(C)} ${D.n < 0 ? '−' : '+'} ${s(LSQ.q(Math.abs(D.n), D.d))}t。`, tbl: [['C', s(C)], ['D', s(D)]] });
+    const dot1 = e.reduce((a, x) => LSQ.add(a, x), Z), dot2 = e.reduce((a, x, i) => LSQ.add(a, LSQ.mul(x, P[i][0])), Z);
+    F.push({ ...base, line: true, res: true, note: `紅線是每一點的誤差 e = b − Ax̂ = (${e.map(s).join(', ')})，平方和 ${s(sse)}。e 跟第 1 行 (1, …, 1) 內積 ${s(dot1)}、跟第 2 行 (t) 內積 ${s(dot2)}：都是 0，誤差垂直 A 的行空間。`, tbl: [['e', e.map(s).join(', ')], ['e · 第 1 行', s(dot1)], ['e · 第 2 行', s(dot2)], ['平方和', s(sse)]], okRows: [1, 2] });
+    if (own) {
+      F.push({ ...base, line: true, res: true, own, done: true, note: `你的線 y = ${s(own.C)} ${own.D.n < 0 ? '−' : '+'} ${s(LSQ.q(Math.abs(own.D.n), own.D.d))}t（灰虛線）：誤差 (${own.e.map(s).join(', ')})，平方和 ${s(own.sse)}${LSQ.v(own.sse) > LSQ.v(sse) ? `，比最小平方的 ${s(sse)} 大` : `，跟最小平方一樣（就是同一條線）`}。沒有別條直線的平方和更小。`, tbl: [['最小平方', s(sse)], ['你的線', s(own.sse)]], cmp: true });
+    } else F[F.length - 1].done = true;
+    return F;
+  },
+  render(f, st) {
+    const W = 330, H = 210, ts = f.P.map(p => LSQ.v(p[0])), ys = f.P.map(p => LSQ.v(p[1]));
+    const fy = t => LSQ.v(f.C) + LSQ.v(f.D) * t, gy = t => (f.own ? LSQ.v(f.own.C) + LSQ.v(f.own.D) * t : null);
+    let t0 = Math.min(0, ...ts) - 0.5, t1 = Math.max(...ts) + 0.5;
+    const yy = ys.concat(f.line ? [fy(t0), fy(t1)] : []).concat(f.own ? f.P.map(p => gy(LSQ.v(p[0]))) : []);
+    let y0 = Math.min(0, ...yy) - 0.5, y1 = Math.max(...yy) + 0.5;
+    const X = t => 30 + (t - t0) / (t1 - t0) * (W - 44), Y = y => H - 22 - (y - y0) / (y1 - y0) * (H - 36);
+    let g = LM.line(X(t0), Y(0), X(t1), Y(0), 'ls-ax') + LM.line(X(0), Y(y0), X(0), Y(y1), 'ls-ax') + LM.text(X(t1) - 4, Y(0) - 5, 't', 'ls-tk', 'end') + LM.text(X(0) + 6, Y(y1) + 10, 'y', 'ls-tk', 'start');
+    if (f.own) g += LM.line(X(t0), Y(gy(t0)), X(t1), Y(gy(t1)), 'ls-own');
+    if (f.line) g += LM.line(X(t0), Y(fy(t0)), X(t1), Y(fy(t1)), 'ls-fit');
+    if (f.res) f.P.forEach((p, i) => { const t = LSQ.v(p[0]); g += LM.line(X(t), Y(ys[i]), X(t), Y(fy(t)), 'ls-res'); });
+    f.P.forEach((p, i) => { g += `<circle class="ls-pt" cx="${X(ts[i])}" cy="${Y(ys[i])}" r="4.5"/>` + LM.text(X(ts[i]) + 7, Y(ys[i]) - 6, `(${LSQ.s(p[0])}, ${LSQ.s(p[1])})`, 'ls-tk', 'start'); });
+    const cls = (i, j) => (j === 1 && f.okRows && f.okRows.includes(i) ? 'ok' : j === 1 && f.cmp ? (i === 0 ? 'ok' : 'flt') : '');
+    const lg = [f.line ? '綠線：最小平方的直線' : '', f.res ? '紅：每一點的誤差' : '', f.own ? '灰虛線：你猜的線' : '', f.okRows ? '綠格：內積是 0' : '', f.cmp ? '表：綠＝比較小　紅＝比較大' : ''].filter(Boolean);
+    st.innerHTML = LM.W(W, H, g, 'ls-w') + `<div class="sb-tbl">${htmlTable(f.tbl, { cls })}</div>` + (lg.length ? `<p class="lm-cap">${lg.join('　')}</p>` : '');
+  },
+});
+
+/* ============ SVD：轉、拉、再轉（線代：la-sym-svd） ============ */
+// 每一步之間連續播放（同一個比例尺），眼睛跟得上圓怎麼一步步變成橢圓
+const SVD = {
+  R: a => [[Math.cos(a), -Math.sin(a)], [Math.sin(a), Math.cos(a)]],
+  mul: (P, Q) => [[P[0][0] * Q[0][0] + P[0][1] * Q[1][0], P[0][0] * Q[0][1] + P[0][1] * Q[1][1]], [P[1][0] * Q[0][0] + P[1][1] * Q[1][0], P[1][0] * Q[0][1] + P[1][1] * Q[1][1]]],
+  ap: (M, [x, y]) => [M[0][0] * x + M[0][1] * y, M[1][0] * x + M[1][1] * y],
+  deg: a => (a < 0 ? '順時針' : '逆時針') + ' ' + LM.fmt(Math.abs(a) * 180 / Math.PI, 1) + '°',
+  // 第 k 步做到 t（0～1）時，單位圓被乘上的矩陣
+  at(f, k, t) {
+    const { th, s1, s2, ph } = f.d;
+    if (k === 0) return [[1, 0], [0, 1]];
+    if (k === 1) return SVD.R(-th * t);
+    const Sg = [[1 + (s1 - 1) * (k === 2 ? t : 1), 0], [0, 1 + (s2 - 1) * (k === 2 ? t : 1)]], VT = SVD.R(-th);
+    return SVD.mul(SVD.mul(SVD.R(k === 2 ? 0 : ph * (k === 3 ? t : 1)), Sg), VT);
+  },
+  draw(f, k, t) {
+    const S = f.d.S, W = 320, H = 320, cx = W / 2, cy = H / 2, P = ([x, y]) => [cx + x * S, cy - y * S], M = SVD.at(f, k, t);
+    let g = '';
+    const gs = S < 26 ? 2 : 1; for (let i = -8; i <= 8; i++) { const z = i * gs * S; if (Math.abs(z) > cx) continue; g += LM.line(cx + z, 0, cx + z, H, 'grid') + LM.line(0, cy - z, W, cy - z, 'grid'); }
+    g += LM.line(0, cy, W, cy, 'axis') + LM.line(cx, 0, cx, H, 'axis');
+    const ring = T => { const p = []; for (let i = 0; i <= 72; i++) { const a = i / 72 * Math.PI * 2; p.push(P(SVD.ap(T, [Math.cos(a), Math.sin(a)])).map(z => z.toFixed(1)).join(',')); } return p.join(' '); };
+    g += `<polyline class="lm-ell ghost" points="${ring([[1, 0], [0, 1]])}"/>`;
+    g += `<polygon class="svd-sq" points="${[[0, 0], [1, 0], [1, 1], [0, 1]].map(q => P(SVD.ap(M, q)).map(z => z.toFixed(1)).join(',')).join(' ')}"/>`;
+    g += `<polyline class="lm-ell" points="${ring(M)}"/>`;
+    const lb = f.lbl || ['v₁', 'v₂'];
+    [f.d.v1, f.d.v2].forEach((v, i) => {
+      const [x2, y2] = P(SVD.ap(M, v)), ang = Math.atan2(y2 - cy, x2 - cx), hs = 9, short = Math.hypot(x2 - cx, y2 - cy) < 3;
+      g += `<g class="lm-vec ${i ? 'b2' : 'b1'}">${short ? `<circle cx="${cx}" cy="${cy}" r="4"/>` : `<line x1="${cx}" y1="${cy}" x2="${x2.toFixed(1)}" y2="${y2.toFixed(1)}"/><path d="M${x2},${y2} L${x2 - hs * Math.cos(ang - .4)},${y2 - hs * Math.sin(ang - .4)} L${x2 - hs * Math.cos(ang + .4)},${y2 - hs * Math.sin(ang + .4)} Z"/>`}<text style="text-anchor:middle" x="${(x2 + 14 * Math.cos(short ? (i ? -1.2 : -.4) : ang)).toFixed(1)}" y="${(y2 + 14 * Math.sin(short ? (i ? -1.2 : -.4) : ang) + 4).toFixed(1)}">${lb[i]}</text></g>`;
+    });
+    return LM.W(W, H, g, 'plane');
+  },
+  steps: ['', 'Vᵀ：轉', 'Σ：沿軸拉', 'U：再轉', ''],
+};
+Labs.reg({
+  id: 'svd', title: 'SVD：任何矩陣都是轉、拉、再轉', subject: 'la', lessons: ['la-sym-svd'],
+  desc: 'A = UΣVᵀ：單位圓先轉（Vᵀ）、再沿兩軸拉 σ₁、σ₂ 倍（Σ）、再轉（U），就變成 A 把圓壓成的橢圓',
+  form: [{ id: 'm', label: '矩陣 A（a b / c d）', value: '3 0 4 5', size: 12 }],
+  presets: [{ name: '剛剛的寫：[[3,0],[4,5]]', v: { m: '3 0 4 5' } }, { name: '推方格 [[1,1],[0,1]]', v: { m: '1 1 0 1' } }, { name: '秩 1 [[1,2],[2,4]]', v: { m: '1 2 2 4' } }, { name: '對稱 [[2,1],[1,2]]', v: { m: '2 1 1 2' } }],
+  build(v) {
+    const x = nums(v.m); if (x.length !== 4 || x.some(z => z == null || isNaN(z))) throw new Error('輸入 a b c d 四個數');
+    const [a, b, c, d] = x, p = a * a + c * c, q = a * b + c * d, r = b * b + d * d;
+    const tr = p + r, dt = p * r - q * q, disc = Math.sqrt(Math.max(0, tr * tr / 4 - dt)), l1 = tr / 2 + disc, l2 = Math.max(0, tr / 2 - disc);
+    if (l1 < 1e-12) throw new Error('A 是零矩陣：沒有東西可以拆');
+    let v1 = Math.abs(q) > 1e-12 ? [q, l1 - p] : (p >= r ? [1, 0] : [0, 1]); const n1 = Math.hypot(...v1); v1 = [v1[0] / n1, v1[1] / n1];
+    if (v1[0] < -1e-12 || (Math.abs(v1[0]) < 1e-12 && v1[1] < 0)) v1 = [-v1[0], -v1[1]];
+    const v2 = [-v1[1], v1[0]], s1 = Math.sqrt(l1), s2 = Math.sqrt(l2), A = [[a, b], [c, d]];
+    const Av1 = SVD.ap(A, v1), u1 = [Av1[0] / s1, Av1[1] / s1], Av2 = SVD.ap(A, v2), det = a * d - b * c;
+    const sg = s2 > 1e-9 ? (u1[0] * Av2[1] - u1[1] * Av2[0] < 0 ? -1 : 1) : 1;   // det A < 0：U 其實是「轉＋鏡射」，鏡射放在 Σ 那一步（y 方向翻面）
+    const th = Math.atan2(v1[1], v1[0]), ph = Math.atan2(u1[1], u1[0]);
+    const D = { th, ph, s1, s2: sg * s2, v1, v2, S: Math.min(56, 148 / Math.max(1, s1)) };
+    const F = LM.fmt, ad = a + d, ed = ad * ad / 4 - det;
+    const eig = ed >= 0 ? `${F(ad / 2 + Math.sqrt(ed))}、${F(ad / 2 - Math.sqrt(ed))}` : `${F(ad / 2)} ± ${F(Math.sqrt(-ed))}i（複數）`;
+    const rank = s2 > 1e-9 ? 2 : 1;
+    return [
+      { d: D, k: 0, note: `虛線是單位圓，淡色方框是單位正方形。兩根箭頭是 AᵀA 的特徵向量 v₁、v₂：互相垂直，AᵀA 的特徵值是 ${F(l1)}、${F(l2)}。` },
+      { d: D, k: 1, note: `Vᵀ：整張圖${SVD.deg(-th)}，把 v₁ 轉到 x 軸、v₂ 轉到 y 軸。轉完圓還是圓。` },
+      { d: D, k: 2, lbl: ['σ₁e₁', 'σ₂e₂'], note: `Σ：x 方向拉 σ₁ = √${F(l1)} = ${F(s1)} 倍，y 方向拉 σ₂ = √${F(l2)} = ${F(s2)} 倍，` + (s2 < 1e-9 ? 'y 方向壓扁成 0：圓變成 x 軸上的一條線段。' : '圓變成正放的橢圓。') + (s2 < 1e-9 ? '' : sg < 0 ? 'det A < 0，y 方向同時翻面（這個鏡射其實屬於 U）。' : '') },
+      { d: D, k: 3, lbl: ['σ₁u₁', 'σ₂u₂'], note: `U：再${SVD.deg(ph)}。v₁ 最後到了 Av₁ = σ₁u₁，v₂ 到了 Av₂ = σ₂u₂。三步合起來就是 A。` },
+      { d: D, k: 3, lbl: ['σ₁u₁', 'σ₂u₂'], end: true, note: `橢圓的長半軸 σ₁ = ${F(s1)}、短半軸 σ₂ = ${F(s2)}。σ₁σ₂ = ${F(s1 * s2)} = |det A|。非零的奇異值有 ${rank} 個，秩 ${rank}。A 的特徵值是 ${eig}` + (Math.abs(b - c) < 1e-12 ? '：對稱矩陣，奇異值剛好是特徵值的絕對值。' : '，跟奇異值不一樣。') },
+    ];
+  },
+  render(f, st) {
+    const S = st._svd || (st._svd = {}); cancelAnimationFrame(S.raf);
+    const anim = S.f && S.f.d === f.d && S.f.k === f.k - 1 && f.k > 0 && !(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches);
+    const cap = k => `<p class="lm-cap">${k === 0 ? '起點：單位圓' : k === 4 ? '完成：A = UΣVᵀ' : `第 ${k} 步：${SVD.steps[k]}`}</p>`;
+    S.f = f;
+    if (!anim) { st.innerHTML = SVD.draw(f, f.k, 1) + cap(f.end ? 4 : f.k); return; }
+    const t0 = performance.now(), ez = u => u < .5 ? 2 * u * u : 1 - Math.pow(-2 * u + 2, 2) / 2;
+    const tick = now => { const u = Math.min(1, (now - t0) / 900); st.innerHTML = SVD.draw(f, f.k, ez(u)) + cap(f.k); if (u < 1) S.raf = requestAnimationFrame(tick); };
+    tick(t0);
+  },
+});
