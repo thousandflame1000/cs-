@@ -2954,3 +2954,6 @@ mark.co-k { background: none; color: var(--accent); font-weight: 700; box-shadow
 /* 例題範例：例題做完才能點（淡＋虛線＝先放著） */
 .lab-presets .pre-lock { opacity: .45; border-style: dashed; cursor: not-allowed; }
 .lab-presets .pre-lock::after { content: '（做完例題）'; font-size: .85em; margin-left: 2px; }
+
+/* 增廣矩陣：等號右邊那幾行前面一條直線 */
+.gx-t td.gx-aug { border-left: 2px solid var(--ink-2); }

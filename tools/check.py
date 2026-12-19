@@ -330,6 +330,21 @@ def main():
             if x['t'] == 'lab' and '「例題' in task and '做完' not in task:
                 V['H21'].append(f'{k} 的 @玩 {x["id"]}：任務叫人選「例題…」範例，可是它要做完例題才開；改成「做完下面的例題，再選…」')
 
+    # H22 「例題…」範例要標 kp（對哪一節的例題），而且那一節真的有用這個實驗：例題做完會在答案下面播它
+    V['H22'] = []
+    import glob
+    for fn in sorted(glob.glob(os.path.join(cu.ROOT, 'web', 'js', 'labs*.js'))):
+        src = io.open(fn, encoding='utf-8').read()
+        regs = list(re.finditer(r"\bid: '([^']+)', title:", src))
+        for i, m in enumerate(regs):
+            seg = src[m.end():regs[i + 1].start() if i + 1 < len(regs) else len(src)]
+            for p in re.finditer(r"name: '(例題[^']*)'(?:, kp: '([^']+)')?", seg):
+                kk = p.group(2)
+                if not kk:
+                    V['H22'].append(f'實驗 {m.group(1)} 的範例「{p.group(1)}」沒標 kp')
+                elif not any(x['t'] == 'lab' and x['id'] == m.group(1) for x in (G['kp'].get(kk) or {}).get('items') or []):
+                    V['H22'].append(f'實驗 {m.group(1)} 的範例「{p.group(1)}」標 {kk}，可是那一節沒有用這個實驗')
+
     # 影片有對應知識點、但那個知識點寫好了卻沒嵌進去（警告）
     unused = []
     for clip, ref in G['vmap'].items():
@@ -393,8 +408,8 @@ def main():
     print(f'π 前 12 個：{" → ".join(pi[:12])}')
     print()
     names = {'H1': '無環', 'H2': '可達', 'H3': 'π 是拓撲序', 'H4': '題目不超前', 'H6': '內容完整', 'H7': '互動密度', 'H8': '例題動手寫',
-             'H15': '單一播放器', 'H16': '影片不超前', 'H17': '份量', 'H20': '先教再考', 'H21': '例題範例上鎖', 'I1': '一進來就動手', 'I2': '不一直盯著', 'I3': '動手次數', 'I4': '手筆題目都有', 'I15': '不能猜位置'}
-    for r in ['H1', 'H2', 'H3', 'H4', 'H6', 'H7', 'H8', 'H15', 'H16', 'H17', 'H20', 'H21', None, 'I1', 'I2', 'I3', 'I4', 'I15']:
+             'H15': '單一播放器', 'H16': '影片不超前', 'H17': '份量', 'H20': '先教再考', 'H21': '例題範例上鎖', 'H22': '例題範例有歸屬', 'I1': '一進來就動手', 'I2': '不一直盯著', 'I3': '動手次數', 'I4': '手筆題目都有', 'I15': '不能猜位置'}
+    for r in ['H1', 'H2', 'H3', 'H4', 'H6', 'H7', 'H8', 'H15', 'H16', 'H17', 'H20', 'H21', 'H22', None, 'I1', 'I2', 'I3', 'I4', 'I15']:
         if r is None:
             print('  ── 互動規格 ──'); continue
         v = V[r]

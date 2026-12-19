@@ -72,7 +72,7 @@ const Sim = {
           else if (alg === 'lru') slot = fr.reduce((b, x, k) => last[x] < last[fr[b]] ? k : b, 0);
           else if (alg === 'opt') {
             let far = -1;
-            fr.forEach((x, k) => { let nx = refs.indexOf(x, t + 1); if (nx < 0) nx = Infinity; if (nx > far) { far = nx; slot = k; } });
+            fr.forEach((x, k) => { let nx = refs.indexOf(x, t + 1); if (nx < 0) nx = Infinity; if (nx > far || (nx === far && loaded[x] < loaded[fr[slot]])) { far = nx; slot = k; } });   // 一樣晚（都不會再用）就換最早進來的
           } else if (alg === 'clock') { while (bit[ptr]) { bit[ptr] = 0; ptr = (ptr + 1) % n; } slot = ptr; ptr = (ptr + 1) % n; }
           victim = fr[slot];
         } else if (alg === 'clock') ptr = (slot + 1) % n;
@@ -206,7 +206,7 @@ Labs.reg({
   form: [{ id: 'alg', label: '演算法', type: 'select', value: 'srtf', options: [['fcfs', 'FCFS'], ['sjf', 'SJF（不可搶先）'], ['srtf', 'SRTF（可搶先 SJF）'], ['rr', 'Round Robin'], ['prio', '優先權（不可搶先）'], ['pprio', '優先權（可搶先）']] },
     { id: 'q', label: 'RR 時間片', type: 'number', value: '4', size: 4 },
     { id: 'procs', label: '行程（名稱 到達 burst 優先權；數字小＝優先）', type: 'area', rows: 5, value: 'P1 0 8 3\nP2 1 4 1\nP3 2 9 4\nP4 3 5 2', wide: true }],
-  presets: [{ name: '恐龍書 SRTF', v: { alg: 'srtf', procs: 'P1 0 8 3\nP2 1 4 1\nP3 2 9 4\nP4 3 5 2' } }, { name: 'RR q=4', v: { alg: 'rr', q: '4', procs: 'P1 0 24 1\nP2 0 3 1\nP3 0 3 1' } }, { name: '含閒置', v: { alg: 'sjf', procs: 'P1 2 6 1\nP2 5 2 1\nP3 1 8 1\nP4 0 3 1\nP5 4 4 1' } }],
+  presets: [{ name: '恐龍書 SRTF', v: { alg: 'srtf', procs: 'P1 0 8 3\nP2 1 4 1\nP3 2 9 4\nP4 3 5 2' } }, { name: 'RR q=4', v: { alg: 'rr', q: '4', procs: 'P1 0 24 1\nP2 0 3 1\nP3 0 3 1' } }, { name: '含閒置', v: { alg: 'sjf', procs: 'P1 2 6 1\nP2 5 2 1\nP3 1 8 1\nP4 0 3 1\nP5 4 4 1' } }, { name: '例題：P1、P2、P3 依到達跑', kp: 'os-sched#1', v: { alg: 'fcfs', procs: 'P1 0 4 1\nP2 1 3 1\nP3 2 1 1' } }, { name: '例題：SRTF 三個行程', kp: 'os-sched#2', v: { alg: 'srtf', procs: 'P1 0 5 1\nP2 1 3 1\nP3 2 1 1' } }],
   build(v) {
     const r = Sim.cpu(parseProcs(v.procs), v.alg, Math.max(1, +v.q | 0));
     const F = r.segs.map((s, k) => ({ r, upto: k + 1, note: r.notes[k] }));
@@ -223,7 +223,7 @@ Labs.reg({
   form: [{ id: 'alg', label: '演算法', type: 'select', value: 'lru', options: [['fifo', 'FIFO'], ['lru', 'LRU'], ['opt', 'OPT（最佳）'], ['clock', 'Clock（第二次機會）']] },
     { id: 'n', label: 'Frame 數', type: 'number', value: '3', size: 4 },
     { id: 'refs', label: '參考串', value: '7 0 1 2 0 3 0 4 2 3 0 3 2 1 2 0 1 7 0 1', wide: true }],
-  presets: [{ name: '恐龍書參考串', v: { refs: '7 0 1 2 0 3 0 4 2 3 0 3 2 1 2 0 1 7 0 1' } }, { name: 'Belady（FIFO 3 vs 4 frames）', v: { alg: 'fifo', refs: '1 2 3 4 1 2 5 1 2 3 4 5', n: '4' } }],
+  presets: [{ name: '恐龍書參考串', v: { refs: '7 0 1 2 0 3 0 4 2 3 0 3 2 1 2 0 1 7 0 1' } }, { name: 'Belady（FIFO 3 vs 4 frames）', v: { alg: 'fifo', refs: '1 2 3 4 1 2 5 1 2 3 4 5', n: '4' } }, { name: '例題：FIFO，3 個頁框', kp: 'os-vm#2', v: { alg: 'fifo', n: '3', refs: '7 0 1 2 0 3 0 4' } }, { name: '例題：OPT，3 個頁框', kp: 'os-vm#2', v: { alg: 'opt', n: '3', refs: '7 0 1 2 0 3 0 4' } }],
   build(v) {
     const refs = nums(v.refs), n = Math.max(1, Math.min(8, +v.n | 0)); const r = Sim.page(refs, n, v.alg);
     let f = 0;
@@ -244,7 +244,7 @@ Labs.reg({
   form: [{ id: 'alg', label: '演算法', type: 'select', value: 'scan', options: [['fcfs', 'FCFS'], ['sstf', 'SSTF'], ['scan', 'SCAN'], ['cscan', 'C-SCAN'], ['look', 'LOOK'], ['clook', 'C-LOOK']] },
     { id: 'head', label: '磁頭位置', type: 'number', value: '53', size: 5 }, { id: 'dir', label: '方向', type: 'select', value: 'down', options: [['up', '往大'], ['down', '往小']] }, { id: 'max', label: '最大柱面', type: 'number', value: '199', size: 5 },
     { id: 'q', label: '請求佇列', value: '98 183 37 122 14 124 65 67', wide: true }],
-  presets: [{ name: '恐龍書例題', v: { q: '98 183 37 122 14 124 65 67', head: '53' } }],
+  presets: [{ name: '恐龍書例題', v: { q: '98 183 37 122 14 124 65 67', head: '53' } }, { name: '例題：53 往大，C-LOOK', kp: 'os-storage#1', v: { alg: 'clook', head: '53', dir: 'up', q: '98 183 37 122 14 124 65 67' } }],
   build(v) {
     const r = Sim.disk(nums(v.q), +v.head, v.alg, v.dir, +v.max);
     return r.path.map((p, k) => ({ r, k, max: +v.max, note: k === 0 ? `磁頭從 ${p} 開始` : `${r.path[k - 1]} → ${p}，移動 ${Math.abs(p - r.path[k - 1])}` + (k === r.path.length - 1 ? `。總移動 **${r.total}**${r.jump ? `（不計回程跳躍則為 ${r.totalNoJump}；題目沒說清楚時兩種都寫並註明）` : ''}` : '') }));
@@ -262,6 +262,7 @@ Labs.reg({
     { id: 'max', label: 'Max（一行一個行程）', type: 'area', rows: 5, value: '7 5 3\n3 2 2\n9 0 2\n2 2 2\n4 3 3' },
     { id: 'alloc', label: 'Allocation', type: 'area', rows: 5, value: '0 1 0\n2 0 0\n3 0 2\n2 1 1\n0 0 2' },
     { id: 'req', label: '請求（選填，如 P1: 1 0 2）', value: 'P1: 1 0 2', wide: true }],
+  presets: [{ name: '例題：P2 要 1 個資源', kp: 'os-deadlock#3', v: { avail: '3', max: '10\n4\n9', alloc: '5\n2\n2', req: 'P2: 1' } }],
   build(v) {
     let avail = nums(v.avail), max = matrix(v.max), alloc = matrix(v.alloc); const F = [];
     const rq = v.req.trim().match(/^P?(\d+)\s*[:：]\s*(.+)$/i);
@@ -274,7 +275,7 @@ Labs.reg({
     }
     const res = Sim.banker(avail, max, alloc);
     res.steps.forEach(s => F.push(Object.assign({ need: res.need, alloc, max }, s)));
-    if (rq) F[F.length - 1].note += res.safe ? '。所以這個請求可以**立刻核准**。' : '。所以請求**不能**核准，P 要等待並還原狀態。';
+    if (rq) F[F.length - 1].note += res.safe ? '。所以這個請求可以**立刻核准**。' : `。所以請求**不能**核准，P${+rq[1]} 要等待，狀態還原。`;
     return F;
   },
   render(f, st) {
@@ -289,7 +290,7 @@ Labs.reg({
     { id: 'A', label: '關聯度', type: 'select', value: '2', options: [['1', '直接映射'], ['2', '2-way'], ['4', '4-way'], ['full', '全關聯']] },
     { id: 'm', label: '位址位元數', type: 'number', value: '16', size: 4 }, { id: 'pol', label: '替換', type: 'select', value: 'lru', options: [['lru', 'LRU'], ['fifo', 'FIFO']] },
     { id: 'addrs', label: '位址序列（同單位，可用 0x）', value: '0 4 8 32 64 0 96 128 4 36 64 0', wide: true }],
-  presets: [{ name: 'H&P 直接映射（word 位址、8 塊、1 word/塊）', v: { C: '8', B: '1', A: '1', m: '5', addrs: '22 26 22 26 16 3 16 18' } }, { name: '衝突 vs 關聯度', v: { C: '32', B: '4', A: '1', addrs: '0 32 0 32 0 32 64 0' } }],
+  presets: [{ name: 'H&P 直接映射（word 位址、8 塊、1 word/塊）', v: { C: '8', B: '1', A: '1', m: '5', addrs: '22 26 22 26 16 3 16 18' } }, { name: '衝突 vs 關聯度', v: { C: '32', B: '4', A: '1', addrs: '0 32 0 32 0 32 64 0' } }, { name: '例題：0、2、0、2 放 2 格', kp: 'co-cache#3', v: { C: '2', B: '1', A: '1', m: '4', addrs: '0 2 0 2' } }, { name: '例題：改成 2-way', kp: 'co-cache#3', v: { C: '2', B: '1', A: '2', m: '4', addrs: '0 2 0 2' } }],
   build(v) {
     const addrs = v.addrs.split(/[\s,]+/).filter(Boolean).map(x => parseInt(x, x.startsWith('0x') ? 16 : 10));
     const r = Sim.cache({ C: +v.C, B: +v.B, A: v.A, m: +v.m, addrs, policy: v.pol });
@@ -311,7 +312,7 @@ Labs.reg({
   id: 'pipe', title: '5 級管線與危障', subject: 'co', lessons: ['co-pipeline'], desc: 'IF/ID/EX/MEM/WB 管線圖，比較有無 forwarding 的 stall 數；分支在 ID 決定',
   form: [{ id: 'fwd', label: 'Forwarding', type: 'check', value: true },
     { id: 'asm', label: '指令（MIPS 語法）', type: 'area', rows: 6, value: 'lw $2, 20($1)\nand $4, $2, $5\nor $8, $2, $6\nadd $9, $4, $2\nslt $1, $6, $7\nbeq $1, $9, L', wide: true }],
-  presets: [{ name: 'H&P load-use', v: { asm: 'lw $2, 20($1)\nand $4, $2, $5\nor $8, $2, $6\nadd $9, $4, $2\nslt $1, $6, $7' } }, { name: '連續相依（無 forwarding）', v: { fwd: false, asm: 'sub $2, $1, $3\nand $12, $2, $5\nor $13, $6, $2\nadd $14, $2, $2\nsw $15, 100($2)' } }],
+  presets: [{ name: 'H&P load-use', v: { asm: 'lw $2, 20($1)\nand $4, $2, $5\nor $8, $2, $6\nadd $9, $4, $2\nslt $1, $6, $7' } }, { name: '連續相依（無 forwarding）', v: { fwd: false, asm: 'sub $2, $1, $3\nand $12, $2, $5\nor $13, $6, $2\nadd $14, $2, $2\nsw $15, 100($2)' } }, { name: '例題：a=b+e、c=b+f', kp: 'co-pipeline#2', v: { fwd: true, asm: 'lw $t1, b\nlw $t2, e\nadd $t3, $t1, $t2\nsw $t3, a\nlw $t4, f\nadd $t5, $t1, $t4\nsw $t5, c' } }, { name: '例題：調換順序後', kp: 'co-pipeline#2', v: { fwd: true, asm: 'lw $t1, b\nlw $t2, e\nlw $t4, f\nadd $t3, $t1, $t2\nsw $t3, a\nadd $t5, $t1, $t4\nsw $t5, c' } }],
   build(v) {
     const ins = Sim.parseAsm(v.asm); const r = Sim.pipe(ins, v.fwd);
     const F = [];
@@ -344,15 +345,16 @@ const Frac = {
   mul(a, b) { return Frac.mk(a.n * b.n, a.d * b.d); }, div(a, b) { return Frac.mk(a.n * b.d, a.d * b.n); },
   z(a) { return a.n === 0; }, s(a) { return a.d === 1 ? String(a.n) : `${a.n}/${a.d}`; },
 };
-Sim.rref = function (M0) {
-  const M = M0.map(r => r.map(x => Frac.mk(x))); const rows = M.length, cols = M[0].length; const ops = [];
+/* aug：最右邊幾行是等號右邊（[A|b] 是 1、[A|I] 是 n）。pivot 只在 A 的行找，最後說有沒有解、是不是可逆 */
+Sim.rref = function (M0, aug = 0) {
+  const M = M0.map(r => r.map(x => Frac.mk(x))); const rows = M.length, cols = M[0].length, nv = cols - aug; const ops = [];
   const S = () => M.map(r => r.map(Frac.s)), N = x => String(x).replace(/-/g, '−');
   // 每一步留下「改之前」的矩陣、這一步動到哪幾列、拿哪一列來用、目前找到的 pivot：畫面才能標出變了什麼
   let prev = null; const pivs = [];
   const snap = (note, hl = [], op = { k: 'info' }) => { const cur = S(); ops.push({ M: cur, prev, note, hl, op, pivs: pivs.map(p => p.slice()) }); prev = cur; };
   snap('原矩陣。從左到右一行一行找 pivot，再用它把同一行的其他數消成 0。', [], { k: 'start' });
   let r = 0, sg = 1, prod = Frac.mk(1); const piv = [];
-  for (let c = 0; c < cols && r < rows; c++) {
+  for (let c = 0; c < nv && r < rows; c++) {
     let p = r; while (p < rows && Frac.z(M[p][c])) p++;
     if (p === rows) { snap(`第 ${c + 1} 行在 R${r + 1} 以下全是 0：這一行沒有 pivot（對應自由變數），換下一行。`, [], { k: 'skip', c, r }); continue; }
     if (p !== r) { [M[p], M[r]] = [M[r], M[p]]; sg = -sg; snap(`R${r + 1} ↔ R${p + 1}：第 ${c + 1} 行的 R${r + 1} 是 0，跟下面不是 0 的 R${p + 1} 交換（det 變號）。`, [r, p], { k: 'swap', t: r, s: p }); }
@@ -371,8 +373,19 @@ Sim.rref = function (M0) {
     piv.push(c); r++;
   }
   // 方陣：除掉的 pivot 乘起來、交換幾次就變幾次號，就是原矩陣的 det（列取代不改 det）
-  const det = rows === cols ? (piv.length < rows ? '0（有一列消成全 0）' : N(Frac.s(sg < 0 ? Frac.mul(prod, Frac.mk(-1)) : prod)) + (piv.length > 1 ? `（除掉的 pivot 相乘${sg < 0 ? '，交換過奇數次所以變號' : ''}）` : '')) : '';
-  snap(`RREF 完成：rank = ${piv.length}，pivot 在第 ${piv.map(c => c + 1).join(', ')} 行；nullity = ${cols - piv.length}` + (det ? `。det = ${det}` : ''), [], { k: 'done' });
+  const det = rows === nv ? (piv.length < rows ? '0（有一列消成全 0）' : N(Frac.s(sg < 0 ? Frac.mul(prod, Frac.mk(-1)) : prod)) + (piv.length > 1 ? `（除掉的 pivot 相乘${sg < 0 ? '，交換過奇數次所以變號' : ''}）` : '')) : '';
+  const xs = c => 'x' + String(c + 1).split('').map(d => '₀₁₂₃₄₅₆₇₈₉'[d]).join('');
+  let fin;
+  if (!aug) fin = `RREF 完成：rank = ${piv.length}，pivot 在第 ${piv.map(c => c + 1).join(', ')} 行；nullity = ${cols - piv.length}` + (det ? `。det = ${det}` : '');
+  else if (aug === 1) {
+    const bad = [...Array(rows).keys()].filter(i => i >= piv.length && !Frac.z(M[i][nv]));
+    fin = bad.length ? `消完了：R${bad[0] + 1} 變成「0 = ${N(Frac.s(M[bad[0]][nv]))}」，不可能成立：無解。`
+      : piv.length === nv ? `消完了：每個未知數都有 pivot，唯一解：${piv.map((c, i) => `${xs(c)} = ${N(Frac.s(M[i][nv]))}`).join('、')}。`
+      : `消完了：rank = ${piv.length}，${[...Array(nv).keys()].filter(c => !piv.includes(c)).map(xs).join('、')} 沒有 pivot，是自由變數：無限多解。`;
+    if (det) fin += `det(A) = ${det}`;
+  } else fin = piv.length === nv && rows === nv ? `左邊消成 I 了：右邊就是 A⁻¹。` : `左邊消不成 I（rank = ${piv.length}）：A 不可逆。`;
+  snap(fin, [], { k: 'done' });
+  if (aug) ops.forEach(o => o.aug = aug);
   return { ops, rank: piv.length, piv, M };
 };
 // LU 分解：只往下消、不把 pivot 變 1、不往上消。每一步的倍數 ℓ 填進 L 的同一個位置；要換列就記在 P（PA = LU）
@@ -419,7 +432,7 @@ const GX = {
       for (let j = 0; j < m; j++) {
         const was = P && tg.has(i) && op.k !== 'swap' && P[i][j] !== M[i][j] ? P[i][j] : '';
         const cl = [tg.has(i) ? 'cur' : '', op.k === 'sub' && i === op.s ? 'gx-src' : '', pv.has(i + ',' + j) ? (done ? 'ok gx-piv' : 'gx-piv') : '', op.k === 'skip' && j === op.c && i >= op.r ? 'gx-skip' : ''].filter(Boolean).join(' ');
-        h += `<td class="${cl}"><span class="gx-o">${was ? N(was) : ''}</span><span class="gx-n${was ? ' gx-in' : ''}">${N(M[i][j])}</span></td>`;
+        h += `<td class="${cl}${f.aug && j === m - f.aug ? ' gx-aug' : ''}"><span class="gx-o">${was ? N(was) : ''}</span><span class="gx-n${was ? ' gx-in' : ''}">${N(M[i][j])}</span></td>`;
       }
       h += (f.L ? '' : `<td class="gx-op">${tag(i)}</td>`) + '</tr>';
     }
@@ -455,10 +468,11 @@ const GX = {
 Labs.reg({
   id: 'gauss', title: '高斯消去法到 RREF', subject: 'la', lessons: ['la-systems'], desc: '分數精確計算，每一步列運算都標出對行列式的影響；LU 模式把倍數填進 L',
   form: [{ id: 'm', label: '矩陣（一行一列）', type: 'area', rows: 4, value: '1 2 -1 -4\n2 3 -1 -11\n-2 0 -3 22', wide: true },
-    { id: 'mode', label: '做到哪', type: 'select', value: 'rref', options: [['rref', '消到 RREF'], ['lu', 'LU 分解（只往下消）']] }],
-  presets: [{ name: '非滿秩', v: { m: '1 2 3\n2 4 6\n1 1 1' } }, { name: '3×5', v: { m: '1 3 0 2 0\n2 6 1 7 1\n0 0 1 3 2' } },
-    { name: 'LU：3×3', v: { m: '2 1 1\n4 3 3\n8 7 9', mode: 'lu' } }, { name: 'LU：要換列（PA = LU）', v: { m: '0 1 1\n1 1 2\n2 1 1', mode: 'lu' } }],
-  build: v => v.mode === 'lu' ? Sim.lu(matrix(v.m)).ops : Sim.rref(matrix(v.m)).ops,
+    { id: 'mode', label: '做到哪', type: 'select', value: 'rref', options: [['rref', '消到 RREF'], ['lu', 'LU 分解（只往下消）']] },
+    { id: 'aug', label: '最右邊幾行是等號右邊（[A|b] 填 1、[A|I] 填 n）', type: 'number', value: '0', size: 3 }],
+  presets: [{ name: '方程組 [A|b]', v: { m: '1 2 -1 -4\n2 3 -1 -11\n-2 0 -3 22', mode: 'rref', aug: '1' } }, { name: '非滿秩', v: { m: '1 2 3\n2 4 6\n1 1 1', mode: 'rref', aug: '0' } }, { name: '3×5', v: { m: '1 3 0 2 0\n2 6 1 7 1\n0 0 1 3 2', mode: 'rref', aug: '0' } },
+    { name: 'LU：3×3', v: { m: '2 1 1\n4 3 3\n8 7 9', mode: 'lu', aug: '0' } }, { name: 'LU：要換列（PA = LU）', v: { m: '0 1 1\n1 1 2\n2 1 1', mode: 'lu', aug: '0' } }, { name: '例題：x+y+z=6 等三式', kp: 'la-systems#1', v: { m: '1 1 1 6\n2 3 1 11\n1 2 0 5', mode: 'rref', aug: '1' } }, { name: '例題：[1 2／3 7 | I]', kp: 'la-systems#2', v: { m: '1 2 1 0\n3 7 0 1', mode: 'rref', aug: '2' } }, { name: '例題：3×3 的 LU 分解', kp: 'la-systems#3', v: { m: '2 1 1\n4 3 3\n8 7 9', mode: 'lu', aug: '0' } }, { name: '例題：v₁、v₂、v₃ 排成行', kp: 'la-vs#2', v: { m: '1 0 1\n2 1 0\n0 1 -2', mode: 'rref', aug: '0' } }, { name: '例題：1 2 3／2 4 7', kp: 'la-systems#4', v: { m: '1 2 3\n2 4 7', mode: 'rref', aug: '0' } }],
+  build: v => { const M = matrix(v.m), a = Math.floor(+v.aug || 0); if (v.mode === 'lu') return Sim.lu(M).ops; if (a < 0 || a >= M[0].length) throw new Error('等號右邊的行數要小於總行數'); return Sim.rref(M, a).ops; },
   render: (f, st) => GX.render(f, st),
 });
 

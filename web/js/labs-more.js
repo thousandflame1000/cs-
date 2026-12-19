@@ -69,7 +69,7 @@ Labs.reg({
   id: 'amort', title: '動態陣列：滿了就加倍', subject: 'ds', lessons: ['ds-amortized'],
   desc: '偶爾一次很貴（整個搬家），但平均每次插入只要常數',
   form: [{ id: 'n', label: '插入幾次', type: 'number', value: '17', size: 4 }, { id: 'g', label: '滿了變成幾倍', type: 'select', value: '2', options: [['2', '2 倍'], ['1.5', '1.5 倍'], ['add', '每次 +4（不加倍）']] }],
-  presets: [{ name: '加倍 17 次', v: { n: '17', g: '2' } }, { name: '加倍 30 次', v: { n: '30', g: '2' } }, { name: '每次 +4（30 次）', v: { n: '30', g: 'add' } }],
+  presets: [{ name: '加倍 17 次', v: { n: '17', g: '2' } }, { name: '加倍 30 次', v: { n: '30', g: '2' } }, { name: '每次 +4（30 次）', v: { n: '30', g: 'add' } }, { name: '例題：加倍、插入 17 個', kp: 'ds-amortized#5', v: { n: '17', g: '2' } }],
   build(v) {
     const n = Math.max(1, Math.min(40, +v.n || 17)), F = []; let cap = 1, size = 0, total = 0; const cost = [];
     for (let i = 1; i <= n; i++) {
@@ -94,7 +94,7 @@ Labs.reg({
   id: 'huffman', title: 'Huffman：最少的兩個先合併', subject: 'al', lessons: ['al-greedy'],
   desc: '每次從佇列拿出頻率最小的兩棵樹合併，常出現的字拿到短碼',
   form: [{ id: 'f', label: '字元:頻率', value: 'a:45 b:13 c:12 d:16 e:9 f:5', wide: true }],
-  presets: [{ name: 'CLRS 例', v: { f: 'a:45 b:13 c:12 d:16 e:9 f:5' } }, { name: '平均', v: { f: 'a:1 b:1 c:1 d:1' } }, { name: 'Fibonacci', v: { f: 'a:1 b:1 c:2 d:3 e:5 f:8' } }],
+  presets: [{ name: 'CLRS 例', v: { f: 'a:45 b:13 c:12 d:16 e:9 f:5' } }, { name: '平均', v: { f: 'a:1 b:1 c:1 d:1' } }, { name: 'Fibonacci', v: { f: 'a:1 b:1 c:2 d:3 e:5 f:8' } }, { name: '例題：a:45…f:5 六個字', kp: 'al-greedy#3', v: { f: 'a:45 b:13 c:12 d:16 e:9 f:5' } }],
   build(v) {
     const items = String(v.f).trim().split(/[\s,，]+/).map(s => { const [c, w] = s.split(':'); if (!c || isNaN(+w)) throw new Error('格式：字元:頻率'); return { k: c + ':' + w, w: +w, ch: c }; });
     if (items.length < 2 || items.length > 12) throw new Error('2 到 12 個字元');
@@ -123,7 +123,7 @@ Labs.reg({
   id: 'karatsuba', title: 'Karatsuba：4 次乘法變 3 次', subject: 'al', lessons: ['al-dc'],
   desc: '先乘兩個角 ac、bd，再乘一次 (a+b)(c+d)，整塊減兩角就是中間',
   form: [{ id: 'x', label: 'x', value: '12', size: 8 }, { id: 'y', label: 'y', value: '34', size: 8 }],
-  presets: [{ name: '12 × 34', v: { x: '12', y: '34' } }, { name: '1234 × 5678', v: { x: '1234', y: '5678' } }, { name: '99 × 99', v: { x: '99', y: '99' } }],
+  presets: [{ name: '12 × 34', v: { x: '12', y: '34' } }, { name: '1234 × 5678', v: { x: '1234', y: '5678' } }, { name: '99 × 99', v: { x: '99', y: '99' } }, { name: '例題：1234 × 5678', kp: 'al-dc#2', v: { x: '1234', y: '5678' } }],
   build(v) {
     const x = String(v.x).trim(), y = String(v.y).trim(); if (!/^\d{1,8}$/.test(x) || !/^\d{1,8}$/.test(y)) throw new Error('1 到 8 位正整數');
     const n = Math.max(x.length, y.length), h = Math.ceil(n / 2), B = 10 ** h, X = +x, Y = +y;
@@ -154,7 +154,7 @@ Labs.reg({
   id: 'rectree', title: '遞迴樹：每一層花多少', subject: 'al', lessons: ['al-recurrence'],
   desc: 'T(n) = a·T(n/b) + n^d：比較每一層的成本，看是頂層、平均、還是葉子主導',
   form: [{ id: 'a', label: 'a（分幾支）', type: 'number', value: '2', size: 3 }, { id: 'b', label: 'b（縮幾倍）', type: 'number', value: '2', size: 3 }, { id: 'd', label: 'd（每層 n^d）', type: 'number', value: '1', size: 3 }, { id: 'n', label: 'n', type: 'number', value: '64', size: 5 }],
-  presets: [{ name: '合併排序 2,2,1', v: { a: '2', b: '2', d: '1' } }, { name: 'Karatsuba 3,2,1', v: { a: '3', b: '2', d: '1' } }, { name: '二分搜尋 1,2,0', v: { a: '1', b: '2', d: '0' } }, { name: '頂層主導 2,2,2', v: { a: '2', b: '2', d: '2' } }],
+  presets: [{ name: '合併排序 2,2,1', v: { a: '2', b: '2', d: '1' } }, { name: 'Karatsuba 3,2,1', v: { a: '3', b: '2', d: '1' } }, { name: '二分搜尋 1,2,0', v: { a: '1', b: '2', d: '0' } }, { name: '頂層主導 2,2,2', v: { a: '2', b: '2', d: '2' } }, { name: '例題：3f(n/2)+n，n=8', kp: 'dm-recur-gf#4', v: { a: '3', b: '2', d: '1', n: '8' } }, { name: '例題：9T(n/3) + n', kp: 'al-recurrence#2', v: { a: '9', b: '3', d: '1', n: '81' } }],
   build(v) {
     const a = +v.a, b = +v.b, d = +v.d, n = +v.n; if (!(a >= 1 && b > 1 && n >= 2 && n <= 1e6)) throw new Error('a ≥ 1、b > 1、2 ≤ n ≤ 10⁶');
     const L = Math.floor(Math.log(n) / Math.log(b) + 1e-9), lv = [], F = [];
@@ -200,7 +200,7 @@ Labs.reg({
   form: [{ id: 'mode', label: '做什麼', type: 'select', value: 'find', options: [['find', '暴力找大小 k 的覆蓋'], ['apx', '2-近似：挑一條邊，兩端都選']] },
     { id: 'e', label: '邊（u-v）', value: '1-2 1-3 2-3 2-4 3-5 4-5 4-6 5-6', wide: true }, { id: 'k', label: 'k（暴力找用）', type: 'number', value: '4', size: 3 }],
   presets: [{ name: '6 點 8 邊、k = 4', v: { e: '1-2 1-3 2-3 2-4 3-5 4-5 4-6 5-6', k: '4' } }, { name: 'k = 3（找不到）', v: { e: '1-2 1-3 2-3 2-4 3-5 4-5 4-6 5-6', k: '3' } }, { name: '星形', v: { e: '1-2 1-3 1-4 1-5 1-6', k: '1' } },
-    { name: '2-近似：路徑 1–5（例題）', v: { mode: 'apx', e: '1-2 2-3 3-4 4-5' } }, { name: '2-近似：星形（圖上的）', v: { mode: 'apx', e: '1-2 1-3 1-4 1-5' } }, { name: '2-近似：6 點 8 邊', v: { mode: 'apx', e: '1-2 1-3 2-3 2-4 3-5 4-5 4-6 5-6' } }],
+    { name: '例題：路徑 1–2–3–4–5', kp: 'al-np#4', v: { mode: 'apx', e: '1-2 2-3 3-4 4-5' } }, { name: '2-近似：星形（圖上的）', v: { mode: 'apx', e: '1-2 1-3 1-4 1-5' } }, { name: '2-近似：6 點 8 邊', v: { mode: 'apx', e: '1-2 1-3 2-3 2-4 3-5 4-5 4-6 5-6' } }, { name: '例題：三角形加上 3–4', kp: 'al-np#2', v: { mode: 'find', e: '1-2 1-3 2-3 3-4', k: '2' } }],
   build(v) {
     const E = String(v.e).trim().split(/[\s,，]+/).map(s => s.split('-').map(Number)); if (E.some(p => p.length !== 2 || p.some(isNaN))) throw new Error('格式：1-2 2-3 …');
     const V = [...new Set(E.flat())].sort((a, b) => a - b), k = +v.k; if (V.length > 10) throw new Error('最多 10 個點');
@@ -259,7 +259,7 @@ Labs.reg({
   id: 'ieee754', title: 'IEEE 754：符號、指數、尾數', subject: 'co', lessons: ['co-arith'],
   desc: '先寫成 1.xxx × 2^e，指數加 127，尾數只存小數點後面',
   form: [{ id: 'x', label: '十進位數', value: '-6.75', size: 10 }],
-  presets: [{ name: '-6.75', v: { x: '-6.75' } }, { name: '0.1', v: { x: '0.1' } }, { name: '1', v: { x: '1' } }, { name: '100', v: { x: '100' } }],
+  presets: [{ name: '-6.75', v: { x: '-6.75' } }, { name: '0.1', v: { x: '0.1' } }, { name: '1', v: { x: '1' } }, { name: '100', v: { x: '100' } }, { name: '例題：-0.75', kp: 'co-arith#4', v: { x: '-0.75' } }],
   build(v) {
     const x = +v.x; if (!isFinite(x) || x === 0) throw new Error('請輸入非零有限數');
     const buf = new DataView(new ArrayBuffer(4)); buf.setFloat32(0, x); const u = buf.getUint32(0), b = u.toString(2).padStart(32, '0');
@@ -282,7 +282,7 @@ Labs.reg({
   id: 'cycles', title: '單週期 vs 多週期', subject: 'co', lessons: ['co-datapath'],
   desc: '單週期每條指令都等最慢的 lw；多週期每條只走自己需要的階段',
   form: [{ id: 'lat', label: 'IF ID EX MEM WB（ps）', value: '200 100 200 200 100', wide: true }, { id: 'mix', label: 'lw sw R beq 比例（%）', value: '25 10 50 15', wide: true }],
-  presets: [{ name: '課本', v: { lat: '200 100 200 200 100', mix: '25 10 50 15' } }, { name: '記憶體很慢', v: { lat: '200 100 150 400 100', mix: '25 10 50 15' } }],
+  presets: [{ name: '課本', v: { lat: '200 100 200 200 100', mix: '25 10 50 15' } }, { name: '記憶體很慢', v: { lat: '200 100 150 400 100', mix: '25 10 50 15' } }, { name: '例題：30、10、50、10 條', kp: 'co-datapath#3', v: { lat: '200 100 200 200 100', mix: '30 10 50 10' } }],
   build(v) {
     const L = nums(v.lat), mx = nums(v.mix); if (L.length !== 5 || mx.length !== 4) throw new Error('5 個延遲、4 個比例');
     const need = { lw: [1, 1, 1, 1, 1], sw: [1, 1, 1, 1, 0], R: [1, 1, 1, 0, 1], beq: [1, 1, 1, 0, 0] }, names = ['lw', 'sw', 'R', 'beq'];
@@ -309,17 +309,20 @@ Labs.reg({
 Labs.reg({
   id: 'rename', title: '暫存器換名：撞名的相依消失', subject: 'co', lessons: ['co-ilp'],
   desc: 'RAW 是真的要等資料；WAR、WAW 只是同一個名字，每次寫入換新的暫存器就沒了',
-  form: [{ id: 'code', label: '指令（目的 來源 來源）', type: 'area', rows: 5, value: 'DIV F0 F2 F4\nADD F6 F0 F8\nSUB F8 F10 F14\nMUL F6 F10 F8' }],
-  presets: [{ name: 'H&P 例', v: { code: 'DIV F0 F2 F4\nADD F6 F0 F8\nSUB F8 F10 F14\nMUL F6 F10 F8' } }, { name: '迴圈展開', v: { code: 'LD F0 R1 R0\nADD F4 F0 F2\nSD F4 R1 R0\nLD F0 R1 R0\nADD F4 F0 F2' } }],
+  form: [{ id: 'code', label: '指令（目的 來源 來源；SD、SW 這種存回記憶體的沒有目的）', type: 'area', rows: 5, value: 'DIV F0 F2 F4\nADD F6 F0 F8\nSUB F8 F10 F14\nMUL F6 F10 F8' }],
+  presets: [{ name: 'H&P 例', v: { code: 'DIV F0 F2 F4\nADD F6 F0 F8\nSUB F8 F10 F14\nMUL F6 F10 F8' } }, { name: '迴圈展開', v: { code: 'LD F0 R1 R0\nADD F4 F0 F2\nSD F4 R1 R0\nLD F0 R1 R0\nADD F4 F0 F2' } }, { name: '例題：4 份都用 F0、F4', kp: 'co-ilp#1', v: { code: 'L.D F0,0(R1)\nADD.D F4,F0,F2\nL.D F0,-8(R1)\nADD.D F4,F0,F2\nL.D F0,-16(R1)\nADD.D F4,F0,F2\nL.D F0,-24(R1)\nADD.D F4,F0,F2' } }, { name: '例題：ld、mul、add 三條', kp: 'co-ilp#3', v: { code: 'L.D F2,0(R1)\nMUL.D F4,F2,F0\nADD.D F2,F6,F8' } }],
   build(v) {
-    const I = String(v.code).trim().split('\n').map(l => l.trim().split(/[\s,]+/)).filter(x => x.length >= 3).map(([op, d, ...s]) => ({ op, d, s })); if (I.length < 2 || I.length > 8) throw new Error('2 到 8 條指令');
+    const ST = /^(S\.?[DSWBH]|ST|STORE|SW|SD)$/i;   // 存回記憶體的指令沒有目的暫存器：後面的全部是讀
+    const I = String(v.code).trim().split('\n').map(l => l.trim().split(/[\s,]+/)).filter(x => x.length >= 3).map(([op, d, ...s]) => ST.test(op) ? { op, d: null, s: [d, ...s] } : { op, d, s }); if (I.length < 2 || I.length > 8) throw new Error('2 到 8 條指令');
     const deps = [];
     I.forEach((b, j) => I.slice(0, j).forEach((a, i) => {
-      if (b.s.includes(a.d) && !I.slice(i + 1, j).some(m => m.d === a.d)) deps.push({ i, j, k: 'RAW', r: a.d });
-      if (a.s.includes(b.d)) deps.push({ i, j, k: 'WAR', r: b.d });
-      if (a.d === b.d) deps.push({ i, j, k: 'WAW', r: b.d });
+      // 三種都只算「中間沒有別人再寫同一個名字」的那一對
+      const clear = r => !I.slice(i + 1, j).some(m => m.d === r);
+      if (a.d && b.s.includes(a.d) && clear(a.d)) deps.push({ i, j, k: 'RAW', r: a.d });
+      if (b.d && a.s.includes(b.d) && clear(b.d)) deps.push({ i, j, k: 'WAR', r: b.d });
+      if (a.d && a.d === b.d && clear(b.d)) deps.push({ i, j, k: 'WAW', r: b.d });
     }));
-    const map = {}; let p = 0; const R = I.map(x => { const s = x.s.map(r => map[r] || r); map[x.d] = 'P' + (++p); return { op: x.op, d: map[x.d], s }; });
+    const map = {}; let p = 0; const R = I.map(x => { const s = x.s.map(r => map[r] || r); if (x.d) map[x.d] = 'P' + (++p); return { op: x.op, d: x.d && map[x.d], s }; });
     const raw = deps.filter(d => d.k === 'RAW');
     return [
       { I, deps: [], note: `${I.length} 條指令。` },
@@ -329,8 +332,8 @@ Labs.reg({
     ];
   },
   render(f, st) {
-    const rows = f.I.map((x, i) => [i + 1, `<b>${x.op}</b>`, `<span class="lm-reg ${f.renamed ? 'p' : ''}">${x.d}</span>`, x.s.map(r => `<span class="lm-reg ${/^P/.test(r) ? 'p' : ''}">${r}</span>`).join(' ')]);
-    const dl = f.deps.map(d => `<span class="lm-dep ${d.k}">${d.k} ${d.i + 1}→${d.j + 1}（${d.r}）</span>`).join('');
+    const rows = f.I.map((x, i) => [i + 1, `<b>${x.op}</b>`, (x.d ? `<span class="lm-reg ${f.renamed ? 'p' : ''}">${x.d}</span>` : '<span class="muted">—</span>'), x.s.map(r => `<span class="lm-reg ${/^P/.test(r) ? 'p' : ''}">${r}</span>`).join(' ')]);
+    const dl = f.deps.map(d => `<span class="lm-dep ${d.k}" data-k="${d.k}${d.i}-${d.j}${d.r}">${d.k} ${d.i + 1}→${d.j + 1}（${d.r}）</span>`).join('');
     st.innerHTML = htmlTable(rows, { head: ['#', '', '寫', '讀'] }) + `<div class="lm-deps">${dl || '<span class="muted">—</span>'}</div>`;
   },
 });
@@ -434,22 +437,29 @@ Labs.reg({
 });
 
 /* ============ 線性遞迴與特徵方程式（離散：dm-recur-gf） ============ */
+/* 線性遞迴的式子：負數用真正的減號、負的底數加括號（「+ -4·1」→「− 4·1」） */
+const LR = {
+  neg: x => String(x).replace(/^-/, '−'),
+  paren: x => x < 0 ? `(${LR.neg(LM.fmt(x))})` : LM.fmt(x),
+  mul: (c, x) => `${LR.neg(c)}·${x < 0 ? `(${LR.neg(x)})` : x}`,
+  pm: (c, x) => (c < 0 ? ' − ' : ' + ') + LR.mul(Math.abs(c), x),
+};
 Labs.reg({
   id: 'linrec', title: '線性遞迴：猜它長得像 rⁿ', subject: 'dm', lessons: ['dm-recur-gf'],
   desc: 'aₙ = c₁aₙ₋₁ + c₂aₙ₋₂：解 r² = c₁r + c₂，通解是兩個等比數列疊起來',
   form: [{ id: 'c1', label: 'c₁', type: 'number', value: '1', size: 3 }, { id: 'c2', label: 'c₂', type: 'number', value: '2', size: 3 }, { id: 'a0', label: 'a₀', type: 'number', value: '3', size: 3 }, { id: 'a1', label: 'a₁', type: 'number', value: '3', size: 3 }],
-  presets: [{ name: '影片：1、2、3、3', v: { c1: '1', c2: '2', a0: '3', a1: '3' } }, { name: 'Fibonacci', v: { c1: '1', c2: '1', a0: '0', a1: '1' } }, { name: '重根 4、−4', v: { c1: '4', c2: '-4', a0: '1', a1: '4' } }],
+  presets: [{ name: '影片：1、2、3、3', v: { c1: '1', c2: '2', a0: '3', a1: '3' } }, { name: 'Fibonacci', v: { c1: '1', c2: '1', a0: '0', a1: '1' } }, { name: '重根 4、−4', v: { c1: '4', c2: '-4', a0: '1', a1: '4' } }, { name: '例題：4、−4，初值 1、4', kp: 'dm-recur-gf#2', v: { c1: '4', c2: '-4', a0: '1', a1: '4' } }],
   build(v) {
     const c1 = +v.c1, c2 = +v.c2, a0 = +v.a0, a1 = +v.a1, D = c1 * c1 + 4 * c2; if ([c1, c2, a0, a1].some(isNaN)) throw new Error('請輸入數字');
     const seq = [a0, a1]; for (let i = 2; i < 10; i++) seq.push(c1 * seq[i - 1] + c2 * seq[i - 2]);
     const F = [{ seq: seq.slice(0, 2), note: `a₀ = ${a0}、a₁ = ${a1}` }];
-    for (let i = 2; i < 10; i++) F.push({ seq: seq.slice(0, i + 1), note: `a${'₀₁₂₃₄₅₆₇₈₉'[i]} = ${c1}·${seq[i - 1]} + ${c2}·${seq[i - 2]} = ${seq[i]}` });
-    if (D < 0) { F.push({ seq, note: `r² = ${c1}r + ${c2} 的判別式 < 0：複數根，數列會震盪。`, end: true }); F.forEach(f => f.all = seq); return F; }
+    for (let i = 2; i < 10; i++) F.push({ seq: seq.slice(0, i + 1), note: `a${'₀₁₂₃₄₅₆₇₈₉'[i]} = ${LR.mul(c1, seq[i - 1])}${LR.pm(c2, seq[i - 2])} = ${LR.neg(seq[i])}` });
+    if (D < 0) { F.push({ seq, note: `r² = ${LR.neg(c1)}r${c2 < 0 ? ' − ' + -c2 : ' + ' + c2} 的判別式 < 0：複數根，數列會震盪。`, end: true }); F.forEach(f => f.all = seq); return F; }
     const r1 = (c1 + Math.sqrt(D)) / 2, r2 = (c1 - Math.sqrt(D)) / 2;
-    if (Math.abs(D) < 1e-12) { const al = a0, be = a1 / r1 - a0; F.push({ seq, note: `重根 r = ${LM.fmt(r1)}：aₙ = (${LM.fmt(al)} + ${LM.fmt(be)}n)·${LM.fmt(r1)}ⁿ`, end: true }); F.forEach(f => f.all = seq); return F; }
+    if (Math.abs(D) < 1e-12) { const al = a0, be = a1 / r1 - a0; F.push({ seq, note: `重根 r = ${LM.fmt(r1)}：aₙ = (${LR.neg(LM.fmt(al))}${be < 0 ? ' − ' + LM.fmt(-be) : ' + ' + LM.fmt(be)}n)·${LR.neg(LM.fmt(r1))}ⁿ`, end: true }); F.forEach(f => f.all = seq); return F; }
     const be = (a1 - a0 * r1) / (r2 - r1), al = a0 - be;
-    F.push({ seq, note: `r² = ${c1}r + ${c2} → r = ${LM.fmt(r1)}、${LM.fmt(r2)}` });
-    F.push({ seq, note: `aₙ = ${LM.fmt(al)}·${LM.fmt(r1)}ⁿ + ${LM.fmt(be)}·(${LM.fmt(r2)})ⁿ；長期看最大的根 ${LM.fmt(Math.max(Math.abs(r1), Math.abs(r2)))}`, end: true });
+    F.push({ seq, note: `r² = ${LR.neg(c1)}r${c2 < 0 ? ' − ' + -c2 : ' + ' + c2} → r = ${LR.neg(LM.fmt(r1))}、${LR.neg(LM.fmt(r2))}` });
+    F.push({ seq, note: `aₙ = ${LR.neg(LM.fmt(al))}·${LR.paren(r1)}ⁿ${be < 0 ? ' − ' + LM.fmt(-be) : ' + ' + LM.fmt(be)}·${LR.paren(r2)}ⁿ；長期看最大的根 ${LM.fmt(Math.max(Math.abs(r1), Math.abs(r2)))}`, end: true });
     F.forEach(f => f.all = seq); return F;
   },
   render(f, st) { st.innerHTML = svgBars(f.seq.map(x => Math.abs(x)), { n: 10, max: Math.max(1, ...f.all.map(Math.abs)), cls: k => k === f.seq.length - 1 ? 'hl' : f.seq[k] < 0 ? 'probe' : '' }) + `<p class="lm-cap">${f.seq.join('、')}</p>`; },
@@ -460,7 +470,7 @@ Labs.reg({
   id: 'havel', title: 'Havel–Hakimi：度數序列畫得出圖嗎', subject: 'dm', lessons: ['dm-graph'],
   desc: '拿掉最大的 d，後面 d 個各減 1；一直做到全 0 就畫得出來，出現負數就不行',
   form: [{ id: 'd', label: '度數序列', value: '3 3 2 2 2', wide: true }],
-  presets: [{ name: '可以', v: { d: '3 3 2 2 2' } }, { name: '不行', v: { d: '4 4 3 1 0' } }, { name: 'K4', v: { d: '3 3 3 3' } }, { name: '總和奇數', v: { d: '3 2 2' } }],
+  presets: [{ name: '可以', v: { d: '3 3 2 2 2' } }, { name: '不行', v: { d: '4 4 3 1 0' } }, { name: 'K4', v: { d: '3 3 3 3' } }, { name: '總和奇數', v: { d: '3 2 2' } }, { name: '例題：4 4 3 3 3 3', kp: 'dm-graph#1', v: { d: '4 4 3 3 3 3' } }],
   build(v) {
     let a = nums(v.d).sort((p, q) => q - p); const F = [{ a: a.slice(), note: `排成由大到小。總和 ${a.reduce((s, x) => s + x, 0)}${a.reduce((s, x) => s + x, 0) % 2 ? '：奇數，握手定理說不可能' : '：偶數'}。` }];
     if (a.reduce((s, x) => s + x, 0) % 2) { F.push({ a, bad: true, note: '總和是奇數 → 畫不出來。', end: true }); return F; }
@@ -543,7 +553,7 @@ Labs.reg({
   id: 'eig2', title: '對稱矩陣：圓變橢圓，軸互相垂直', subject: 'la', lessons: ['la-sym-svd'],
   desc: '對稱矩陣把單位圓壓成橢圓；不轉向的兩個方向就是特徵向量，而且互相垂直',
   form: [{ id: 'm', label: '矩陣 [[p, q], [q, r]]：p q r', value: '2 1 2', size: 10 }],
-  presets: [{ name: '[[2,1],[1,2]]', v: { m: '2 1 2' } }, { name: '不定 [[1,2],[2,1]]', v: { m: '1 2 1' } }, { name: '對角 [[3,0],[0,1]]', v: { m: '3 0 1' } }],
+  presets: [{ name: '[[2,1],[1,2]]', v: { m: '2 1 2' } }, { name: '不定 [[1,2],[2,1]]', v: { m: '1 2 1' } }, { name: '對角 [[3,0],[0,1]]', v: { m: '3 0 1' } }, { name: '例題：[[2,1],[1,2]]', kp: 'la-sym-svd#1', v: { m: '2 1 2' } }],
   build(v) {
     const [p, q, r] = nums(v.m); if ([p, q, r].some(x => x == null)) throw new Error('輸入 p q r 三個數');
     const tr = p + r, det = p * r - q * q, disc = Math.sqrt(Math.max(0, tr * tr / 4 - det)), l1 = tr / 2 + disc, l2 = tr / 2 - disc;

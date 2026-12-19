@@ -11,9 +11,10 @@ const LF = {
     const two = opt.lab && a.some((_, i) => Array.isArray(opt.lab(i)));
     const n = Math.max(1, a.length), w = opt.w || Math.max(34, Math.min(52, Math.floor(310 / n))), rows = Math.ceil((n * w + 20) / 380), per = Math.ceil(n / rows), RH = two ? 112 : opt.lab ? 96 : opt.idx ? 76 : 60;
     let s = '';
+    const uk = opt.keys && new Set(a).size === a.length;   // keys：值都不一樣時用值當 key，交換位置時格子滑過去
     a.forEach((x, i) => {
       const X = 10 + (i % per) * w, Y = Math.floor(i / per) * RH, c = X + (w - 6) / 2;
-      s += `<g class="lm-cell ${cls(i)}"><rect x="${X}" y="${Y + 10}" width="${w - 6}" height="40" rx="6"/><text class="v" x="${c}" y="${Y + 37}" style="font-size:16px">${x}</text></g>`;
+      s += `<g class="lm-cell ${cls(i)}"${uk ? ` data-k="v${x}"` : ''}><rect x="${X}" y="${Y + 10}" width="${w - 6}" height="40" rx="6"/><text class="v" x="${c}" y="${Y + 37}" style="font-size:16px">${x}</text></g>`;
       if (opt.idx) s += LM.text(c, Y + 68, i, 'am');
       const L = opt.lab && opt.lab(i);
       if (Array.isArray(L)) L.forEach((t, j) => { if (t) s += `<g data-k="${t}">${LM.text(c, Y + 90 + j * 16, t, 'lf-ptr')}</g>`; });
@@ -32,7 +33,7 @@ Labs.reg({
   id: 'bsearch', title: '二分搜尋：每次丟掉一半', subject: 'al', lessons: [],
   desc: '看中間那格，跟目標比，丟掉不可能的那一半；n 個數最多比 ⌊lg n⌋＋1 次',
   form: [{ id: 'arr', label: '排好的數（逗號分隔，最多 16 個）', value: '2,5,8,12,16,23,38,56,72', wide: true }, { id: 't', label: '要找', type: 'number', value: '23', size: 5 }],
-  presets: [{ name: '找得到', v: { arr: '2,5,8,12,16,23,38,56,72', t: '23' } }, { name: '找不到', v: { arr: '2,5,8,12,16,23,38,56,72', t: '40' } }, { name: '16 個數', v: { arr: '1,3,4,6,9,11,14,17,20,22,25,28,31,33,36,40', t: '33' } }],
+  presets: [{ name: '找得到', v: { arr: '2,5,8,12,16,23,38,56,72', t: '23' } }, { name: '找不到', v: { arr: '2,5,8,12,16,23,38,56,72', t: '40' } }, { name: '16 個數', v: { arr: '1,3,4,6,9,11,14,17,20,22,25,28,31,33,36,40', t: '33' } }, { name: '例題：8 個數找 10', kp: 'f-bsearch', v: { arr: '1,3,4,7,9,11,15,20', t: '10' } }],
   build(v) {
     const a = nums(v.arr), t = +v.t;
     if (!a.length || a.length > 16) throw new Error('請輸入 1 到 16 個數');
@@ -88,7 +89,7 @@ Labs.reg({
   id: 'twos', title: '二補數：反過來再加 1', subject: 'co', lessons: ['co-arith'],
   desc: '正數每個位元反過來、再加 1，就是它的負數；最高位的權重是負的，所以加回去剛好是 0',
   form: [{ id: 'x', label: '正整數', type: 'number', value: '5', size: 5 }, { id: 'b', label: '位元數', type: 'select', value: '4', options: [['4', '4 位元'], ['8', '8 位元']] }],
-  presets: [{ name: '4 位元：−5', v: { x: '5', b: '4' } }, { name: '8 位元：−1', v: { x: '1', b: '8' } }, { name: '8 位元：−100', v: { x: '100', b: '8' } }],
+  presets: [{ name: '4 位元：−5', v: { x: '5', b: '4' } }, { name: '8 位元：−1', v: { x: '1', b: '8' } }, { name: '8 位元：−100', v: { x: '100', b: '8' } }, { name: '例題：−6 的 8 位元', kp: 'f-twos', v: { x: '6', b: '8' } }],
   build(v) {
     const b = +v.b === 8 ? 8 : 4, x = Math.floor(+v.x), max = 2 ** (b - 1) - 1;
     if (!(x >= 1 && x <= max)) throw new Error(`${b} 位元：請輸入 1 到 ${max}`);
@@ -181,7 +182,7 @@ Labs.reg({
   id: 'postfix', title: '中序轉後序：運算子先進堆疊等', subject: 'ds', lessons: ['ds-amortized'],
   desc: '數字直接輸出；運算子進堆疊前，先把頂端優先序比它高或一樣的彈出來（^ 是右結合，一樣的不彈）',
   form: [{ id: 'e', label: '中序式（數字或字母、+ − * / ^ 和括號）', value: 'a + b * c - d', wide: true }],
-  presets: [{ name: 'a + b * c - d', v: { e: 'a + b * c - d' } }, { name: '有括號', v: { e: '( a + b ) * ( c - d )' } }, { name: '^ 右結合', v: { e: '2 ^ 3 ^ 2' } }],
+  presets: [{ name: 'a + b * c - d', v: { e: 'a + b * c - d' } }, { name: '有括號', v: { e: '( a + b ) * ( c - d )' } }, { name: '^ 右結合', v: { e: '2 ^ 3 ^ 2' } }, { name: '例題：a*(b+c)-d/e', kp: 'ds-amortized#2', v: { e: 'a * ( b + c ) - d / e' } }],
   build(v) {
     const tk = String(v.e).replace(/−/g, '-').replace(/×/g, '*').match(/[A-Za-z0-9.]+|[-+*/^()]/g) || [];
     if (!tk.length || tk.length > 21) throw new Error('請輸入 1 到 21 個符號');
@@ -266,7 +267,7 @@ Labs.reg({
   id: 'truth', title: '真值表：每一種真假組合代進去', subject: 'dm', lessons: ['dm-logic'],
   desc: '把 p、q（、r）的每一種真假組合代進去；兩個式子每一列都一樣，就是等價',
   form: [{ id: 'e', label: '式子（可打 ! & | -> <-> ^）', value: 'p -> q', wide: true }, { id: 'e2', label: '跟這個比（可空白）', value: '!q -> !p', wide: true }, { id: 'bin', label: '用 1／0 表示', type: 'check', value: false }],
-  presets: [{ name: '逆否：等價', v: { e: 'p -> q', e2: '!q -> !p' } }, { name: '逆命題：不等價', v: { e: 'p -> q', e2: 'q -> p' } }, { name: '笛摩根', v: { e: '!(p & q)', e2: '!p | !q' } }, { name: 'XOR 閘', v: { e: 'a ^ b', e2: '(a | b) & !(a & b)', bin: true } }],
+  presets: [{ name: '逆否：等價', v: { e: 'p -> q', e2: '!q -> !p' } }, { name: '逆命題：不等價', v: { e: 'p -> q', e2: 'q -> p' } }, { name: '笛摩根', v: { e: '!(p & q)', e2: '!p | !q' } }, { name: 'XOR 閘', v: { e: 'a ^ b', e2: '(a | b) & !(a & b)', bin: true } }, { name: '例題：¬(¬a·b)·b', kp: 'f-gate', v: { e: '!(!a * b) * b', e2: 'a * b', bin: true } }, { name: '例題：¬(p→q) 與 p∧¬q', kp: 'dm-logic#1', v: { e: '!(p -> q)', e2: 'p & !q' } }],
   build(v) {
     const A = LTruth.parse(v.e), B = String(v.e2 || '').trim() ? LTruth.parse(v.e2) : null;
     const vars = [...new Set([...A.vars, ...(B ? B.vars : [])])].sort(); if (!vars.length || vars.length > 3) throw new Error('變數要 1 到 3 個（單一字母）');
@@ -324,7 +325,7 @@ Labs.reg({
   id: 'fit', title: 'First／Best／Worst fit：洞要選哪個', subject: 'os', lessons: ['os-memory'],
   desc: 'first 挑第一個夠大的、best 挑夠大的裡面最小的、worst 挑最大的；放不下時看外部碎片',
   form: [{ id: 'alg', label: '策略', type: 'select', value: 'first', options: [['first', 'First-fit'], ['best', 'Best-fit'], ['worst', 'Worst-fit']] }, { id: 'holes', label: '空洞大小（照位址順序，KB）', value: '100 500 200 300 600', wide: true }, { id: 'req', label: '依序要放的行程（KB）', value: '212 417 112 426', wide: true }],
-  presets: [{ name: 'First-fit', v: { alg: 'first' } }, { name: 'Best-fit', v: { alg: 'best' } }, { name: 'Worst-fit', v: { alg: 'worst' } }],
+  presets: [{ name: 'First-fit', v: { alg: 'first' } }, { name: 'Best-fit', v: { alg: 'best' } }, { name: 'Worst-fit', v: { alg: 'worst' } }, { name: '例題：First-fit 放四個', kp: 'os-memory#2', v: { alg: 'first', holes: '100 500 200 300 600', req: '212 417 112 426' } }],
   build(v) {
     const h = nums(v.holes), rq = nums(v.req); if (!h.length || h.length > 8 || !rq.length || rq.length > 8) throw new Error('洞和行程各 1 到 8 個');
     const nm = { first: 'First-fit', best: 'Best-fit', worst: 'Worst-fit' }[v.alg] || 'First-fit', F = [{ h: h.slice(), note: `${nm}：依序放 ${rq.join('、')} KB。` }];
@@ -351,7 +352,7 @@ Labs.reg({
   id: 'activity', title: '活動選擇：先挑最早結束的', subject: 'al', lessons: ['al-greedy'],
   desc: '照結束時間排序，能放就放；換成「最短的先」或「最早開始的先」，就可能排得比較少',
   form: [{ id: 'acts', label: '活動（開始-結束）', value: '1-4 3-5 0-6 5-7 3-9 5-9 6-10 8-11 8-12 2-14 12-16', wide: true }, { id: 'rule', label: '規則', type: 'select', value: 'end', options: [['end', '最早結束的先（對）'], ['short', '最短的先'], ['start', '最早開始的先']] }],
-  presets: [{ name: '最早結束（課本例）', v: { rule: 'end' } }, { name: '最短的先：反例', v: { acts: '1-5 4-7 6-10', rule: 'short' } }, { name: '最早開始：反例', v: { acts: '1-10 2-3 4-5', rule: 'start' } }],
+  presets: [{ name: '最早結束（課本例）', v: { rule: 'end' } }, { name: '最短的先：反例', v: { acts: '1-5 4-7 6-10', rule: 'short' } }, { name: '最早開始：反例', v: { acts: '1-10 2-3 4-5', rule: 'start' } }, { name: '例題：[0,3) 等 5 個活動', kp: 'al-greedy#2', v: { acts: '0-3 1-2 2-4 3-5 4-6', rule: 'end' } }],
   build(v) {
     const A = String(v.acts).split(/[\s,，]+/).filter(Boolean).map((x, i) => { const m = x.match(/^(\d+)\s*-\s*(\d+)$/); if (!m || +m[1] >= +m[2]) throw new Error('活動要寫成 開始-結束，例如 1-4'); return { i, s: +m[1], e: +m[2], nm: String.fromCharCode(65 + i) }; });
     if (!A.length || A.length > 12) throw new Error('活動 1 到 12 個');
@@ -383,7 +384,7 @@ Labs.reg({
   id: 'coin', title: '找零錢：貪婪會錯，DP 不會', subject: 'al', lessons: ['al-greedy', 'al-dp'],
   desc: '貪婪每次拿最大的；DP 算 M[a]＝湊 a 元最少幾枚＝1 + 最小的 M[a − 幣值]',
   form: [{ id: 'c', label: '幣值', value: '1 3 4', size: 12 }, { id: 'a', label: '金額（1 到 30）', type: 'number', value: '6', size: 4 }],
-  presets: [{ name: '{1,3,4} 湊 6', v: { c: '1 3 4', a: '6' } }, { name: '{1,7,10} 湊 14', v: { c: '1 7 10', a: '14' } }, { name: '{1,5,10,25} 湊 30（貪婪對）', v: { c: '1 5 10 25', a: '30' } }],
+  presets: [{ name: '{1,3,4} 湊 6', v: { c: '1 3 4', a: '6' } }, { name: '{1,7,10} 湊 14', v: { c: '1 7 10', a: '14' } }, { name: '{1,5,10,25} 湊 30（貪婪對）', v: { c: '1 5 10 25', a: '30' } }, { name: '例題：{1,7,10} 湊 14', kp: 'al-greedy#6', v: { c: '1 7 10', a: '14' } }],
   build(v) {
     const C = [...new Set(nums(v.c))].filter(x => x >= 1).sort((a, b) => a - b), amt = Math.floor(+v.a);
     if (!C.includes(1)) throw new Error('幣值要有 1，才湊得出每個金額'); if (!(amt >= 1 && amt <= 30)) throw new Error('金額請輸入 1 到 30');
@@ -399,12 +400,13 @@ Labs.reg({
     }
     const opt = []; for (let a = amt; a > 0; a -= P[a]) opt.push(P[a]);
     F.push({ g, M, gd: true, cur: amt, end: true, note: opt.length < g.length ? `最少 ${opt.length} 枚：${opt.join(' + ')}。貪婪的 ${g.length} 枚不是最少，所以要用 DP。` : `最少 ${opt.length} 枚，跟貪婪一樣：這組幣值貪婪剛好是對的。` });
+    F.forEach(x => x.amt = amt);
     return F;
   },
   render(f, st) {
     let h = `<div class="lf-row"><span class="lf-lab">貪婪</span><span class="lf-stk">${f.g.map(c => `<span class="lm-bit${f.gd ? '' : ' on m'}">${c}</span>`).join('') || '<span class="muted small">（還沒開始）</span>'}</span></div>`;
     if (f.M.length) {   // 一列 10 格，金額多就折成幾段（每段兩列：金額、M），手機上才放得下
-      const P = 10, rows = []; for (let s = 0; s < f.M.length; s += P) { const ix = f.M.slice(s, s + P).map((_, k) => s + k); rows.push(ix.map(a => a), ix.map(a => f.M[a])); }
+      const P = 10, T = f.amt + 1, rows = []; for (let s = 0; s < T; s += P) { const ix = [...Array(Math.min(P, T - s))].map((_, k) => s + k); rows.push(ix, ix.map(a => f.M[a] ?? '')); }
       h += htmlTable(rows, { head: null, cls: (i, j) => ((Math.floor(i / 2) * P + j) === f.cur ? (f.end ? 'ok' : 'cur') : '') + (i % 2 === 0 ? ' kk' : '') }) + '<p class="lm-cap">淺色列：金額 a　下面那列：M[a]＝最少幾枚</p>';
     }
     st.innerHTML = h;

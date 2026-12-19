@@ -316,7 +316,7 @@ function svgBars(arr, opt = {}) {
   return `<div class="svgwrap"><svg viewBox="0 0 ${W} ${H + 24}" width="${W}" height="${H + 24}" class="bars">${arr.map((x, k) => { const bh = Math.max(3, x / max * H); return `<g class="bar ${(opt.cls && opt.cls(k)) || ''}"${opt.keys ? ` data-k="${x}"` : ''}><rect x="${5 + k * w}" y="${H - bh}" width="${w - 3}" height="${bh}" rx="2"/><text x="${5 + k * w + (w - 3) / 2}" y="${H + 16}">${x}</text></g>`; }).join('')}</svg></div>`;
 }
 function htmlTable(rows, opt = {}) {
-  return `<div class="tbl"><table class="lab-tbl">${opt.head ? `<thead><tr>${opt.head.map(c => `<th>${c}</th>`).join('')}</tr></thead>` : ''}<tbody>${rows.map((r, i) => `<tr>${r.map((c, j) => `<td class="${(opt.cls && opt.cls(i, j)) || ''}">${c == null ? '' : c}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
+  return `<div class="tbl"><table class="lab-tbl">${opt.head ? `<thead><tr>${opt.head.map(c => `<th>${c}</th>`).join('')}</tr></thead>` : ''}<tbody>${rows.map((r, i) => `<tr${opt.rowk && opt.rowk(i) != null ? ` data-k="${opt.rowk(i)}"` : ''}>${r.map((c, j) => `<td class="${(opt.cls && opt.cls(i, j)) || ''}">${c == null ? '' : c}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
 }
 
 /* =================== 排序 =================== */
@@ -410,7 +410,7 @@ Labs.reg({
     { id: 'alg', label: '演算法', type: 'select', value: 'quick', options: [['bubble', '泡沫'], ['insertion', '插入'], ['selection', '選擇'], ['merge', '合併'], ['quick', '快速（CLRS Lomuto）'], ['heap', '堆積'], ['radix', '基數（LSD）']] },
     { id: 'arr', label: '輸入陣列', value: '38, 27, 43, 3, 9, 82, 10, 27', wide: true },
   ],
-  presets: [{ name: '已排序（看最壞／最佳）', v: { arr: '1,2,3,4,5,6,7,8' } }, { name: '反序', v: { arr: '8,7,6,5,4,3,2,1' } }, { name: '基數排序', v: { alg: 'radix', arr: '170, 45, 75, 90, 802, 24, 2, 66' } }],
+  presets: [{ name: '已排序（看最壞／最佳）', v: { arr: '1,2,3,4,5,6,7,8' } }, { name: '反序', v: { arr: '8,7,6,5,4,3,2,1' } }, { name: '基數排序', v: { alg: 'radix', arr: '170, 45, 75, 90, 802, 24, 2, 66' } }, { name: '例題：數 4、1、3、2 逆序對', kp: 'al-dc#4', v: { alg: 'merge', arr: '4,1,3,2' } }, { name: '例題：合併排序 38、27…', kp: 'ds-sort#1', v: { alg: 'merge', arr: '38, 27, 43, 3, 9, 82, 10' } }, { name: '例題：快排 1,2,3,4,5', kp: 'ds-sort#3', v: { alg: 'quick', arr: '1, 2, 3, 4, 5' } }],
   build: v => SortSim.run(nums(v.arr), v.alg),
   render(f, st) {
     const hl = f.hl || {};
@@ -454,7 +454,7 @@ Labs.reg({
   id: 'heap', title: '二元堆積', subject: 'ds', lessons: ['ds-heap'], desc: 'Build-Heap 的 O(n) 下沉、插入上浮、Extract 下沉，樹與陣列同步',
   form: [{ id: 'kind', label: '種類', type: 'select', value: 'min', options: [['min', 'Min-Heap'], ['max', 'Max-Heap']] },
     { id: 'ops', label: '操作（分號分隔）', value: 'build 9,4,7,1,8,2,6,3,5; ins 0; del; del', wide: true }],
-  presets: [{ name: '逐一插入 vs Build', v: { ops: 'ins 9; ins 4; ins 7; ins 1; ins 8; ins 2' } }],
+  presets: [{ name: '逐一插入 vs Build', v: { ops: 'ins 9; ins 4; ins 7; ins 1; ins 8; ins 2' } }, { name: '例題：4、10、3、5、1 建堆', kp: 'ds-heap#1', v: { kind: 'max', ops: 'build 4,10,3,5,1' } }],
   build: v => HeapSim.run(HeapSim.parse(v.ops), v.kind),
   render(f, st) { st.innerHTML = svgTree(f.tree, { hl: f.hl }) + svgArray(f.a, { base: 1, keys: true, cls: k => f.hli && f.hli.includes(k) ? 'hl' : '' }); },   // 跟課本一樣從 1 開始編號：爸爸 ⌊i/2⌋、孩子 2i、2i+1
 });
@@ -490,11 +490,11 @@ const TreeSim = {
     const bf = TreeSim.ht(n.l) - TreeSim.ht(n.r);
     if (bf > 1) {
       const lbf = TreeSim.ht(n.l.l) - TreeSim.ht(n.l.r);
-      if (lbf >= 0) { snap(`節點 ${n.k} 的平衡因子 = +2，左子 ${n.l.k} 的平衡因子 = ${lbf} → **LL 型**：對 ${n.k} 右旋`, [n.k], [n.l.k]); TreeSim.rotR(n); snap(`右旋完成，${n.k} 成為這棵子樹的根`, [n.k]); }
+      if (lbf >= 0) { snap(`節點 ${n.k} 的平衡因子 = +2，左子 ${n.l.k} 的平衡因子 = ${String(lbf).replace('-', '−')} → **LL 型**：對 ${n.k} 右旋`, [n.k], [n.l.k]); TreeSim.rotR(n); snap(`右旋完成，${n.k} 成為這棵子樹的根`, [n.k]); }
       else { snap(`節點 ${n.k} 的平衡因子 = +2，左子 ${n.l.k} 的平衡因子 = −1 → **LR 型**：先對 ${n.l.k} 左旋，再對 ${n.k} 右旋`, [n.k], [n.l.k]); TreeSim.rotL(n.l); snap('第一次旋轉（左旋）後變成 LL 型', [n.k]); TreeSim.rotR(n); snap(`第二次旋轉（右旋）完成，${n.k} 上升為子樹根`, [n.k]); }
     } else if (bf < -1) {
       const rbf = TreeSim.ht(n.r.l) - TreeSim.ht(n.r.r);
-      if (rbf <= 0) { snap(`節點 ${n.k} 的平衡因子 = −2，右子 ${n.r.k} 的平衡因子 = ${rbf} → **RR 型**：對 ${n.k} 左旋`, [n.k], [n.r.k]); TreeSim.rotL(n); snap(`左旋完成，${n.k} 成為子樹的根`, [n.k]); }
+      if (rbf <= 0) { snap(`節點 ${n.k} 的平衡因子 = −2，右子 ${n.r.k} 的平衡因子 = ${String(rbf).replace('-', '−')} → **RR 型**：對 ${n.k} 左旋`, [n.k], [n.r.k]); TreeSim.rotL(n); snap(`左旋完成，${n.k} 成為子樹的根`, [n.k]); }
       else { snap(`節點 ${n.k} 的平衡因子 = −2，右子 ${n.r.k} 的平衡因子 = +1 → **RL 型**：先對 ${n.r.k} 右旋，再對 ${n.k} 左旋`, [n.k], [n.r.k]); TreeSim.rotR(n.r); snap('第一次旋轉（右旋）後變成 RR 型', [n.k]); TreeSim.rotL(n); snap(`第二次旋轉（左旋）完成，${n.k} 上升為子樹根`, [n.k]); }
     }
   },
@@ -556,7 +556,7 @@ Labs.reg({
   id: 'bst', title: 'BST／AVL／紅黑樹', subject: 'ds', lessons: ['ds-bst'], desc: '插入與刪除，看 LL、LR、RR、RL 旋轉，以及紅黑樹的 Case 1/2/3',
   form: [{ id: 'kind', label: '樹種', type: 'select', value: 'avl', options: [['bst', 'BST'], ['avl', 'AVL'], ['rb', '紅黑樹（插入）']] },
     { id: 'ops', label: '序列（d 開頭＝刪除）', value: '30 20 40 10 25 22 5 4 d40', wide: true }],
-  presets: [{ name: 'AVL 四種旋轉', v: { kind: 'avl', ops: '50 40 30 60 70 35 33 20 25' } }, { name: '紅黑樹 1..10', v: { kind: 'rb', ops: '1 2 3 4 5 6 7 8 9 10' } }, { name: 'CLRS 13.3 例', v: { kind: 'rb', ops: '11 2 14 1 7 15 5 8 4' } }],
+  presets: [{ name: 'AVL 四種旋轉', v: { kind: 'avl', ops: '50 40 30 60 70 35 33 20 25' } }, { name: '紅黑樹 1..10', v: { kind: 'rb', ops: '1 2 3 4 5 6 7 8 9 10' } }, { name: 'CLRS 13.3 例', v: { kind: 'rb', ops: '11 2 14 1 7 15 5 8 4' } }, { name: '例題：8、3、10…再刪 3', kp: 'ds-bst#2', v: { kind: 'bst', ops: '8 3 10 1 6 14 4 7 d3' } }, { name: '例題：AVL 插入 10…28', kp: 'ds-bst#3', v: { kind: 'avl', ops: '10 20 30 25 28' } }],
   build: v => TreeSim.run(TreeSim.parse(v.ops), v.kind),
   render(f, st) { st.innerHTML = svgTree(f.tree, { hl: f.hl, hl2: f.hl2, sub: f.kind === 'avl' ? n => 'h' + (n.h || '') : null }); },
 });
@@ -602,6 +602,7 @@ Labs.reg({
   form: [{ id: 'n', label: '元素數 n', type: 'number', value: '10', size: 4 },
     { id: 'ops', label: '操作', value: 'u 1 2; u 3 4; u 2 4; u 5 6; u 6 7; u 7 4; f 1; u 8 9; u 9 0; u 0 1; f 5', wide: true },
     { id: 'rank', label: 'Union by rank', type: 'check', value: true }, { id: 'pc', label: 'Path compression', type: 'check', value: true }],
+  presets: [{ name: '例題：1–4 做三次 UNION', kp: 'ds-unionfind#1', v: { n: '5', rank: true, ops: 'u 1 2; u 3 4; u 1 3' } }, { name: '例題：n=16，只用 rank', kp: 'ds-unionfind#2', v: { n: '16', rank: true, pc: false, ops: 'u 0 1; u 2 3; u 4 5; u 6 7; u 8 9; u 10 11; u 12 13; u 14 15; u 0 2; u 4 6; u 8 10; u 12 14; u 0 4; u 8 12; u 0 8; f 15' } }],
   build(v) {
     const n = Math.min(16, Math.max(2, +v.n | 0)); const p = Array.from({ length: n }, (_, i) => i), rk = Array(n).fill(0); const F = [];
     const snap = (note, hl = []) => F.push({ p: p.slice(), rk: rk.slice(), note, hl });
@@ -744,7 +745,7 @@ const GraphSim = {
       snap('D⁽⁰⁾ = 邊權矩陣', mat(-1, []));
       for (let k = 0; k < n; k++) { const ch = [];
         for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) if (d[i][k] + d[k][j] < d[i][j]) { d[i][j] = d[i][k] + d[k][j]; ch.push(i + ',' + j); }
-        snap(`D⁽${k + 1}⁾：允許經過 ${V[k]}，更新 ${ch.length} 格：d[i][j] = min(d[i][j], d[i][${V[k]}] + d[${V[k]}][j])`, mat(k, ch)); }
+        snap(`D⁽${'⁰¹²³⁴⁵⁶⁷⁸⁹'[k + 1] || k + 1}⁾：允許經過 ${V[k]}，更新 ${ch.length} 格：d[i][j] = min(d[i][j], d[i][${V[k]}] + d[${V[k]}][j])`, mat(k, ch)); }
     }
     F.forEach(f => f.G = G);
     return F;
@@ -793,6 +794,12 @@ Labs.reg({
     { name: 'CLRS MST（無向）', v: { alg: 'kruskal', src: 'a', dir: false, edges: 'a b 4\na h 8\nb h 11\nb c 8\nc i 2\nc f 4\nc d 7\nd f 14\nd e 9\ne f 10\nf g 2\ng i 6\ng h 1\nh i 7' } },
     { name: '負權邊', v: { alg: 'bellman', src: 's', dir: true, edges: 's t 6\ns y 7\nt x 5\nt y 8\nt z -4\nx t -2\ny x -3\ny z 9\nz s 2\nz x 7' } },
     { name: 'DAG（課程先修）', v: { alg: 'topo', src: 'a', dir: true, edges: 'a c 1\nb c 1\nb d 1\nc e 1\nd e 1\ne f 1\nd f 1' } },
+    { name: '例題：x₂−x₁≤3 等三條', kp: 'al-sp#3', v: { alg: 'bellman', src: 'v0', dir: true, edges: 'v0 1 0\nv0 2 0\nv0 3 0\n1 2 3\n2 3 -2\n3 1 1' } },
+    { name: '例題：3 個點、5 條邊', kp: 'al-sp#5', v: { alg: 'floyd', dir: true, edges: '1 2 4\n1 3 11\n2 1 6\n2 3 2\n3 1 3' } },
+    { name: '例題：7 條邊，從 a 開始', kp: 'al-mst-flow#1', v: { alg: 'prim', src: 'a', dir: false, edges: 'a b 4\na c 1\nb c 2\nb d 5\nc d 8\nd e 3\nc e 6' } },
+    { name: '例題：6 點 6 邊，從 A', kp: 'ds-graph#2', v: { alg: 'bfs', src: 'A', dir: false, edges: 'A B 1\nA C 1\nB D 1\nC D 1\nC E 1\nD F 1' } },
+    { name: '例題：4 點 4 邊，從 1', kp: 'ds-graph#3', v: { alg: 'dfs', src: '1', dir: false, edges: '1 2 1\n1 3 1\n2 3 1\n3 4 1' } },
+    { name: '例題：DAG 5 點，從 1', kp: 'ds-graph#4', v: { alg: 'dfs', src: '1', dir: true, edges: '1 2 1\n1 3 1\n2 4 1\n3 4 1\n4 5 1' } },
   ],
   build: v => GraphSim.run(GraphSim.parse(v.edges, v.dir), v.alg, v.src.trim()),
   render: GraphSim.render,
@@ -803,7 +810,7 @@ Labs.reg({
   id: 'dp', title: '動態規劃填表', subject: 'al', lessons: ['al-dp'], desc: 'LCS、編輯距離、0/1 背包：看表格依賴關係與回溯',
   form: [{ id: 'alg', label: '問題', type: 'select', value: 'lcs', options: [['lcs', 'LCS'], ['edit', '編輯距離'], ['knap', '0/1 背包']] },
     { id: 'x', label: 'X（或物品重量）', value: 'ABCBDAB' }, { id: 'y', label: 'Y（或物品價值）', value: 'BDCABA' }, { id: 'W', label: '背包容量 W', type: 'number', value: '10', size: 4 }],
-  presets: [{ name: 'CLRS LCS', v: { alg: 'lcs', x: 'ABCBDAB', y: 'BDCABA' } }, { name: '編輯距離', v: { alg: 'edit', x: 'INTENTION', y: 'EXECUTION' } }, { name: '背包', v: { alg: 'knap', x: '5,4,6,3', y: '10,40,30,50', W: '10' } }],
+  presets: [{ name: 'CLRS LCS', v: { alg: 'lcs', x: 'ABCBDAB', y: 'BDCABA' } }, { name: '編輯距離', v: { alg: 'edit', x: 'INTENTION', y: 'EXECUTION' } }, { name: '背包', v: { alg: 'knap', x: '5,4,6,3', y: '10,40,30,50', W: '10' } }, { name: '例題：容量 5，重 2、3、4', kp: 'al-dp#2', v: { alg: 'knap', x: '2,3,4', y: '3,4,5', W: '5' } }],
   build(v) {
     const F = [];
     if (v.alg === 'knap') {

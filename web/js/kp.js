@@ -444,11 +444,14 @@ const KP = (() => {
     },
     /* 玩一玩：收起來的（在「前面」裡）等打開才掛；掛的時候表單收進「換數字」，捲到畫面裡自動播一次 */
     /* 範例名稱是「例題…」的，是拿來對這一節例題答案的：例題還沒做完就先鎖著（淡、虛線），做完自動打開 */
+    /* 範例的 kp 標的是它對哪一節的例題；同一個實驗用在好幾節時，別節的例題範例在這裡不出現 */
     lockEx(h) {
       const k = this.k, s = peek(k) || {}, sg = stageOf(k), exs = (N[k] && N[k].examples) || [], L = exs[exs.length - 1];
       const open = !exs.length || sg === 'prac' || sg === 'done' || (sg === 'ex' && (s.ex || 0) >= exs.length - 1 && L && (s.es || 0) >= L.steps.length);
+      const P = ((typeof Labs !== 'undefined' && Labs.get(h.dataset.lab)) || {}).presets || [];
       $$('.lab-presets button', h).forEach(b => {
-        if (!/^例題/.test(b.textContent.trim())) return;
+        const t = b.textContent.trim(); if (!/^例題/.test(t)) return;
+        const p = P.find(x => x.name === t); if (p && p.kp && p.kp !== k) { b.hidden = true; return; }
         b.disabled = !open; b.classList.toggle('pre-lock', !open); b.title = open ? '' : '做完這一節的例題才開';
       });
     },
@@ -505,12 +508,27 @@ const KP = (() => {
         out.push(`</ol>`);
         if (shown >= e.steps.length && e.ans) out.push(`<div class="kp-ans"><span>答案</span><div class="prose">${md(e.ans)}</div></div>`);
         out.push(`</div>`);
+        if (j === exs.length - 1 && shown >= e.steps.length) out.push(this.exLabHtml());
         blocks.push([j, out.join('')]);
       });
       const past = blocks.filter(([j]) => sg !== 'ex' || j < s.ex);
       if (past.length) out.push(this.pastHtml(past.map(b => b[1]), past.map(([j]) => exs[j]), sg === 'ex' ? '前面的例題' : '例'));
       blocks.filter(([j]) => sg === 'ex' && j === s.ex).forEach(b => out.push(b[1]));
       out.push(`</section>`);
+      return out.join('');
+    },
+    /* 最後一個例題做完：前面實驗裡「例題…」的範例直接在這裡播一次，不用回頭翻、打開「換數字」才對得到 */
+    exLabHtml() {
+      const k = this.k, seen = new Set(), out = [];
+      if (typeof Labs === 'undefined') return '';
+      const enc = v => Object.entries(v).map(([a, b]) => a + '=' + encodeURIComponent(String(b)).replace(/%20/g, '_')).join(' ');
+      (N[k].items || []).forEach(x => {
+        if (x.t !== 'lab' || seen.has(x.id)) return; seen.add(x.id);
+        const L = Labs.get(x.id), ps = ((L && L.presets) || []).filter(p => /^例題/.test(p.name) && (!p.kp || p.kp === k));
+        if (!ps.length) return;
+        const more = ps.length > 1 ? `；「換數字」裡還有「${ps.slice(1).map(p => esc(p.name)).join('」「')}」` : '';
+        out.push(`<div class="kp-blk kp-lab kp-ex-lab"><div class="kp-q-tag">${ICON('target')}在實驗裡對答案</div><p class="kp-lab-task">播的是「${esc(ps[0].name)}」，一步一步對照上面的答案${more}。</p><div class="kp-lab-host" data-lab="${esc(x.id)}" data-p="${esc(((x.p || '') + ' ' + enc(ps[0].v)).trim())}" data-key="${esc(k + '|ex|' + x.id)}"></div></div>`);
+      });
       return out.join('');
     },
     pracHtml() {

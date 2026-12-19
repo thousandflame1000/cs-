@@ -16,7 +16,7 @@ Labs.reg({
   id: 'booth', title: 'Booth 乘法：看 q₀ 和 q₋₁', subject: 'co', lessons: ['co-arith'],
   desc: '10 減 M、01 加 M、00 和 11 不動；每一輪最後把 A、Q、q₋₁ 一起算術右移',
   form: [{ id: 'm', label: '被乘數 M', type: 'number', value: '2', size: 5 }, { id: 'q', label: '乘數 Q', type: 'number', value: '-3', size: 5 }, { id: 'b', label: '位元數', type: 'select', value: '4', options: [['4', '4 位元'], ['8', '8 位元']] }],
-  presets: [{ name: '2 × (−3)', v: { m: '2', q: '-3', b: '4' } }, { name: '(−5) × 7', v: { m: '-5', q: '7', b: '4' } }, { name: '一長串 1：3 × 126', v: { m: '3', q: '126', b: '8' } }],
+  presets: [{ name: '2 × (−3)', v: { m: '2', q: '-3', b: '4' } }, { name: '(−5) × 7', v: { m: '-5', q: '7', b: '4' } }, { name: '一長串 1：3 × 126', v: { m: '3', q: '126', b: '8' } }, { name: '例題：3 × (−2) 4 位元', kp: 'co-arith#3', v: { m: '3', q: '-2', b: '4' } }],
   build(v) {
     const n = +v.b === 8 ? 8 : 4, lo = -(2 ** (n - 1)) + 1, hi = 2 ** (n - 1) - 1, M = Math.trunc(+v.m), Q0 = Math.trunc(+v.q);
     if (!(M >= lo && M <= hi) || !(Q0 >= lo - 1 && Q0 <= hi)) throw new Error(`${n} 位元：M 要在 ${lo} 到 ${hi}，Q 要在 ${lo - 1} 到 ${hi}`);
@@ -55,7 +55,7 @@ Labs.reg({
   id: 'adder', title: '加法器：進位要不要一位一位等', subject: 'co', lessons: ['co-arith'],
   desc: '漣波：第 i 位等第 i − 1 位的進位；前瞻：先算 g = ab、p = a + b，所有進位一次算出來',
   form: [{ id: 'a', label: 'a（二進位）', value: '0111', size: 10 }, { id: 'b', label: 'b（二進位）', value: '0101', size: 10 }, { id: 'mode', label: '加法器', type: 'select', value: 'ripple', options: [['ripple', '漣波進位'], ['cla', '進位前瞻']] }],
-  presets: [{ name: '漣波：0111 + 0101', v: { a: '0111', b: '0101', mode: 'ripple' } }, { name: '前瞻：0111 + 0101', v: { a: '0111', b: '0101', mode: 'cla' } }, { name: '進位一路傳：0111 + 0001', v: { a: '0111', b: '0001', mode: 'ripple' } }],
+  presets: [{ name: '漣波：0111 + 0101', v: { a: '0111', b: '0101', mode: 'ripple' } }, { name: '前瞻：0111 + 0101', v: { a: '0111', b: '0101', mode: 'cla' } }, { name: '進位一路傳：0111 + 0001', v: { a: '0111', b: '0001', mode: 'ripple' } }, { name: '例題：前瞻 1011+0110', kp: 'co-arith#2', v: { a: '1011', b: '0110', mode: 'cla' } }],
   build(v) {
     const a0 = String(v.a).trim(), b0 = String(v.b).trim();
     if (!/^[01]{1,8}$/.test(a0) || !/^[01]{1,8}$/.test(b0)) throw new Error('a、b 請輸入 1 到 8 位的 0 和 1');
@@ -94,7 +94,7 @@ Labs.reg({
   id: 'seg', title: '分段：先比 limit，再加 base', subject: 'os', lessons: ['os-memory'],
   desc: '位移 < limit 才合法，實體位址 = base + 位移；否則 trap',
   form: [{ id: 'tbl', label: '段表（每段 base limit，用 ; 分開）', value: '219 600; 2300 14; 90 100; 1327 580; 1952 96', wide: true }, { id: 'ad', label: '邏輯位址（段,位移）', value: '0,430 1,10 2,500 3,400 4,112', wide: true }],
-  presets: [{ name: '課本段表', v: { tbl: '219 600; 2300 14; 90 100; 1327 580; 1952 96', ad: '0,430 1,10 2,500 3,400 4,112' } }, { name: '一組 base／limit 暫存器', v: { tbl: '14000 3000', ad: '346 2999 3000' } }],
+  presets: [{ name: '課本段表', v: { tbl: '219 600; 2300 14; 90 100; 1327 580; 1952 96', ad: '0,430 1,10 2,500 3,400 4,112' } }, { name: '一組 base／limit 暫存器', v: { tbl: '14000 3000', ad: '346 2999 3000' } }, { name: '例題：A base 5000', kp: 'os-memory#1', v: { tbl: '5000 2000', ad: '2500' } }, { name: '例題：B base 7000', kp: 'os-memory#1', v: { tbl: '7000 3000', ad: '2500' } }],
   build(v) {
     const T = String(v.tbl).split(/[;；\n]+/).map(x => nums(x)).filter(x => x.length);
     if (!T.length || T.length > 8 || T.some(x => x.length !== 2)) throw new Error('段表每段要寫 base limit 兩個數，最多 8 段');
@@ -126,7 +126,7 @@ Labs.reg({
   id: 'inode', title: 'inode：第 i 塊在哪一層', subject: 'os', lessons: ['os-storage'],
   desc: '先算一個間接區塊放幾個指標 K；直接 0–11、單層再 K 塊、雙層再 K² 塊；每多一層多讀一次',
   form: [{ id: 'i', label: '要讀第幾塊（從 0 算）', type: 'number', value: '500', size: 9 }, { id: 'bs', label: '區塊大小', type: 'select', value: '4096', options: [['1024', '1 KB'], ['4096', '4 KB']] }, { id: 'ptr', label: '指標大小（位元組）', type: 'select', value: '4', options: [['4', '4'], ['8', '8']] }],
-  presets: [{ name: '第 5 塊', v: { i: '5' } }, { name: '第 500 塊', v: { i: '500' } }, { name: '第 100,000 塊', v: { i: '100000' } }],
+  presets: [{ name: '第 5 塊', v: { i: '5' } }, { name: '第 500 塊', v: { i: '500' } }, { name: '第 100,000 塊', v: { i: '100000' } }, { name: '例題：讀第 5000 塊', kp: 'os-storage#3', v: { i: '5000', bs: '4096', ptr: '4' } }],
   build(v) {
     const i = Math.floor(+v.i), bs = +v.bs === 1024 ? 1024 : 4096, ptr = +v.ptr === 8 ? 8 : 4, K = bs / ptr, ND = 12;
     const lv = [['直接', ND], ['單層間接', K], ['雙層間接', K * K], ['三層間接', K ** 3]];
@@ -160,7 +160,7 @@ Labs.reg({
   id: 'rel', title: '關係矩陣：四個性質、遞移閉包', subject: 'dm', lessons: ['dm-relations'],
   desc: '自反看對角線、對稱看轉置、反對稱看有沒有雙向、遞移看「走兩步」有沒有直達；Warshall 依序允許經過 k',
   form: [{ id: 'n', label: '元素個數 n（2 到 5）', type: 'number', value: '3', size: 3 }, { id: 'r', label: 'R 的有序對（a,b）', value: '1,2 2,3 1,3', wide: true }, { id: 'mode', label: '要做什麼', type: 'select', value: 'check', options: [['check', '檢查四個性質'], ['warshall', '求遞移閉包（Warshall）']] }],
-  presets: [{ name: '剛剛的寫題', v: { n: '3', r: '1,2 2,3 1,3', mode: 'check' } }, { name: '等價關係', v: { n: '3', r: '1,1 1,2 2,1 2,2 3,3', mode: 'check' } }, { name: '雙向卻不遞移', v: { n: '3', r: '1,2 2,1', mode: 'check' } }, { name: 'Warshall', v: { n: '4', r: '1,2 2,3 3,1 4,3', mode: 'warshall' } }],
+  presets: [{ name: '剛剛的寫題', v: { n: '3', r: '1,2 2,3 1,3', mode: 'check' } }, { name: '等價關係', v: { n: '3', r: '1,1 1,2 2,1 2,2 3,3', mode: 'check' } }, { name: '雙向卻不遞移', v: { n: '3', r: '1,2 2,1', mode: 'check' } }, { name: 'Warshall', v: { n: '4', r: '1,2 2,3 3,1 4,3', mode: 'warshall' } }, { name: '例題：1～4 的整除', kp: 'dm-relations#1', v: { n: '4', r: '1,1 1,2 1,3 1,4 2,2 2,4 3,3 4,4', mode: 'check' } }, { name: '例題：1→2、2→1、2→3', kp: 'dm-relations#2', v: { n: '3', r: '1,2 2,1 2,3', mode: 'warshall' } }, { name: '例題：分割 {1,2}{3,4}', kp: 'dm-relations#3', v: { n: '4', r: '1,1 1,2 2,1 2,2 3,3 3,4 4,3 4,4', mode: 'check' } }],
   build(v) {
     const n = Math.floor(+v.n); if (!(n >= 2 && n <= 5)) throw new Error('元素個數請輸入 2 到 5');
     const M = Array.from({ length: n + 1 }, () => Array(n + 1).fill(0));
@@ -217,7 +217,7 @@ Labs.reg({
   id: 'sem', title: '號誌：誰睡著、誰叫醒誰', subject: 'os', lessons: ['os-sync'],
   desc: 'wait：值減 1，變負就去排隊睡；signal：值加 1，有人在等就叫醒一個。大家都睡著、沒人能 signal，就是死結',
   form: [{ id: 'init', label: '號誌初值', value: 'mutex=1 empty=1 full=0', wide: true }, { id: 'ops', label: '依序執行（行程 wait／signal 號誌，或行程 做的事）', value: 'P wait mutex; P wait empty; P 放入; P signal full; P signal mutex; P wait mutex; P wait empty; C wait full; C wait mutex; C 取出', wide: true }],
-  presets: [{ name: '三個行程搶一個鎖', v: { init: 'S=1', ops: 'A wait S; B wait S; C wait S; A signal S; B signal S; C signal S' } }, { name: '正確順序', v: { init: 'mutex=1 empty=1 full=0', ops: 'P wait empty; P wait mutex; P 放入; P signal mutex; P signal full; P wait empty; C wait full; C wait mutex; C 取出; C signal mutex; C signal empty' } }, { name: '順序寫反：卡死', v: { init: 'mutex=1 empty=1 full=0', ops: 'P wait mutex; P wait empty; P 放入; P signal full; P signal mutex; P wait mutex; P wait empty; C wait full; C wait mutex; C 取出' } }],
+  presets: [{ name: '三個行程搶一個鎖', v: { init: 'S=1', ops: 'A wait S; B wait S; C wait S; A signal S; B signal S; C signal S' } }, { name: '正確順序', v: { init: 'mutex=1 empty=1 full=0', ops: 'P wait empty; P wait mutex; P 放入; P signal mutex; P signal full; P wait empty; C wait full; C wait mutex; C 取出; C signal mutex; C signal empty' } }, { name: '順序寫反：卡死', v: { init: 'mutex=1 empty=1 full=0', ops: 'P wait mutex; P wait empty; P 放入; P signal full; P signal mutex; P wait mutex; P wait empty; C wait full; C wait mutex; C 取出' } }, { name: '例題：A→B→C 依序做', kp: 'os-sync#4', v: { init: 's1=0 s2=0', ops: 'C wait s2; B wait s1; A 做事; A signal s1; B 做事; B signal s2; C 做事' } }],
   build(v) {
     const val = {}, q = {}, order = [];
     String(v.init).trim().split(/[\s,，]+/).filter(Boolean).forEach(x => { const m = x.match(/^(\w+)=(-?\d+)$/); if (!m) throw new Error('初值寫成 名字=數字，例如 mutex=1'); val[m[1]] = +m[2]; q[m[1]] = []; order.push(m[1]); });
@@ -261,7 +261,7 @@ Labs.reg({
   id: 'bpred', title: '分支預測：1-bit 和 2-bit 各錯幾次', subject: 'co', lessons: ['co-pipeline'],
   desc: '1-bit 記上一次；2-bit 有四個狀態，要連錯兩次才改預測。T＝跳、N＝不跳',
   form: [{ id: 'seq', label: '分支的實際結果（T／N）', value: 'TTTTN TTTTN TTTTN', wide: true }, { id: 's2', label: '2-bit 起始狀態', type: 'select', value: '0', options: [['0', '強烈跳'], ['1', '弱跳'], ['2', '弱不跳'], ['3', '強烈不跳']] }],
-  presets: [{ name: '迴圈 5 圈，跑 3 遍', v: { seq: 'TTTTN TTTTN TTTTN', s2: '0' } }, { name: '跳、不跳交替', v: { seq: 'TNTNTNTN', s2: '2' } }, { name: '偶爾一次例外', v: { seq: 'TTTTTNTTTTTT', s2: '0' } }],
+  presets: [{ name: '迴圈 5 圈，跑 3 遍', v: { seq: 'TTTTN TTTTN TTTTN', s2: '0' } }, { name: '跳、不跳交替', v: { seq: 'TNTNTNTN', s2: '2' } }, { name: '偶爾一次例外', v: { seq: 'TTTTTNTTTTTT', s2: '0' } }, { name: '例題：TTTN TTTN', kp: 'co-pipeline#3', v: { seq: 'TTTN TTTN', s2: '0' } }],
   build(v) {
     const S = String(v.seq).toUpperCase().replace(/[^TN]/g, ''); if (!S.length || S.length > 16) throw new Error('請輸入 1 到 16 個 T 或 N');
     let s2 = Math.min(3, Math.max(0, Math.floor(+v.s2) || 0)), s1 = 'T', m1 = 0, m2 = 0;
@@ -295,7 +295,7 @@ Labs.reg({
   id: 'pstate', title: '行程狀態：誰在跑、誰在排隊、誰在等', subject: 'os', lessons: ['os-process'],
   desc: 'new → ready → running；running 可能回 ready（時間到）、去 waiting（等 I/O）、或結束；waiting 一定先回 ready',
   form: [{ id: 'ev', label: '事件（new X、dispatch、io、tick、done X、exit、run X）', value: 'new A; new B; dispatch; io; dispatch; tick; done A; dispatch; exit; dispatch; exit', wide: true }],
-  presets: [{ name: '兩個行程', v: { ev: 'new A; new B; dispatch; io; dispatch; tick; done A; dispatch; exit; dispatch; exit' } }, { name: 'waiting 直接跑？', v: { ev: 'new A; new B; dispatch; io; run A; dispatch; done A; tick; dispatch' } }],
+  presets: [{ name: '兩個行程', v: { ev: 'new A; new B; dispatch; io; dispatch; tick; done A; dispatch; exit; dispatch; exit' } }, { name: 'waiting 直接跑？', v: { ev: 'new A; new B; dispatch; io; run A; dispatch; done A; tick; dispatch' } }, { name: '例題：三個行程 A、B、C', kp: 'os-process#1', v: { ev: 'new C; dispatch; io; new A; new B; dispatch; io; done C; dispatch' } }],
   build(v) {
     const ev = String(v.ev).split(/[;；\n]+/).map(x => x.trim()).filter(Boolean); if (!ev.length || ev.length > 16) throw new Error('事件 1 到 16 個');
     const st = {}, ready = [], F = []; let run = null;
@@ -392,7 +392,7 @@ Labs.reg({
   form: [{ id: 'res', label: '資源和實例數', value: 'R1=1 R2=1', wide: true }, { id: 'e', label: '邊（P1>R2 是請求，R1>P1 是分配）', value: 'R1>P1 P1>R2 R2>P2 P2>R1', wide: true },
     { id: 'cost', label: '終止成本（選填，如 P1=120 P2=5；填了就會復原）', value: '', wide: true }],
   presets: [{ name: '單一實例的環', v: { res: 'R1=1 R2=1', e: 'R1>P1 P1>R2 R2>P2 P2>R1', cost: '' } }, { name: '有環卻沒死結', v: { res: 'R1=2 R2=2', e: 'P1>R1 R1>P2 R1>P3 P3>R2 R2>P1 R2>P4', cost: '' } }, { name: '多實例也會死結', v: { res: 'R1=1 R2=2 R3=1', e: 'P1>R1 R1>P2 P2>R3 R3>P3 P3>R2 R2>P1 R2>P2', cost: '' } },
-    { name: '復原：終止成本最小的（例題）', v: { res: 'R1=1 R2=1 R3=1', e: 'R1>P1 P1>R2 R2>P2 P2>R3 R3>P3 P3>R1', cost: 'P1=120 P2=5 P3=30' } },
+    { name: '例題：成本 120、5、30', kp: 'os-deadlock#4', v: { res: 'R1=1 R2=1 R3=1', e: 'R1>P1 P1>R2 R2>P2 P2>R3 R3>P3 P3>R1', cost: 'P1=120 P2=5 P3=30' } },
     { name: '復原：兩個環，終止一個要重新偵測', v: { res: 'R1=1 R2=1 R3=1 R4=1', e: 'R1>P1 P1>R2 R2>P2 P2>R1 R3>P3 P3>R4 R4>P4 P4>R3', cost: 'P1=10 P2=50 P3=40 P4=20' } }],
   build(v) {
     const R = {}, ro = [];
@@ -428,7 +428,11 @@ Labs.reg({
     }
     if (killed.size) { snap(dl.length ? `還有 ${dl.join('、')} 卡住，但沒填它們的成本。` : `終止 ${[...killed].join('、')} 之後，其他行程都跑得完：死結解開。${killed.size > 1 ? '終止一個還不夠，所以偵測跑了 ' + (killed.size + 1) + ' 次。' : ''}`, { end: true, dl: new Set(dl) }); return F; }
     if (dl.length) snap(dl.map(p => { const lack = ro.filter(r => req.filter(e => e[0] === p && e[1] === r).length > avail(r)); return `${p} 要 ${lack.join('、')}，但 ${lack.map(r => `${r} 剩 ${avail(r)}`).join('、')}`; }).join('；') + '。沒有人能先跑完。', { stuck: true });
-    snap(dl.length ? `${dl.join('、')} 互相等，誰都拿不到：死結。` : '每個行程都跑得完：沒有死結。', { end: true, dl: new Set(dl) });
+    // 等待圖：p 要的資源在 q 手上 → p 等 q。在環上的才是互相等；不在環上的只是等著死結裡的人放資源，跟著卡住
+    const wf = p => dl.filter(q => q !== p && req.some(e => e[0] === p && alloc.some(f => f[0] === q && f[1] === e[1])));
+    const onCyc = p => { const seen = new Set(), st = [...wf(p)]; while (st.length) { const q = st.pop(); if (q === p) return true; if (seen.has(q)) continue; seen.add(q); st.push(...wf(q)); } return false; };
+    const cyc = dl.filter(onCyc), tail = dl.filter(p => !cyc.includes(p));
+    snap(!dl.length ? '每個行程都跑得完：沒有死結。' : cyc.length && tail.length ? `${cyc.join('、')} 互相等，誰都拿不到：死結。${tail.join('、')} 不在環上，只是要的資源在死結裡的行程手上，也跟著卡住（偵測演算法一樣把它算成沒做完）。` : `${dl.join('、')} 互相等，誰都拿不到：死結。`, { end: true, dl: new Set(dl) });
     return F;
   },
   render(f, st) {
@@ -487,7 +491,7 @@ Labs.reg({
   id: 'euler', title: '歐拉路徑：一筆畫怎麼畫', subject: 'ds', lessons: ['ds-graph', 'dm-graph'],
   desc: '先數度數（有向圖看入度、出度）判斷有沒有；有的話用 Hierholzer：一直走到卡住，再從還有邊的點繞一圈接進去',
   form: [{ id: 'e', label: '邊（A-B 無向，A>B 有向）', value: '1-2 2-3 4-5 5-6 1-4 2-5 3-6', wide: true }],
-  presets: [{ name: '格子圖', v: { e: '1-2 2-3 4-5 5-6 1-4 2-5 3-6' } }, { name: 'K₄', v: { e: 'A-B A-C A-D B-C B-D C-D' } }, { name: '兩個三角形', v: { e: '1-2 2-3 3-1 3-4 4-5 5-3' } }, { name: '有向圖', v: { e: 'A>B B>C C>A A>D D>A' } }, { name: '有向：要接一圈', v: { e: '1>2 2>3 3>1 2>4 4>5 5>2' } }],
+  presets: [{ name: '格子圖', v: { e: '1-2 2-3 4-5 5-6 1-4 2-5 3-6' } }, { name: 'K₄', v: { e: 'A-B A-C A-D B-C B-D C-D' } }, { name: '兩個三角形', v: { e: '1-2 2-3 3-1 3-4 4-5 5-3' } }, { name: '有向圖', v: { e: 'A>B B>C C>A A>D D>A' } }, { name: '有向：要接一圈', v: { e: '1>2 2>3 3>1 2>4 4>5 5>2' } }, { name: '例題：4 點 5 邊（ABCD）', kp: 'dm-graph#2', v: { e: 'A-B A-C A-D B-C C-D' } }, { name: '例題：有向 3 點 4 邊', kp: 'ds-graph#7', v: { e: '1>2 2>3 3>1 1>3' } }],
   build(v) {
     const toks = String(v.e).trim().split(/[\s,，]+/).filter(Boolean); if (!toks.length || toks.length > 14) throw new Error('邊 1 到 14 條');
     const E = [], V = []; let dir = null;
@@ -590,7 +594,7 @@ Labs.reg({
       if (f.wit && !f.wit[x] && (f.row == null || x <= f.row) && !v) return 'over';
       return '';
     } });
-    st.innerHTML = `<div class="lf-tight">${t}</div><p class="lm-cap">P(x, y)：<b>${esc(f.nm)}</b>　綠：找到的 T　紅：讓它失敗的 F　${f.A != null ? `∀x∃y <b>${f.A ? '真' : '假'}</b>` : ''}${f.end ? `　∃y∀x <b>${f.B ? '真' : '假'}</b>` : ''}</p>`;
+    st.innerHTML = `<div class="lf-tight">${t}</div><p class="lm-cap">P(x, y)：<b>${esc(f.nm)}</b>　綠：找到的 T　紅：讓它失敗的 F　${f.A != null ? `∀x∃y <b>${f.A ? '真' : '假'}</b>` : '<span style="visibility:hidden">∀x∃y <b>假</b></span>'}${f.end ? `　∃y∀x <b>${f.B ? '真' : '假'}</b>` : '<span style="visibility:hidden">　∃y∀x <b>假</b></span>'}</p>`;
   },
 });
 
@@ -627,7 +631,7 @@ Labs.reg({
       if (f.sA != null) s += `<line x1="${30 + sv * W}" y1="${y - 4}" x2="${30 + sv * W}" y2="${y + 30}" class="mk-st"/>`;
     });
     const H = f.hist.length > 6 ? [f.hist[0], null, ...f.hist.slice(-4)] : f.hist;   // 太長就只留開頭和最後 4 步，最新的一列永遠看得到
-    const t = htmlTable(H.map(r => r ? [r[0], fx(r[1]), fx(r[2])] : ['⋮', '', '']), { head: ['k', 'A', 'B'], cls: i => i === H.length - 1 ? (f.end ? 'ok' : 'cur') : '' });
+    const t = htmlTable(H.map(r => r ? [r[0], fx(r[1]), fx(r[2])] : ['⋮', '', '']), { head: ['k', 'A', 'B'], rowk: i => H[i] ? 'k' + H[i][0] : 'gap', cls: i => i === H.length - 1 ? (f.end ? 'ok' : 'cur') : '' });
     st.innerHTML = LM.W(400, 96, s, 'markov') + `<div class="lf-tight">${t}</div><p class="lm-cap">藍條：現在的比例　虛線：穩態　λ₂ = <b>${LP.n(Math.round(f.l2 * 1000) / 1000 || 0)}</b></p>`;
   },
 });
@@ -731,6 +735,7 @@ Labs.reg({
     { name: '對答案：例題', v: { code: 'int a = 1, b = 2;\nint *p = &a, *q = &b;\n*p = *q;\nq = p;\n*q = 7;' } },
     { name: 'NULL：當掉', v: { code: 'int x = 3;\nint *p = NULL;\n*p = 5;' } },
     { name: '超出範圍', v: { code: 'int a[3] = {1, 2, 3};\nint b = 9;\na[3] = 0;' } },
+    { name: '例題：*p = *q、q = p', kp: 'f-c-pointer', v: { code: 'int a = 1, b = 2;\nint *p = &a, *q = &b;\n*p = *q;\nq = p;\n*q = 7;' } },
   ],
   build(v) {
     const lines = String(v.code).split(/[;\n]+/).map(s => s.trim()).filter(Boolean);
@@ -849,7 +854,7 @@ Labs.reg({
   id: 'sum', title: 'Σ 求和：疊起來看總共多少', subject: 'al', lessons: ['f-sum'],
   desc: '等差：兩份樓梯拼成長方形；等比 ½：每次補剩下的一半，永遠不到 2；加倍：最後一項占一半；調和：每一組都至少 ½，所以會無限大',
   form: [{ id: 'mode', label: '哪一種', type: 'select', value: 'half', options: [['arith', '等差：1 + 2 + … + n'], ['half', '等比：1 + ½ + ¼ + …'], ['dbl', '等比：1 + 2 + 4 + …'], ['harm', '調和：1 + ½ + ⅓ + …']] }, { id: 'n', label: '加幾項（2 到 16）', type: 'number', value: '7', size: 3 }],
-  presets: [{ name: '等比：一半一半', v: { mode: 'half', n: '7' } }, { name: '等差', v: { mode: 'arith', n: '6' } }, { name: '等比：一直加倍', v: { mode: 'dbl', n: '6' } }, { name: '調和', v: { mode: 'harm', n: '16' } }],
+  presets: [{ name: '等比：一半一半', v: { mode: 'half', n: '7' } }, { name: '等差', v: { mode: 'arith', n: '6' } }, { name: '等比：一直加倍', v: { mode: 'dbl', n: '6' } }, { name: '調和', v: { mode: 'harm', n: '16' } }, { name: '例題：1 + ½ + ¼ + …', kp: 'f-sum', v: { mode: 'half', n: '7' } }],
   build(v) {
     const n = Math.floor(+v.n), mode = v.mode, F = [];
     if (!(n >= 2 && n <= 16)) throw new Error('項數請輸入 2 到 16');
@@ -919,7 +924,7 @@ Labs.reg({
   id: 'modclock', title: 'mod 時鐘：繞圈走，停在哪格就是餘數', subject: 'dm', lessons: ['f-mod'],
   desc: 'x mod n：從 0 出發走 x 步（負數往回走），n 格繞一圈；停下來的格子就是餘數，永遠在 0 到 n − 1',
   form: [{ id: 'n', label: '幾格（n，2 到 24）', type: 'number', value: '12', size: 3 }, { id: 'xs', label: '要放的數（可以是負數）', value: '15 27 -3', size: 24 }],
-  presets: [{ name: '時鐘', v: { n: '12', xs: '15 27 -3' } }, { name: '負數', v: { n: '5', xs: '-3 -7 8 13' } }, { name: '雜湊 7 格（對答案）', v: { n: '7', xs: '15 22 40 8' } }],
+  presets: [{ name: '時鐘', v: { n: '12', xs: '15 27 -3' } }, { name: '負數', v: { n: '5', xs: '-3 -7 8 13' } }, { name: '雜湊 7 格（對答案）', v: { n: '7', xs: '15 22 40 8' } }, { name: '例題：15、22、40、8', kp: 'f-mod', v: { n: '7', xs: '15 22 40 8' } }],
   build(v) {
     const n = Math.floor(+v.n), xs = String(v.xs).trim().split(/[\s,，]+/).filter(Boolean).map(t => { const x = Number(t.replace('−', '-')); if (!Number.isInteger(x) || Math.abs(x) > 999) throw new Error('數字要是 −999 到 999 的整數：' + t); return x; });
     if (!(n >= 2 && n <= 24)) throw new Error('格數請輸入 2 到 24'); if (!xs.length || xs.length > 10) throw new Error('放 1 到 10 個數');
@@ -1058,7 +1063,7 @@ Labs.reg({
     { id: 'f', label: '箭頭（甲>2 表示 甲 對到 2；「數」的時候不用）', value: '甲>2 乙>4 丙>1', wide: true }],
   presets: [{ name: '學號', v: { mode: 'check', a: '甲 乙 丙', b: '1 2 3 4', f: '甲>2 乙>4 丙>1' } }, { name: 'x²', v: { mode: 'check', a: '-2 -1 0 1 2', b: '0 1 2 3 4', f: '-2>4 -1>1 0>0 1>1 2>4' } },
     { name: '不是函數', v: { mode: 'check', a: 'a b c', b: '1 2', f: 'a>1 a>2 b>2' } }, { name: '雙射', v: { mode: 'check', a: 'a b c', b: '1 2 3', f: 'a>2 b>3 c>1' } },
-    { name: '數一對一（剛剛的填空）', v: { mode: 'count', a: 'a b', b: '1 2 3' } }, { name: '數映成（對答案）', v: { mode: 'count', a: 'a b c d', b: '1 2 3' } }],
+    { name: '數一對一（剛剛的填空）', v: { mode: 'count', a: 'a b', b: '1 2 3' } }, { name: '數映成（對答案）', v: { mode: 'count', a: 'a b c d', b: '1 2 3' } }, { name: '例題：4 元素到 3 元素', kp: 'dm-relations#5', v: { mode: 'count', a: 'a b c d', b: '1 2 3' } }],
   build(v) {
     const T = t => String(t).trim().split(/[\s,，]+/).filter(Boolean).map(x => x.replace(/^-/, '−'));   // 負號一律用正式的減號
     const A = T(v.a), B = T(v.b), F = [];
@@ -1119,7 +1124,7 @@ Labs.reg({
   id: 'latency', title: '快慢差多少：1 奈秒放大成 1 秒', subject: 'os', lessons: ['f-os'],
   desc: '暫存器、記憶體、SSD、硬碟一次存取的時間差好幾個數量級；把 1 奈秒當 1 秒，就看得出差多少',
   form: [{ id: 'a', label: '左邊：哪一層 幾次', value: '暫存器 100', size: 12 }, { id: 'b', label: '右邊：哪一層 幾次', value: '記憶體 1', size: 12 }],
-  presets: [{ name: '例題（對答案）', v: { a: '記憶體 1000', b: '硬碟 1' } }, { name: 'SSD 和硬碟', v: { a: 'SSD 10', b: '硬碟 1' } }, { name: '暫存器和記憶體', v: { a: '暫存器 100', b: '記憶體 1' } }],
+  presets: [{ name: '例題（對答案）', kp: 'f-os', v: { a: '記憶體 1000', b: '硬碟 1' } }, { name: 'SSD 和硬碟', v: { a: 'SSD 10', b: '硬碟 1' } }, { name: '暫存器和記憶體', v: { a: '暫存器 100', b: '記憶體 1' } }],
   build(v) {
     const L = [['暫存器', 0.5, '不到 1 奈秒'], ['記憶體', 100, '約 100 奈秒'], ['SSD', 1e5, '約 0.1 毫秒'], ['硬碟', 1e7, '約 10 毫秒']];
     const hum = ns => { const s = ns; return s < 1 ? '不到 1 秒' : s < 60 ? `${Math.round(s)} 秒` : s < 3600 ? `${Math.round(s / 6) / 10} 分鐘` : s < 86400 ? `${Math.round(s / 360) / 10} 小時` : s < 86400 * 60 ? `${Math.round(s / 8640) / 10} 天` : s < 86400 * 365 * 2 ? `${Math.round(s / (86400 * 3)) / 10} 個月` : `${Math.round(s / (86400 * 36.5)) / 10} 年`; };
@@ -1144,13 +1149,15 @@ Labs.reg({
       s += LM.text(x0 - 8, y + 21, nm, 'lt-n', 'end') + `<g class="lm-cell ${on ? 'on' : f.a ? 'off' : 'on mid'}"><rect x="${x0}" y="${y + 6}" width="${Math.max(3, X(ns) - x0)}" height="20" rx="3"/></g>` + LM.text(Math.min(X(ns) + 6, W - 4), y + 21, hum(ns), 'lt-h', X(ns) + 60 > W ? 'end' : 'start');
       y += rh;
     });
-    if (f.a) {
-      y += 8; s += LM.line(x0, y, W - 12, y, 'grid'); y += 8;
-      [f.a, f.b].forEach((q, i) => { const win = (i === 0) === (f.a.ns <= f.b.ns); s += LM.text(x0 - 8, y + 21, `${q.nm} ${q.n} 次`, 'lt-n', 'end') + `<g class="lm-cell ${win ? 'on mid' : ''}"><rect x="${x0}" y="${y + 6}" width="${Math.max(3, X(q.ns) - x0)}" height="20" rx="3"/></g>` + LM.text(Math.min(X(q.ns) + 6, W - 4), y + 21, hum(q.ns), 'lt-h', X(q.ns) + 60 > W ? 'end' : 'start'); y += rh; });
-    }
     const ticks = [[1, '1 奈秒'], [1e3, '1 微秒'], [1e6, '1 毫秒']];
     ticks.forEach(([t, lb]) => s += `<line x1="${X(t)}" y1="6" x2="${X(t)}" y2="${y + 2}" class="lm-ln grid"/>` + LM.text(X(t), y + 16, lb, 'am'));
-    st.innerHTML = LM.W(W, y + 24, s, 'latency') + `<p class="lm-cap">長條長度是對數刻度（每一格差 1000 倍）　右邊的字：放大 10 億倍後的時間${f.a ? '　綠：比較快的一邊' : '　藍：這一層'}</p>`;
+    y += 26;
+    if (f.a) {   // 比一比放在刻度下面：上面四層和刻度的字都不動
+      const y0 = y + 4;
+      [f.a, f.b].forEach((q, i) => { const win = (i === 0) === (f.a.ns <= f.b.ns); s += LM.text(x0 - 8, y + 21, `${q.nm} ${q.n} 次`, 'lt-n', 'end') + `<g class="lm-cell ${win ? 'on mid' : ''}"><rect x="${x0}" y="${y + 6}" width="${Math.max(3, X(q.ns) - x0)}" height="20" rx="3"/></g>` + LM.text(Math.min(X(q.ns) + 6, W - 4), y + 21, hum(q.ns), 'lt-h', X(q.ns) + 60 > W ? 'end' : 'start'); y += rh; });
+      ticks.forEach(([t]) => s += `<line x1="${X(t)}" y1="${y0}" x2="${X(t)}" y2="${y + 2}" class="lm-ln grid"/>`);
+    }
+    st.innerHTML = LM.W(W, y + 6, s, 'latency') + `<p class="lm-cap">長條長度是對數刻度（每一格差 1000 倍）　右邊的字：放大 10 億倍後的時間${f.a ? '　綠：比較快的一邊' : '　藍：這一層'}</p>`;
   },
 });
 
@@ -1163,7 +1170,7 @@ Labs.reg({
     { id: 'L', label: 'cache 幾行', type: 'number', value: '4', size: 3 }, { id: 'B', label: '每塊幾位元組', type: 'number', value: '16', size: 3 },
     { id: 'fl', label: '最後全部換出', type: 'check', value: true }],
   presets: [{ name: '讀寫混合', v: { ops: 'W 0 W 0 W 4 R 64 W 64 W 8', fl: true } }, { name: '同一格寫 10 次（剛剛的寫題）', v: { ops: 'W 0 W 0 W 0 W 0 W 0 W 0 W 0 W 0 W 0 W 0', fl: true } },
-    { name: '例題（對答案）', v: { ops: 'W 0 W 4 W 8 W 12 W 16 W 20 W 24 W 28 W 32 W 36 W 40 W 44 W 48 W 52 W 56 W 60', fl: true } }],
+    { name: '例題（對答案）', kp: 'co-cache#2', v: { ops: 'W 0 W 4 W 8 W 12 W 16 W 20 W 24 W 28 W 32 W 36 W 40 W 44 W 48 W 52 W 56 W 60', fl: true } }],
   build(v) {
     const L = Math.floor(+v.L), B = Math.floor(+v.B), fl = v.fl === true || v.fl === 'true';
     if (!(L >= 1 && L <= 8)) throw new Error('行數 1 到 8'); if (![4, 8, 16, 32, 64].includes(B)) throw new Error('每塊 4、8、16、32 或 64 位元組');
@@ -1219,7 +1226,7 @@ Labs.reg({
   form: [{ id: 'ia', label: 'A：指令數（億條）', type: 'number', value: '10', size: 5 }, { id: 'ca', label: 'A：CPI', type: 'number', value: '1.5', size: 5 }, { id: 'fa', label: 'A：時脈（GHz）', type: 'number', value: '2', size: 5 },
     { id: 'ib', label: 'B：指令數（億條）', type: 'number', value: '8', size: 5 }, { id: 'cb', label: 'B：CPI', type: 'number', value: '2', size: 5 }, { id: 'fb', label: 'B：時脈（GHz）', type: 'number', value: '2.5', size: 5 }],
   presets: [{ name: '兩台機器', v: { ia: '10', ca: '1.5', fa: '2', ib: '8', cb: '2', fb: '2.5' } }, { name: 'MIPS 會騙人', v: { ia: '10', ca: '1', fa: '2', ib: '6', cb: '1.5', fb: '2' } },
-    { name: '時脈陷阱（剛剛的寫題）', v: { ia: '10', ca: '1.5', fa: '2', ib: '10', cb: '2.4', fb: '3' } }, { name: '例題（對答案）', v: { ia: '10', ca: '2', fa: '2', ib: '10', cb: '3.6', fb: '3' } }],
+    { name: '時脈陷阱（剛剛的寫題）', v: { ia: '10', ca: '1.5', fa: '2', ib: '10', cb: '2.4', fb: '3' } }, { name: '例題（對答案）', kp: 'co-perf#1', v: { ia: '10', ca: '2', fa: '2', ib: '10', cb: '3.6', fb: '3' } }],
   build(v) {
     const M = [['A', +v.ia, +v.ca, +v.fa], ['B', +v.ib, +v.cb, +v.fb]];
     M.forEach(([n, i, c, f]) => { if (!(i > 0 && i <= 1000) || !(c > 0 && c <= 20) || !(f > 0 && f <= 10)) throw new Error(`${n}：指令數 0 到 1000 億、CPI 0 到 20、時脈 0 到 10 GHz`); });
@@ -1258,7 +1265,7 @@ Labs.reg({
     { id: 'h1', label: 'L1 命中時間（週期）', type: 'number', value: '1', size: 4 }, { id: 'm1', label: 'L1 miss rate（%）', type: 'number', value: '5', size: 4 },
     { id: 'h2', label: 'L2 命中時間（週期）', type: 'number', value: '10', size: 4 }, { id: 'm2', label: 'L2 local miss rate（%）', type: 'number', value: '20', size: 4 },
     { id: 'mp', label: '記憶體（週期）', type: 'number', value: '100', size: 5 }],
-  presets: [{ name: '兩層（圖上的數）', v: { lv: '2', h1: '1', m1: '5', h2: '10', m2: '20', mp: '100' } }, { name: '一層', v: { lv: '1', h1: '1', m1: '5', mp: '100' } }, { name: 'local 和 global', v: { lv: '2', h1: '1', m1: '5', h2: '10', m2: '40', mp: '100' } }],
+  presets: [{ name: '兩層（圖上的數）', v: { lv: '2', h1: '1', m1: '5', h2: '10', m2: '20', mp: '100' } }, { name: '一層', v: { lv: '1', h1: '1', m1: '5', mp: '100' } }, { name: 'local 和 global', v: { lv: '2', h1: '1', m1: '5', h2: '10', m2: '40', mp: '100' } }, { name: '例題：(B) 等待 60 週期', kp: 'co-cache#6', v: { lv: '1', h1: '1', m1: '5', mp: '60' } }],
   build(v) {
     const two = String(v.lv) === '2', h1 = +v.h1, m1 = +v.m1 / 100, h2 = two ? +v.h2 : 0, m2 = two ? +v.m2 / 100 : 1, mp = +v.mp, N = 100, r = x => +x.toPrecision(4);
     if (!(h1 >= 0 && h2 >= 0 && mp > 0) || !(m1 >= 0 && m1 <= 1) || !(m2 >= 0 && m2 <= 1)) throw new Error('時間不能是負的；miss rate 0 到 100%');
@@ -1342,17 +1349,17 @@ Labs.reg({
       const G = f.G, c = 34, g = G.length, W = Math.max(360, g * (c + 10) + 40), x0 = (W - g * (c + 10)) / 2, mi = j => Math.floor((G[j].length - 1) / 2);
       let s = '';
       const ord = G.map((_, j) => j); if (f.k >= 3) ord.sort((p, q) => f.med[p] - f.med[q]);
-      ord.forEach((j, cx) => G[j].forEach((y, r) => {
+      ord.forEach((j, cx) => { s += `<g data-k="c${j}">`; G[j].forEach((y, r) => {   // 一組一個 key：照中位數重排時整排滑過去
         const md = f.med[j], small = f.k >= 3 && md <= f.x && y <= md, big = f.k >= 3 && md >= f.x && y >= md;
         const cls = f.k >= 2 && y === f.x ? 'on mid' : small ? 'on' : big ? 'rd' : f.k >= 1 && r === mi(j) ? 'on' : '';
         s += `<g class="lm-cell ${cls}"><rect x="${x0 + cx * (c + 10)}" y="${10 + r * (c + 4)}" width="${c}" height="${c}" rx="5"/></g>` + LM.text(x0 + cx * (c + 10) + c / 2, 10 + r * (c + 4) + c / 2 + 5, y, 'mm-v');
-      }));
+      }); s += '</g>'; });
       st.innerHTML = LM.W(W, 10 + 5 * (c + 4) + 6, s, 'matmul') + `<p class="lm-cap">直的一排是一組（上小下大）${f.k >= 3 ? '，各組照中位數左右排' : ''}　${f.k >= 3 ? '藍：一定 ≤ x　藍虛線：一定 ≥ x　綠：x' : f.k >= 2 ? '藍：各組中位數　綠：中位數的中位數 x' : f.k >= 1 ? '藍：各組中位數' : ''}</p>`;
       return;
     }
     const keep = f.keep, cls = j => f.found && j === f.p ? 'on mid' : j === f.pv || (f.part && j === f.p) ? 'on' : (j < f.lo || j > f.hi) || (keep && (j < keep[0] || j > keep[1])) ? 'off' : '';
     const lab = j => !f.part ? '' : j === f.p ? `第${f.q}` : j >= f.lo && j < f.p ? '小' : j > f.p && j <= f.hi ? '大' : '';
-    st.innerHTML = LF.cells(f.A, cls, { w: f.A.length > 8 ? 32 : 44, idx: true, lab }) + `<p class="lm-cap">藍：pivot　淡：已經丟掉的　綠：答案</p>`;
+    st.innerHTML = LF.cells(f.A, cls, { w: f.A.length > 8 ? 32 : 44, idx: true, lab, keys: true }) + `<p class="lm-cap">藍：pivot　淡：已經丟掉的　綠：答案</p>`;
   },
 });
 
@@ -1367,7 +1374,7 @@ Labs.reg({
     { id: 'cs', label: 'cache 大小 KiB', type: 'number', value: '32', size: 4 }, { id: 'w', label: '幾路', type: 'number', value: '4', size: 3 },
     { id: 'ps', label: '頁大小 KiB', type: 'number', value: '4', size: 3 }, { id: 'bs', label: '每塊幾位元組', type: 'number', value: '64', size: 4 }],
   presets: [{ name: 'TLB 中、沒中、缺頁', v: { mode: 'trace' } }, { name: 'TLB 太小一直被擠掉', v: { mode: 'trace', va: '1000 2000 3000 1000 2000 3000', pt: '1:5 2:7 3:4', k: '2' } },
-    { name: 'VIPT：32 KiB 要幾路（對答案）', v: { mode: 'vipt', cs: '32', w: '4', ps: '4', bs: '64' } }, { name: 'VIPT：例題 64 KiB、4 路、頁 8 KiB', v: { mode: 'vipt', cs: '64', w: '4', ps: '8', bs: '64' } }, { name: 'VIPT：剛好可以', v: { mode: 'vipt', cs: '32', w: '8', ps: '4', bs: '64' } }],
+    { name: 'VIPT：32 KiB 要幾路（對答案）', v: { mode: 'vipt', cs: '32', w: '4', ps: '4', bs: '64' } }, { name: 'VIPT：例題 64 KiB、4 路、頁 8 KiB', v: { mode: 'vipt', cs: '64', w: '4', ps: '8', bs: '64' } }, { name: 'VIPT：剛好可以', v: { mode: 'vipt', cs: '32', w: '8', ps: '4', bs: '64' } }, { name: '例題：64K、4 路、頁 8K', kp: 'co-vm-coherence#1', v: { mode: 'vipt', cs: '64', w: '4', ps: '8', bs: '64' } }],
   build(v) {
     const lg = x => Math.log2(x), p2 = x => x > 0 && Number.isInteger(lg(x));
     if (v.mode === 'vipt') {
@@ -1417,10 +1424,10 @@ Labs.reg({
       return;
     }
     const hx = (x, n) => x.toString(16).toUpperCase().padStart(n, '0'), chip = (on, t, cls) => `<span class="wp-c${on ? ' ' + cls : ''}">${t}</span>`;
-    const tl = htmlTable(f.tlb.length ? f.tlb.map(([a, b]) => [hx(a, 1), hx(b, 1)]) : [['—', '—']], { head: ['頁號', '頁框'], cls: i => f.tlb[i] && f.tlb[i][0] === f.vpn && f.t != null ? (f.st === 'th' ? 'ok' : 'cur') : '' });
+    const tl = htmlTable(f.tlb.length ? f.tlb.map(([a, b]) => [hx(a, 1), hx(b, 1)]) : [['—', '—']], { head: ['頁號', '頁框'], rowk: i => f.tlb[i] ? 't' + f.tlb[i][0] : null, cls: i => f.tlb[i] && f.tlb[i][0] === f.vpn && f.t != null ? (f.st === 'th' ? 'ok' : 'cur') : '' });
     const keys = Object.keys(f.pt).map(Number).sort((a, b) => a - b);
     const pt = htmlTable(keys.map(p => [hx(p, 1), f.pt[p] == null ? '不在' : hx(f.pt[p], 1)]), { head: ['頁號', '頁框'], cls: i => keys[i] === f.vpn && f.st !== 'th' && f.t != null ? (f.pfOld ? 'flt' : 'cur') : '' });
-    const ca = htmlTable(f.cache.length ? f.cache.map(b => [hx(b, 3)]) : [['—']], { head: ['塊'], cls: i => f.cs && f.cache[i] === f.blk ? (f.chit ? 'ok' : 'cur') : '' });
+    const ca = htmlTable(f.cache.length ? f.cache.map(b => [hx(b, 3)]) : [['—']], { head: ['塊'], rowk: i => f.cache[i] != null ? 'c' + f.cache[i] : null, cls: i => f.cs && f.cache[i] === f.blk ? (f.chit ? 'ok' : 'cur') : '' });
     // 還沒開始查的那一步也留位址列和狀態列的位置（看不見），開始查時下面的三張表不會被推下去
     const addr = f.A ? `<p class="wp-op">虛擬 <b class="tl-v">${f.V}</b><b>${f.O}</b>${f.P ? `　→　實體 <b class="tl-v">${f.PF}</b><b>${f.O}</b>` : ''}</p>` : '<p class="wp-op" style="visibility:hidden">虛擬 <b>0</b></p>';
     const state = f.A ? `<div class="wp-ctr">${chip(f.st === 'th', 'TLB 中', 'ok')}${chip(f.st !== 'th', 'TLB 沒中', 'on')}${chip(f.st === 'tm', '頁表有', 'on') + chip(f.st === 'pf', '缺頁', 'tl-bad')}${f.cs ? chip(true, f.chit ? 'cache 中' : 'cache 沒中', f.chit ? 'ok' : 'on') : `<span class="wp-c" style="visibility:hidden">cache 沒中</span>`}</div>` : `<div class="wp-ctr" style="visibility:hidden">${chip(false, 'TLB 中', '')}</div>`;
@@ -1438,7 +1445,7 @@ Labs.reg({
   form: [{ id: 'mode', label: '做法', type: 'select', value: 'dp', options: [['dp', 'O(n²)：L[i] 以第 i 個結尾'], ['tail', 'O(n lg n)：tail 陣列 + 二分搜尋']] },
     { id: 'a', label: '數列', value: '3 1 4 1 5 9 2 6', wide: true }],
   presets: [{ name: 'O(n²)：課本的例子', v: { mode: 'dp', a: '3 1 4 1 5 9 2 6' } }, { name: 'O(n²)：填空那題（對答案）', v: { mode: 'dp', a: '5 2 8 6 3 6 9' } },
-    { name: 'tail：課本的例子', v: { mode: 'tail', a: '3 1 4 1 5 9 2 6' } }, { name: 'tail：例題', v: { mode: 'tail', a: '10 9 2 5 3 7 101 18' } }],
+    { name: 'tail：課本的例子', v: { mode: 'tail', a: '3 1 4 1 5 9 2 6' } }, { name: 'tail：例題', v: { mode: 'tail', a: '10 9 2 5 3 7 101 18' } }, { name: '例題：10 9 2 5 3 7…', kp: 'al-dp#5', v: { mode: 'tail', a: '10 9 2 5 3 7 101 18' } }],
   build(v) {
     const a = nums(v.a), n = a.length;
     if (n < 2 || n > 12) throw new Error('數列 2 到 12 個');
@@ -1574,7 +1581,7 @@ Labs.reg({
     { id: 'g', label: '圖', type: 'select', value: 'tri', options: Object.entries(CG.g).map(([k, g]) => [k, g.nm]) }, { id: 'k', label: '幾種顏色（列塗法用）', type: 'number', value: '3', size: 3 }],
   presets: [{ name: '三角形要 3 色', v: { mode: 'greedy', g: 'tri' } }, { name: '正方形 2 色就夠', v: { mode: 'greedy', g: 'sq' } }, { name: 'K₄ 是平面圖（剛剛的選擇）', v: { mode: 'greedy', g: 'k4' } },
     { name: '順序不好：二分圖用了 3 色', v: { mode: 'greedy', g: 'crown' } }, { name: '路徑 4 色（對答案）', v: { mode: 'count', g: 'path3', k: '4' } },
-    { name: 'K₃ 代 k=3（剛剛的寫題）', v: { mode: 'count', g: 'tri', k: '3' } }, { name: '正方形 3 色（例題）', v: { mode: 'count', g: 'sq', k: '3' } }],
+    { name: 'K₃ 代 k=3（剛剛的寫題）', v: { mode: 'count', g: 'tri', k: '3' } }, { name: '正方形 3 色（例題）', v: { mode: 'count', g: 'sq', k: '3' } }, { name: '例題：正方形 C₄ 塗 3 色', kp: 'dm-graph#5', v: { mode: 'count', g: 'sq', k: '3' } }],
   build(v) {
     const G = CG.get(v.g), F = [];
     if (v.mode === 'count') {
@@ -1678,7 +1685,7 @@ Labs.reg({
   form: [{ id: 'alg', label: '做法', type: 'select', value: 'peterson', options: Object.entries(PT.nm) },
     { id: 's', label: '誰先走（0 1 0 1… 一個數字＝那個行程走一行；寫完之後兩個輪流）', value: '0 1 0 1', wide: true },
     { id: 'r0', label: 'P0 要進幾次', type: 'number', value: '1', size: 3 }, { id: 'r1', label: 'P1 要進幾次', type: 'number', value: '1', size: 3 }],
-  presets: [{ name: '例題：同時要進', v: { alg: 'peterson', s: '0 1 0 1', r0: '1', r1: '1' } }, { name: 'P0 在等，P1 想一直進（剛剛的選擇）', v: { alg: 'peterson', s: '0 1 1 0 0 1 1 1 1 1 1', r0: '1', r1: '2' } },
+  presets: [{ name: '例題：同時要進', kp: 'os-sync#2', v: { alg: 'peterson', s: '0 1 0 1', r0: '1', r1: '1' } }, { name: 'P0 在等，P1 想一直進（剛剛的選擇）', v: { alg: 'peterson', s: '0 1 1 0 0 1 1 1 1 1 1', r0: '1', r1: '2' } },
     { name: '只用 turn：對方不想進', v: { alg: 'turn', s: '0 0 0', r0: '2', r1: '0' } }, { name: '只用 flag：互相等到死', v: { alg: 'flag', s: '0 1', r0: '1', r1: '1' } },
     { name: '讀被提前：一起進去', v: { alg: 'reorder', s: '0 1 0 1 0 1 0 1 0 1', r0: '1', r1: '1' } }],
   build(v) {
@@ -1729,7 +1736,7 @@ Labs.reg({
   desc: 'RM：週期短的優先權固定比較高；EDF：截止時間近的先做。先算使用率 U 對兩條界線，再看時間軸：RM 超過界線不一定失敗，EDF 只要 U ≤ 1 一定成功',
   form: [{ id: 'ts', label: '工作（週期 執行時間，逗號分隔，最多 4 個）', value: '50 20, 100 35', wide: true }, { id: 'H', label: '畫到時間', type: 'number', value: '100', size: 4 }],
   presets: [{ name: '上圖：50/20、100/35', v: { ts: '50 20, 100 35', H: '100' } }, { name: '填空的 A、B（對答案）', v: { ts: '20 5, 50 10', H: '100' } },
-    { name: 'RM 失敗、EDF 成功（剛剛的寫題）', v: { ts: '50 25, 80 35', H: '160' } }, { name: '例題：三個工作', v: { ts: '4 1, 6 2, 12 3', H: '12' } }, { name: 'U > 1：誰都救不了', v: { ts: '10 6, 15 8', H: '30' } }],
+    { name: 'RM 失敗、EDF 成功（剛剛的寫題）', v: { ts: '50 25, 80 35', H: '160' } }, { name: '例題：三個工作', kp: 'os-sched#3', v: { ts: '4 1, 6 2, 12 3', H: '12' } }, { name: 'U > 1：誰都救不了', v: { ts: '10 6, 15 8', H: '30' } }],
   build(v) {
     const T = (v.ts || '').split(',').map(x => x.trim()).filter(Boolean).map(x => nums(x));
     if (!T.length || T.length > 4 || T.some(x => x.length !== 2 || !(x[0] > 0 && x[1] > 0 && x[1] <= x[0] && Number.isInteger(x[0]) && Number.isInteger(x[1])))) throw new Error('每個工作寫「週期 執行時間」（整數、執行 ≤ 週期），最多 4 個');
@@ -1792,7 +1799,7 @@ Labs.reg({
   desc: 'L 拿著鎖，H 要同一把鎖只好等；M 不用鎖，優先權比 L 高，一直搶 L 的 CPU，H 被間接拖住。priority inheritance：L 拿著鎖時暫時借用 H 的優先權，M 就搶不走',
   form: [{ id: 'lt', label: 'L 拿著鎖要跑多久', type: 'number', value: '3', size: 3 }, { id: 'ha', label: 'H 幾點到', type: 'number', value: '1', size: 3 }, { id: 'hw', label: 'H 拿到鎖後跑多久', type: 'number', value: '1', size: 3 },
     { id: 'ma', label: 'M 幾點到', type: 'number', value: '2', size: 3 }, { id: 'mw', label: 'M 要跑多久', type: 'number', value: '5', size: 3 }],
-  presets: [{ name: '例題（對答案）', v: { lt: '3', ha: '1', hw: '1', ma: '2', mw: '5' } }, { name: 'M 跑越久，H 等越久', v: { lt: '3', ha: '1', hw: '1', ma: '2', mw: '12' } }, { name: 'M 在 L 放鎖後才來', v: { lt: '2', ha: '1', hw: '2', ma: '3', mw: '4' } }],
+  presets: [{ name: '例題（對答案）', kp: 'os-sync#6', v: { lt: '3', ha: '1', hw: '1', ma: '2', mw: '5' } }, { name: 'M 跑越久，H 等越久', v: { lt: '3', ha: '1', hw: '1', ma: '2', mw: '12' } }, { name: 'M 在 L 放鎖後才來', v: { lt: '2', ha: '1', hw: '2', ma: '3', mw: '4' } }],
   build(v) {
     const lt = +v.lt, ha = +v.ha, hw = +v.hw, ma = +v.ma, mw = +v.mw;
     if (![lt, ha, hw, ma, mw].every(x => Number.isInteger(x) && x >= 0 && x <= 20) || lt < 1 || hw < 1 || mw < 1) throw new Error('都填 0 到 20 的整數（執行時間至少 1）');
@@ -1852,7 +1859,7 @@ Labs.reg({
   desc: '一個字寬：每個字都存取一次、傳一次；多字寬：一次存取、一次傳完，但貴；交錯：幾個 bank 同時存取，再一個字一個字傳',
   form: [{ id: 'a', label: '送位址（週期）', type: 'number', value: '1', size: 3 }, { id: 'd', label: 'DRAM 存取一次', type: 'number', value: '15', size: 3 },
     { id: 'x', label: '傳一個字', type: 'number', value: '1', size: 3 }, { id: 'w', label: '一塊幾個字', type: 'number', value: '4', size: 3 }],
-  presets: [{ name: '上圖：一塊 4 個字', v: { a: '1', d: '15', x: '1', w: '4' } }, { name: '例題：一塊 8 個字', v: { a: '1', d: '20', x: '1', w: '8' } }],
+  presets: [{ name: '上圖：一塊 4 個字', v: { a: '1', d: '15', x: '1', w: '4' } }, { name: '例題：一塊 8 個字', kp: 'co-cache#5', v: { a: '1', d: '20', x: '1', w: '8' } }],
   build(v) {
     const a = +v.a, d = +v.d, x = +v.x, w = +v.w;
     if (![a, d, x].every(q => Number.isInteger(q) && q >= 1 && q <= 40) || !(Number.isInteger(w) && w >= 2 && w <= 8)) throw new Error('週期 1 到 40，一塊 2 到 8 個字');
@@ -2000,9 +2007,9 @@ Labs.reg({
   form: [{ id: 'mode', label: '找什麼', type: 'select', value: 'kos', options: [['kos', '強連通元件（Kosaraju，有向圖）'], ['low', '關節點和橋（low 值，無向圖）']] },
     { id: 'e', label: '邊（有向 a>b、無向 a-b，空白隔開）', value: 'a>b b>c c>a b>d d>e e>d', wide: true }],
   presets: [{ name: '上圖：{a, b, c} 和 {d, e}', v: { mode: 'kos', e: 'a>b b>c c>a b>d d>e e>d' } }, { name: '剛剛的選擇：1→2→3→1、3→4', v: { mode: 'kos', e: '1>2 2>3 3>1 3>4' } },
-    { name: '第一次從下游開始也一樣', v: { mode: 'kos', e: 'd>e e>d a>b b>c c>a b>d' } }, { name: 'SCC 例題', v: { mode: 'kos', e: '1>2 2>3 3>1 2>4 4>5 5>4' } },
+    { name: '第一次從下游開始也一樣', v: { mode: 'kos', e: 'd>e e>d a>b b>c c>a b>d' } }, { name: '例題：5 點 6 條有向邊', kp: 'ds-graph#5', v: { mode: 'kos', e: '1>2 2>3 3>1 2>4 4>5 5>4' } },
     { name: '關節點：上圖', v: { mode: 'low', e: '1-2 2-3 3-1 2-4 4-5' } }, { name: '剛剛的寫題（對答案）', v: { mode: 'low', e: '1-2 2-3 3-1 3-4' } },
-    { name: '根有兩個孩子：領結', v: { mode: 'low', e: '1-2 2-3 3-1 1-4 4-5 5-1' } }, { name: '關節點例題：一條路徑', v: { mode: 'low', e: '1-2 2-3 3-4' } }],
+    { name: '根有兩個孩子：領結', v: { mode: 'low', e: '1-2 2-3 3-1 1-4 4-5 5-1' } }, { name: '例題：路徑 1–2–3–4', kp: 'ds-graph#6', v: { mode: 'low', e: '1-2 2-3 3-4' } }],
   build(v) { const G = SC.parse(v.e, v.mode === 'kos'); return v.mode === 'kos' ? SC.kos(G) : SC.low(G); },
   render(f, st) {
     const G = f.G; let s = SC.mk();
@@ -2105,7 +2112,7 @@ Labs.reg({
   form: [{ id: 'e', label: '邊（左-右，空白隔開）', value: 'a-x a-y b-x c-y c-z', wide: true }],
   presets: [{ name: '上圖：a、b、c 配 x、y、z', v: { e: 'a-x a-y b-x c-y c-z' } }, { name: '剛剛的寫題（對答案）', v: { e: '1-a 1-b 2-a 3-b 3-c' } },
     { name: '三個人搶兩個位子', v: { e: '1-a 1-b 2-a 2-b 3-a 3-b' } }, { name: 'A、B 只會工作 1（剛剛的選擇）', v: { e: 'A-1 B-1 C-1 C-2 C-3' } },
-    { name: '4 個人 4 個工作（例題）', v: { e: 'A-1 A-2 B-1 C-2 C-3 C-4 D-2' } }, { name: '匹配和點覆蓋（例題）', v: { e: 'a-1 a-2 b-2 c-2 c-3' } }],
+    { name: '例題：4 個人 4 個工作', kp: 'al-mst-flow#3', v: { e: 'A-1 A-2 B-1 C-2 C-3 C-4 D-2' } }, { name: '匹配和點覆蓋（例題）', v: { e: 'a-1 a-2 b-2 c-2 c-3' } }, { name: '例題：abc 配 123', kp: 'dm-graph#6', v: { e: 'a-1 a-2 b-2 c-2 c-3' } }],
   build: MT.build,
   render: MT.render,
 });
@@ -2158,7 +2165,7 @@ Labs.reg({
   desc: '一個對稱動作把珠子分成幾個循環，同一個循環要同色，固定 k^循環數 種塗法。全部動作的 Fix 加起來除以動作數，就是真正不同的個數',
   form: [{ id: 'n', label: '珠子數', type: 'number', value: '4', size: 3 }, { id: 'k', label: '顏色數', type: 'number', value: '2', size: 3 }, { id: 'flip', label: '翻面也算一樣', type: 'check', value: false }],
   presets: [{ name: '4 顆、2 色（上圖）', v: { n: '4', k: '2', flip: false } }, { name: '6 顆轉 2 格（剛剛的選擇）', v: { n: '6', k: '2', flip: false } },
-    { name: '3 顆、3 色（例題）', v: { n: '3', k: '3', flip: false } }, { name: '翻面也算：4 顆、2 色', v: { n: '4', k: '2', flip: true } }, { name: '翻面也算：6 顆、2 色', v: { n: '6', k: '2', flip: true } }],
+    { name: '3 顆、3 色（例題）', v: { n: '3', k: '3', flip: false } }, { name: '翻面也算：4 顆、2 色', v: { n: '4', k: '2', flip: true } }, { name: '翻面也算：6 顆、2 色', v: { n: '6', k: '2', flip: true } }, { name: '例題：3 顆珠子 3 色', kp: 'dm-nt-algebra#5', v: { n: '3', k: '3', flip: false } }],
   build(v) {
     const n = Math.floor(+v.n), k = Math.floor(+v.k), flip = v.flip === true || v.flip === 'true';
     if (!(n >= 2 && n <= 8)) throw new Error('珠子 2 到 8 顆'); if (!(k >= 1 && k <= 4)) throw new Error('顏色 1 到 4 種');
@@ -2283,7 +2290,7 @@ Labs.reg({
   desc: '比兩個根，小的當根，它的右子樹和另一棵繼續合併；一路回來時，右邊的 s 比左邊大就交換（skew heap 一律交換）。只走最右路徑，O(lg n)',
   form: [{ id: 'kind', label: '種類', type: 'select', value: 'leftist', options: [['leftist', 'Leftist（看 s 決定要不要換）'], ['skew', 'Skew（一律交換）']] },
     { id: 'a', label: '第一棵（依序插入）', value: '2 5', wide: true }, { id: 'b', label: '第二棵（依序插入）', value: '4', wide: true }],
-  presets: [{ name: '例題：根 2、5 和單點 4', v: { kind: 'leftist', a: '2 5', b: '4' } }, { name: '兩棵都有好幾層', v: { kind: 'leftist', a: '3 10 8 21 14 17 23', b: '6 12 7 18 24 37 26 33' } },
+  presets: [{ name: '例題：根 2、5 和單點 4', kp: 'ds-heap#3', v: { kind: 'leftist', a: '2 5', b: '4' } }, { name: '兩棵都有好幾層', v: { kind: 'leftist', a: '3 10 8 21 14 17 23', b: '6 12 7 18 24 37 26 33' } },
     { name: '同樣兩棵，用 skew', v: { kind: 'skew', a: '3 10 8 21 14 17 23', b: '6 12 7 18 24 37 26 33' } }, { name: '插入＝和單點合併', v: { kind: 'leftist', a: '1 2 3 4 5 6', b: '7' } }],
   build(v) {
     const skew = v.kind === 'skew', A0 = LH.keys(v.a), B0 = LH.keys(v.b); if (!A0.length || !B0.length) throw new Error('兩棵都至少要 1 個數');
@@ -2366,7 +2373,7 @@ Labs.reg({
     { id: 'del', label: '依序刪除', value: '30' },
   ],
   presets: [
-    { name: '例題：刪 30，跟左兄弟借', v: { tree: '[20]([5 10],[30])', t: '2', del: '30' } },
+    { name: '例題：刪 30，跟左兄弟借', kp: 'ds-btree#2', v: { tree: '[20]([5 10],[30])', t: '2', del: '30' } },
     { name: '刪 20：用前驅取代', v: { tree: '[20]([5 10],[30])', t: '2', del: '20' } },
     { name: '刪 20：兩邊都瘦，合併後變矮', v: { tree: '[20]([10],[30])', t: '2', del: '20' } },
     { name: '三層：借鍵時孩子跟著搬', v: { tree: '[30]([10 20]([5],[15],[25]),[50]([40],[60 70]))', t: '2', del: '70 10 30' } },
@@ -2540,7 +2547,7 @@ Labs.reg({
   desc: '一台機器、讓完成時間總和最小：只要有長的排在短的前面，對調就少 tᵢ − tⱼ；換到不能換，就是由短到長',
   form: [{ id: 't', label: '工作時間（照一開始的順序）', value: '3 1 2', wide: true }],
   presets: [
-    { name: '例題：3、1、2', v: { t: '3 1 2' } },
+    { name: '例題：3、1、2', kp: 'al-greedy#1', v: { t: '3 1 2' } },
     { name: '四個工作：4、1、3、2', v: { t: '4 1 3 2' } },
     { name: '一樣長的：誰先都可以', v: { t: '2 1 2 1' } },
   ],
@@ -2631,7 +2638,7 @@ Labs.reg({
     { id: 'b', label: 'H2／要插入的數', value: '7 3 11', wide: true },
   ],
   presets: [
-    { name: '例題：6 個和 3 個合併', v: { op: 'union', a: '5 12 9 20 15 8', b: '7 3 11' } },
+    { name: '例題：6 個和 3 個合併', kp: 'ds-heap#4', v: { op: 'union', a: '5 12 9 20 15 8', b: '7 3 11' } },
     { name: '7 個再插入 1 個：連續進位', v: { op: 'ins', a: '1 2 3 4 5 6 7', b: '8' } },
     { name: '從空的開始插入 1 到 4', v: { op: 'ins', a: '', b: '1 2 3 4' } },
     { name: 'Extract-min：13 個拿掉最小的', v: { op: 'ext', a: '6 14 2 9 17 11 4 20 8 13 25 10 16', b: '' } },
@@ -2808,7 +2815,7 @@ Labs.reg({
     { id: 'q', label: '查詢', value: '8 2 14', wide: true },
   ],
   presets: [
-    { name: '例題：加入 4、7，查 8、2', v: { m: '10', h: 'x 3x', add: '4 7', del: '', q: '8 2 14' } },
+    { name: '例題：加入 4、7，查 8、2', kp: 'ds-hash#4', v: { m: '10', h: 'x 3x', add: '4 7', del: '', q: '8 2 14' } },
     { name: '放太多：偽陽性變多', v: { m: '10', h: 'x 3x', add: '4 7 5 9 13', del: '', q: '8 1 15 2 19' } },
     { name: '硬刪 4：害 12 被查成沒有', v: { m: '10', h: 'x 3x', add: '4 7 12', del: '4', q: '7 12' } },
     { name: '同樣五個數，位元多一倍', v: { m: '20', h: 'x 3x 7x+1', add: '4 7 5 9 13', del: '', q: '8 2 6 11 15' } },
@@ -3063,7 +3070,7 @@ Labs.reg({
     { id: 's', label: 'Dijkstra 起點', value: 'a', size: 4 },
   ],
   presets: [
-    { name: '例題：a→b 是 −2', v: { e: 'a>b:-2 b>c:3 a>c:2', s: 'a' } },
+    { name: '例題：a→b 是 −2', kp: 'al-sp#4', v: { e: 'a>b:-2 b>c:3 a>c:2', s: 'a' } },
     { name: 'CLRS 的 5 點圖', v: { e: '1>2:3 1>3:8 1>5:-4 2>4:1 2>5:7 3>2:4 4>1:2 4>3:-5 5>4:6', s: '1' } },
     { name: '有負環：做不下去', v: { e: 'a>b:1 b>c:-3 c>a:1 a>d:2', s: 'a' } },
   ],
@@ -3461,6 +3468,7 @@ Labs.reg({
     { name: 'WAR：div、add、sub', v: { code: 'DIV.D F0,F2,F4\nADD.D F10,F0,F8\nSUB.D F8,F8,F14', lat: '1 2 10 40', fu: '1 2 2 1' } },
     { name: 'WAW：例題的 mul、add', v: { code: 'MUL.D F0,F2,F4\nADD.D F0,F6,F8\nL.D F10,0(R1)', lat: '1 2 10 40', fu: '1 1 2 1' } },
     { name: '結構：三條乘法搶兩個乘法器', v: { code: 'MUL.D F0,F2,F4\nMUL.D F6,F8,F10\nMUL.D F12,F14,F16\nADD.D F18,F2,F4', lat: '1 2 10 40', fu: '1 1 2 1' } },
+    { name: '例題：mul f0、add f0', kp: 'co-ilp#2', v: { code: 'MUL.D F0,F2,F4\nADD.D F0,F6,F8', lat: '1 2 10 40', fu: '1 1 2 1' } },
   ],
   build(v) {
     const I = SB.parse(v.code); if (I.length < 2 || I.length > 8) throw new Error('2 到 8 條指令');
@@ -3722,7 +3730,7 @@ Labs.reg({
     { id: 'mode', label: '怎樣算獨立', type: 'select', value: 'match', options: [['forest', '沒有環（圖擬陣）'], ['match', '沒有共用端點（匹配）']] },
   ],
   presets: [
-    { name: '例題的路徑：匹配', v: { e: 'a-b:2 b-c:3 c-d:2', mode: 'match' } },
+    { name: '例題的路徑：匹配', kp: 'al-greedy#5', v: { e: 'a-b:2 b-c:3 c-d:2', mode: 'match' } },
     { name: '同一條路徑：無環', v: { e: 'a-b:2 b-c:3 c-d:2', mode: 'forest' } },
     { name: '圖上的四邊形：無環', v: { e: 'A-B:1 C-D:2 A-C:3 B-D:4', mode: 'forest' } },
     { name: '四邊形：匹配', v: { e: 'A-B:1 C-D:2 A-C:3 B-D:4', mode: 'match' } },
@@ -3826,7 +3834,7 @@ Labs.reg({
   presets: [
     { name: '直接 test_and_set', v: { alg: 'tas', k: '3', h: '4' } },
     { name: 'test-and-test-and-set', v: { alg: 'ttas', k: '3', h: '4' } },
-    { name: '例題：8 個在等、TTAS', v: { alg: 'ttas', k: '8', h: '3' } },
+    { name: '例題：8 個在等、TTAS', kp: 'co-vm-coherence#4', v: { alg: 'ttas', k: '8', h: '3' } },
   ],
   build(v) {
     const alg = v.alg === 'ttas' ? 'ttas' : 'tas', k = parseInt(v.k, 10), H = parseInt(v.h, 10);
@@ -3884,7 +3892,7 @@ Labs.reg({
   form: [{ id: 'ops', label: '操作（I x 插入、X 拿最小、D 舊 新 改小）', value: 'I 7 I 3 I 9 I 5 I 1 I 8 I 6 I 2 X', wide: true }],
   presets: [
     { name: '插入 8 個再拿最小', v: { ops: 'I 7 I 3 I 9 I 5 I 1 I 8 I 6 I 2 X' } },
-    { name: '例題：三棵度數 0、一棵 1、一棵 2', v: { ops: 'I 1 I 20 I 21 I 22 I 23 I 24 I 25 I 26 X I 30 I 31 I 0 X' } },
+    { name: '例題：三棵度數 0、一棵 1、一棵 2', kp: 'ds-heap#5', v: { ops: 'I 1 I 20 I 21 I 22 I 23 I 24 I 25 I 26 X I 30 I 31 I 0 X' } },
     { name: 'cascading cut', v: { ops: 'I 10 I 20 I 30 I 40 I 50 I 60 I 70 I 80 I 90 X D 90 5 D 70 6 D 80 7' } },
   ],
   build(v) {
@@ -3990,7 +3998,8 @@ Labs.reg({
     { name: '沒有日誌：寫完位元圖就當機', v: { mode: 'none', crash: '1' } },
     { name: '沒有日誌：寫完 inode 就當機', v: { mode: 'none', crash: '2' } },
     { name: '日誌：commit 前當機', v: { mode: 'log', crash: '1' } },
-    { name: '日誌：套用到一半當機（例題的 T2）', v: { mode: 'log', crash: '4' } },
+    { name: '例題：T2 套用到一半當機', kp: 'os-storage#5', v: { mode: 'log', crash: '4' } },
+    { name: '例題：T3 還沒 commit', kp: 'os-storage#5', v: { mode: 'log', crash: '1' } },
   ],
   build(v) {
     const log = v.mode !== 'none', crash = parseInt(v.crash, 10), K = ['B', 'I', 'D'];
@@ -4085,6 +4094,7 @@ Labs.reg({
     const nm = str ? 'a' : 't';
     F.push({ ...F[F.length - 1], done: true, tag: `${nm}${sb(N)} = ${seq[N - 1]}`,
       note: `每一次都是「小一號 + 小兩號」：${nm}ₙ = ${nm}ₙ₋₁ + ${nm}ₙ₋₂，初始值 ${nm}₁ = ${seq[0]}、${nm}₂ = ${seq[1]}。數列：${seq.join('、')}。` });
+    F.forEach(x => x.all = seq);
     return F;
   },
   render(f, st) {
@@ -4094,12 +4104,12 @@ Labs.reg({
     const g = (title, xs) => `<div class="rb-g"><div class="rb-h">${title}</div><div class="rb-l">${xs.length ? xs.map(chip).join('') : '<span class="rb-e">—</span>'}</div></div>`;
     const nm = f.str ? 'a' : 't';
     let body = '';
-    if (f.n === 0) body = '<p class="lm-cap">按播放</p>';
+    if (f.n === 0) body = '<div class="rb-g"><p class="lm-cap">按播放</p></div>';
     else if (!f.split) body = g(`n = ${f.n}：全部 ${f.A.length} 個`, f.A);
     else body = g(f.str ? `最後是 1　→ 前面是長度 ${f.n - 1} 的（${f.A.length} 個）` : `最右一張直的　→ 前面是 2 × ${f.n - 1}（${f.A.length} 種）`, f.A)
       + g(f.str ? `最後是 0　→ 一定是「10」，前面是長度 ${f.n - 2} 的（${f.B.length} 個）` : `最右兩張橫的　→ 前面是 2 × ${f.n - 2}（${f.B.length} 種）`, f.B);
     const sb = k => String(k).split('').map(d => '₀₁₂₃₄₅₆₇₈₉'[d]).join('');
-    st.innerHTML = body + `<p class="lm-cap">${f.seq.map((x, i) => `${nm}${sb(i + 1)} = <b>${x}</b>`).join('　')}</p><p class="lm-cap">藍：最後一步</p>`;
+    st.innerHTML = body + `<p class="lm-cap">${(f.all || f.seq).map((x, i) => `<span${i < f.seq.length ? '' : ' style="visibility:hidden"'}>${nm}${sb(i + 1)} = <b>${x}</b></span>`).join('　')}</p><p class="lm-cap">藍：最後一步</p>`;
   },
 });
 
@@ -4121,7 +4131,7 @@ Labs.reg({
     { id: 'e2', label: '同一拍的另一個（可以空白）', value: '', size: 8 },
   ],
   presets: [
-    { name: '例題：I3 在 EX 溢位', v: { e1: 'I3 EX', e2: '' } },
+    { name: '例題：I3 在 EX 溢位', kp: 'co-pipeline#4', v: { e1: 'I3 EX', e2: '' } },
     { name: '同一拍兩個：MEM 和 ID', v: { e1: 'I2 MEM', e2: 'I4 ID' } },
     { name: 'I5 取指令就出錯', v: { e1: 'I5 IF', e2: '' } },
   ],
@@ -4324,7 +4334,7 @@ Labs.reg({
   ],
   presets: [
     { name: '會翻盤的例子', v: { a: '1 1000', b: '10 100' } },
-    { name: '例題：參考機器和 X', v: { a: '10 100', b: '5 25' } },
+    { name: '例題：參考機器和 X', kp: 'co-perf#2', v: { a: '10 100', b: '5 25' } },
     { name: '三個程式', v: { a: '2 40 9', b: '4 10 12' } },
   ],
   build(v) {
@@ -4449,8 +4459,8 @@ Labs.reg({
   ],
   presets: [
     { name: '算完了還要排隊', v: { mode: 'rob', code: 'ld r1,0(r2)\nadd r3,r4,r5\nmul r6,r1,r3\nsub r7,r4,r5' } },
-    { name: '例題：有 ROB', v: { mode: 'rob', code: 'ld r1,0(r2) *\nadd r3,r4,r5' } },
-    { name: '例題：沒有 ROB', v: { mode: 'none', code: 'ld r1,0(r2) *\nadd r3,r4,r5' } },
+    { name: '例題：沒有 ROB', kp: 'co-ilp#4', v: { mode: 'none', code: 'ld r1,0(r2) *\nadd r3,r4,r5' } },
+    { name: '例題：有 ROB', kp: 'co-ilp#4', v: { mode: 'rob', code: 'ld r1,0(r2) *\nadd r3,r4,r5' } },
     { name: '剛剛的寫：分支猜錯', v: { mode: 'rob', code: 'ld r1,0(r2)\nbeq r1,r0 !\nadd r5,r6,r7\nmul r8,r5,r5' } },
   ],
   build(v) {
@@ -4539,12 +4549,12 @@ Labs.reg({
     };
     const head = ['指令', '發出', f.rob ? '算完' : '算完＝寫回'].concat(f.rob ? ['提交'] : []);
     const inRob = f.rob ? f.I.map((x, i) => i).filter(i => f.S[i].is != null && f.S[i].cm == null && f.S[i].fl == null) : [];
-    const chip = i => { const s = f.S[i], x = f.I[i]; const k = s.wr != null ? (x.flt || x.mis ? 'bad' : 'zz') : ''; return `<span class="mn-t ${k}">${nm(i)}</span>`; };
+    const chip = i => { const s = f.S[i], x = f.I[i]; const k = s.wr != null ? (x.flt || x.mis ? 'bad' : 'zz') : ''; return `<span class="mn-t ${k}" data-k="r${i}">${nm(i)}</span>`; };
     const regs = Object.keys(f.reg).sort((a, b) => +a.slice(1) - +b.slice(1));
     const dirty = new Set((f.stop && f.stop.dirty) || []);
     st.innerHTML = `<div class="sb-tbl">${htmlTable(rows, { head, cls })}</div>`
       + (f.rob ? `<div class="rb-line"><span class="mn-h">ROB　頭 →</span> ${inRob.length ? inRob.map(chip).join('') : '<span class="mn-e">空</span>'}</div>` : '')
-      + `<div class="rb-line"><span class="mn-h">暫存器檔</span> ${regs.length ? regs.map(r => `<span class="mn-t ${dirty.has(r) ? 'bad' : 'ok'}">${r} ← ${nm(f.reg[r])}</span>`).join('') : '<span class="mn-e">還沒有人寫</span>'}</div>`
+      + `<div class="rb-line"><span class="mn-h">暫存器檔</span> ${regs.length ? regs.map(r => `<span class="mn-t ${dirty.has(r) ? 'bad' : 'ok'}" data-k="g${r}">${r} ← ${nm(f.reg[r])}</span>`).join('') : '<span class="mn-e">還沒有人寫</span>'}</div>`
       + `<p class="lm-cap">${f.rob ? '藍：這週期　橘：算完在等　綠：已寫進暫存器檔　紅：例外／猜錯　劃線：丟掉' : '藍：這週期　綠：已寫進暫存器檔　紅：例外／猜錯，和不該被改的暫存器'}</p>`;
   },
 });
@@ -4659,8 +4669,8 @@ Labs.reg({
     const irows = ids.map(i => { const x = f.ino[i]; return [i, x.t === 'l' ? '軟連結' : '檔案', x.freed ? '回收' : x.t === 'l' ? `路徑 ${x.c}` : x.c, x.n, x.o]; });
     const icls = (r) => (f.ino[ids[r]].freed ? 'rb-x' : f.hl.i.has(ids[r]) ? 'cur' : '');
     const fd = Object.keys(f.fds);
-    st.innerHTML = `<div class="lk-cols"><div><div class="mn-h">目錄</div><div class="sb-tbl">${drows.length ? htmlTable(drows, { head: ['名字', 'inode'], cls: dcls }) : '<span class="mn-e">空</span>'}</div></div>`
-      + `<div><div class="mn-h">inode</div><div class="sb-tbl">${htmlTable(irows, { head: ['#', '種類', '內容', '連結數', '開啟數'], cls: icls })}</div></div></div>`
+    st.innerHTML = `<div class="lk-cols"><div><div class="mn-h">目錄</div><div class="sb-tbl">${drows.length ? htmlTable(drows, { head: ['名字', 'inode'], cls: dcls, rowk: r => 'd' + f.dir[r][0] }) : '<span class="mn-e">空</span>'}</div></div>`
+      + `<div><div class="mn-h">inode</div><div class="sb-tbl">${htmlTable(irows, { head: ['#', '種類', '內容', '連結數', '開啟數'], cls: icls, rowk: r => 'i' + ids[r] })}</div></div></div>`
       + (fd.length ? `<div class="rb-line"><span class="mn-h">fd</span> ${fd.map(k => `<span class="mn-t">${k} → ${f.fds[k]}</span>`).join('')}</div>` : '')
       + (f.out ? `<div class="rb-line"><span class="mn-t ${f.out.ok ? 'ok' : 'bad'}">${f.out.t}</span></div>` : '')
       + `<p class="lm-cap">藍：這一步改到的　綠：讀到了　紅：懸空／找不到　劃線：已回收</p>`;
@@ -4768,7 +4778,7 @@ Labs.reg({
   presets: [
     { name: '剛剛的寫：ℤ₇* 裡的 2', v: { mode: 'mul', n: 7, a: 2 } },
     { name: '圖上的 (ℤ₆, +) 裡的 2', v: { mode: 'add', n: 6, a: 2 } },
-    { name: '例題：mod 10 乘法群裡的 3', v: { mode: 'mul', n: 10, a: 3 } },
+    { name: '例題：mod 10 乘法群裡的 3', kp: 'dm-nt-algebra#4', v: { mode: 'mul', n: 10, a: 3 } },
     { name: 'mod 8 乘法群：沒有生成元', v: { mode: 'mul', n: 8, a: 3 } },
   ],
   build(v) {
@@ -4848,7 +4858,7 @@ Labs.reg({
     { name: '讀一個檔', v: { ops: 'add read add' } },
     { name: '特權指令：關中斷', v: { ops: 'add cli' } },
     { name: '無窮迴圈靠計時器', v: { ops: 'loop 計時器 loop' } },
-    { name: '例題：四件事', v: { ops: 'add 網路卡 fork 計時器 badmem' } },
+    { name: '例題：四件事', kp: 'os-process#4', v: { ops: 'add 網路卡 fork 計時器 badmem' } },
   ],
   build(v) {
     const tok = String(v.ops).trim().split(/[\s,，_]+/).filter(Boolean), ok = ['add', 'loop', ...Object.keys(KMD.SYS), ...Object.keys(KMD.BAD), ...Object.keys(KMD.DEV), '計時器'];
@@ -4918,6 +4928,7 @@ Labs.reg({
     { name: '剛剛的填空：1 + 2x + 3x² + 4x³', v: { mode: 'eval', a: '1 2 3 4' } },
     { name: '(1 + x)(1 + x)', v: { mode: 'mul', a: '1 1', b: '1 1' } },
     { name: '(1 + x)(2 − x)', v: { mode: 'mul', a: '1 1', b: '2 -1' } },
+    { name: '例題：(1+x)(1+x)', kp: 'al-dc#5', v: { mode: 'mul', a: '1 1', b: '1 1' } },
   ],
   build(v) {
     const P = s => String(s).trim().split(/[\s,，]+/).filter(Boolean).map(t => Number(t.replace('−', '-')));
@@ -4964,8 +4975,8 @@ Labs.reg({
       s += `<g class="lm-cell ${on ? 'on' : ''}"><circle cx="${x}" cy="${y}" r="10"/></g>` + LM.text(lx, ly + 5, f.pts[k], 'mc-it');
     }
     let html = LM.W(360, 188, s, 'mclock');
-    const S = FFT4.s;
-    if (f.split) html += `<div class="sb-tbl">${htmlTable([['偶', f.split[0].join(', '), ...(f.sub ? f.sub.map(r => S(r[0])) : [])], ['奇', (f.split[1].length ? f.split[1] : [0]).join(', '), ...(f.sub ? f.sub.map(r => S(r[1])) : [])]], { head: ['', '係數', ...(f.sub ? f.sub.map((_, k) => `在 ${FFT4.pt((2 * k * 4) / n)}`) : [])] })}</div>`;
+    const S = FFT4.s, SB = f.sub || Array(n / 2).fill(null);
+    if (f.split) html += `<div class="sb-tbl">${htmlTable([['偶', f.split[0].join(', '), ...SB.map(r => r ? S(r[0]) : '')], ['奇', (f.split[1].length ? f.split[1] : [0]).join(', '), ...SB.map(r => r ? S(r[1]) : '')]], { head: ['', '係數', ...SB.map((_, k) => `<span${f.sub ? '' : ' style="visibility:hidden"'}>在 ${FFT4.pt((2 * k * 4) / n)}</span>`)] })}</div>`;
     if (f.bf) html += `<div class="sb-tbl sb-fu">${htmlTable(f.pts.map((p, k) => [p, f.y || f.bf.some(r => r.k === k % (n / 2)) ? S(k < n / 2 ? f.bf.find(r => r.k === k).lo : f.bf.find(r => r.k === k - n / 2).hi) : '']), { head: ['x', 'A(x)'], cls: (i, j) => (j && f.hi && f.hi.includes(i) ? 'cur' : j && f.y ? 'ok' : '') })}</div>`;
     if (f.tbl) html += `<div class="sb-tbl">${htmlTable(f.pts.map((p, k) => [p, S(f.tbl.ya[k]), S(f.tbl.yb[k]), f.tbl.yc ? S(f.tbl.yc[k]) : '']), { head: ['x', 'A(x)', 'B(x)', 'C = A·B'], cls: (i, j) => (j === 3 && f.tbl.yc ? (f.C ? 'ok' : 'cur') : '') })}</div>`;
     if (f.C) html += `<div class="rb-line"><span class="mn-h">C 的係數</span> ${f.C.map((c, j) => `<span class="mn-t ok">${j ? `x${j > 1 ? '²³'[j - 2] : ''}` : '常數'}：${c < 0 ? '−' + -c : c}</span>`).join('')}</div>`;
@@ -5009,7 +5020,7 @@ Labs.reg({
     { id: 'a', label: '初始值', type: 'number', value: 1, size: 4 },
   ],
   presets: [
-    { name: '例題：aₙ = 3aₙ₋₁ + 2ⁿ', v: { c: 3, k: 1, s: 2, n0: '0', a: 1 } },
+    { name: '例題：aₙ = 3aₙ₋₁ + 2ⁿ', kp: 'dm-recur-gf#3', v: { c: 3, k: 1, s: 2, n0: '0', a: 1 } },
     { name: '剛剛的寫：河內塔', v: { c: 2, k: 1, s: 1, n0: '1', a: 1 } },
     { name: 'aₙ = aₙ₋₁ + 3：1 是特徵根', v: { c: 1, k: 3, s: 1, n0: '0', a: 0 } },
     { name: 'aₙ = 2aₙ₋₁ + 2ⁿ：2 是特徵根', v: { c: 2, k: 1, s: 2, n0: '0', a: 1 } },
@@ -5080,7 +5091,7 @@ Labs.reg({
     { id: 'k', label: '降次到 Aᵏ 的 k（2 到 8）', type: 'number', value: 3, size: 3 },
   ],
   presets: [
-    { name: '例題：[1 1; 0 2] 的 A³', v: { a: '1 1\n0 2', k: 3 } },
+    { name: '例題：[1 1; 0 2] 的 A³', kp: 'la-eigen#4', v: { a: '1 1\n0 2', k: 3 } },
     { name: '剛剛的寫：[2 1; 1 1]', v: { a: '2 1\n1 1', k: 4 } },
     { name: 'A = [1 2; 3 4]', v: { a: '1 2\n3 4', k: 3 } },
   ],
@@ -5146,7 +5157,7 @@ Labs.reg({
     { name: '剛剛的寫：(x − 2)⁴、最小 (x − 2)²', v: { lam: 2, a: 4, g: '?', m: '2' } },
     { name: '剛剛的填空：代數 5、幾何 2', v: { lam: 3, a: 5, g: '2', m: '?' } },
     { name: '剛剛的選擇：最小 (x − 5)³', v: { lam: 5, a: 3, g: '?', m: '3' } },
-    { name: '例題：λ = 1', v: { lam: 1, a: 3, g: '?', m: '2' } },
+    { name: '例題：λ = 1', kp: 'la-eigen#5', v: { lam: 1, a: 3, g: '?', m: '2' } },
   ],
   build(v) {
     const lam = Math.round(+v.lam), a = Math.floor(+v.a), rd = x => (String(x).trim() === '?' || String(x).trim() === '' ? null : Math.floor(+x));
@@ -5305,7 +5316,7 @@ Labs.reg({
     const who = [['生產者', f.waitP ? `等（手上有 ${f.waitP}）` : '在跑', f.waitP], ['消費者', f.waitC ? '等' : '在跑', f.waitC]];
     st.innerHTML = `<div class="mn-h">${f.mode === 'shm' ? '緩衝區：共享記憶體（兩個行程直接讀寫）' : '緩衝區：核心裡的信箱'}</div>`
       + `<div class="sb-tbl">${htmlTable([['內容', ...row], ['指標', ...mark]], { head: ['格', ...f.buf.map((_, i) => i)], cls })}</div>`
-      + `<div class="rb-line">${who.map(([a, b, w]) => `<span class="mn-t ${w ? 'zz' : ''}">${a}：${b}</span>`).join('')}<span class="mn-t">系統呼叫 ${f.sys}</span>${f.hl.took ? `<span class="mn-t ok">拿到 ${f.hl.took}</span>` : ''}${f.hl.none ? '<span class="mn-t">沒有訊息</span>' : ''}</div>`
+      + `<div class="rb-line">${who.map(([a, b, w]) => `<span class="mn-t ${w ? 'zz' : ''}" data-k="${a}">${a}：${b}</span>`).join('')}<span class="mn-t" data-k="sys">系統呼叫 ${f.sys}</span>${f.hl.took ? `<span class="mn-t ok">拿到 ${f.hl.took}</span>` : ''}${f.hl.none ? '<span class="mn-t">沒有訊息</span>' : ''}</div>`
       + `<p class="lm-cap">${[f.hl.cell != null || f.hl.cell2 != null ? '藍：這一步動到的格子' : '', f.hl.full || f.waitP || f.waitC ? '橘：滿了／在等' : '', f.hl.took ? '綠：消費者拿到的' : '', '點：空格'].filter(Boolean).join('　')}</p>`;
   },
 });
@@ -5579,6 +5590,7 @@ Labs.reg({
     { name: '時脈拉高 1.5 倍、電壓也跟著拉', v: { mode: 'pw', C: 1, V: 1.5, f: 1.5, n: '1', A: '200' } },
     { name: '兩顆核心、時脈不變', v: { mode: 'pw', C: 1, V: 1, f: 1, n: '2', A: '200' } },
     { name: '剛剛的選擇：晶粒面積變兩倍', v: { mode: 'cost', C: 1, V: 1, f: 1, n: '1', A: '200' } },
+    { name: '例題：C、V 都乘 0.85', kp: 'co-perf#4', v: { mode: 'pw', C: 0.85, V: 0.85, f: 1, n: '1' } },
   ],
   build(v) {
     const F = [];
@@ -5699,7 +5711,7 @@ Labs.reg({
     { name: '剛剛的寫：add 指令', v: { asm: 'add $t0, $t1, $t2', pc: '100' } },
     { name: '剛剛的寫：lw 指令', v: { asm: 'lw $t0, 8($t1)', pc: '100' } },
     { name: 'beq 在 100、立即值 3', v: { asm: 'beq $t0, $t1, 3', pc: '100' } },
-    { name: '例題：j 在 0x00400018', v: { asm: 'j 0x00400020', pc: '0x00400018' } },
+    { name: '例題：j 在 0x00400018', kp: 'co-datapath#1', v: { asm: 'j 0x00400020', pc: '0x00400018' } },
     { name: 'RISC-V：sw 拆立即值', v: { asm: 'sw x5, 40(x6)', pc: '100' } },
     { name: 'RISC-V：beq 在 100 跳到 116', v: { asm: 'beq x5, x6, 16', pc: '100' } },
   ],
@@ -5768,7 +5780,7 @@ Labs.reg({
   form: [{ id: 'c', label: '要證的式子', type: 'select', options: Object.entries(IND.C).map(([k, x]) => [k, x.name]), value: 'sum' }],
   presets: [
     { name: '剛剛的排序：1 + 2 + … + n', v: { c: 'sum' } },
-    { name: '例題：2ⁿ ≥ n + 1', v: { c: 'pow' } },
+    { name: '例題：2ⁿ ≥ n + 1', kp: 'dm-logic#3', v: { c: 'pow' } },
     { name: '所有的馬同顏色', v: { c: 'horse' } },
     { name: '只有步驟、沒有基底：n > n + 1', v: { c: 'nob' } },
   ],
@@ -5841,7 +5853,7 @@ Labs.reg({
   presets: [
     { name: '剛剛的寫：e₁ + e₂ + e₃ = 5', v: { mode: 'eq', spec: '0- 0- 0-', n: 5 } },
     { name: '剛剛的選擇：1 元、2 元硬幣湊 6 元', v: { mode: 'coin', spec: '1 2', n: 6 } },
-    { name: '例題：有上下限，湊 17', v: { mode: 'eq', spec: '2-5 3-6 4-7', n: 17 } },
+    { name: '例題：有上下限，湊 17', kp: 'dm-recur-gf#5', v: { mode: 'eq', spec: '2-5 3-6 4-7', n: 17 } },
   ],
   build(v) {
     const coin = v.mode === 'coin', n = Math.floor(+v.n), toks = String(v.spec).trim().split(/[\s,，]+/).filter(Boolean);
@@ -5915,7 +5927,7 @@ Labs.reg({
   presets: [
     { name: '剛剛的寫：a 偶數次，n = 2', v: { k: '3', ca: 'even', cb: 'any', cc: 'any', n: 2 } },
     { name: '剛剛的填空：a、b 長度 3', v: { k: '2', ca: 'any', cb: 'any', cc: 'any', n: 3 } },
-    { name: '例題：每個字母至少一次', v: { k: '3', ca: 'one', cb: 'one', cc: 'one', n: 4 } },
+    { name: '例題：每個字母至少一次', kp: 'dm-recur-gf#6', v: { k: '3', ca: 'one', cb: 'one', cc: 'one', n: 4 } },
     { name: 'a 奇數次、b 偶數次', v: { k: '2', ca: 'odd', cb: 'even', cc: 'any', n: 3 } },
   ],
   build(v) {
@@ -5998,7 +6010,7 @@ Labs.reg({
     const S = f.R.slice(0, f.upto);
     if (S.length) {
       const rows = S.slice(-6).map(x => [x.i, x.after.slice().reverse().join(''), x.c, x.ph1, x.hat, x.tot, 2 * x.i]);
-      h += `<div class="sb-tbl sb-fu">${htmlTable(rows, { head: ['第幾次', '計數器', '實際', 'Φ', '攤銷', '實際累計', '2n'], cls: (i, j) => (f.done && j === 5 && i === rows.length - 1 ? 'ok' : !f.done && i === rows.length - 1 ? 'cur' : '') })}</div>`;
+      h += `<div class="sb-tbl sb-fu">${htmlTable(rows, { head: ['第幾次', '計數器', '實際', 'Φ', '攤銷', '實際累計', '2n'], rowk: i => 'n' + S.slice(-6)[i].i, cls: (i, j) => (f.done && j === 5 && i === rows.length - 1 ? 'ok' : !f.done && i === rows.length - 1 ? 'cur' : '') })}</div>`;
     }
     if (f.done) h += `<div class="sb-tbl sb-fu">${htmlTable([['翻了幾次', ...[...Array(k).keys()].map(j => f.R[f.n - 1].flips[j])]], { head: ['位', ...[...Array(k).keys()].map(j => `第 ${j} 位`)] })}</div>`;
     st.innerHTML = h + `<p class="lm-cap">${[f.upto && !f.done ? '藍：這次翻轉的位' : '', '金點：存在這個 1 身上的金幣', f.done ? '綠：實際總成本' : ''].filter(Boolean).join('　')}${S.length > 6 ? '<br>表只列最近 6 次' : ''}</p>`;
@@ -6040,6 +6052,7 @@ Labs.reg({
     { name: 'RAID 1 壞一顆', v: { mode: 'fail', lv: '1', n: 4, f: 2 } },
     { name: '剛剛的選擇：RAID 4 小寫入', v: { mode: 'write', lv: '4', n: 4, w: '2 6 7 11' } },
     { name: 'RAID 5 小寫入', v: { mode: 'write', lv: '5', n: 4, w: '2 6 7 11' } },
+    { name: '例題：RAID 5 改一個資料塊', kp: 'os-storage#2', v: { mode: 'write', lv: '5', n: 4, w: '1' } },
   ],
   build(v) {
     const lv = +v.lv, n = Math.floor(+v.n), mode = v.mode === 'write' ? 'write' : 'fail', F = [];
@@ -6141,7 +6154,7 @@ Labs.reg({
     { name: '剛剛的寫：最底 4 MB＋最頂 4 MB', v: { mode: 'size', B: 32, P: 4, E: 4, used: '0-4 4092-4096' } },
     { name: '整個位址空間都用滿', v: { mode: 'size', B: 32, P: 4, E: 4, used: '0-4096' } },
     { name: '查位址 0x00403ABC', v: { mode: 'walk', B: 32, P: 4, E: 4, addr: '0x00403ABC' } },
-    { name: '例題：64 位元、8 KB 頁、PTE 8 位元組', v: { mode: 'lv', B: 64, P: 8, E: 8 } },
+    { name: '例題：64 位元、8 KB 頁、PTE 8 位元組', kp: 'os-memory#4', v: { mode: 'lv', B: 64, P: 8, E: 8 } },
   ],
   build(v) {
     const B = Math.floor(+v.B), P = +v.P, E = Math.floor(+v.E), F = [];
@@ -6252,6 +6265,7 @@ Labs.reg({
     { name: '剛剛的寫：5 條邊', v: { E: 's>a:3 s>b:2 a>b:1 a>t:2 b>t:3', mode: 'bfs' } },
     { name: '先走中間那條，再靠反向邊退回', v: { E: 's>a:1 s>b:1 a>b:1 a>t:1 b>t:1', mode: 'own', P: 's-a-b-t s-b-a-t' } },
     { name: '只走中間那條就停：還不是最大', v: { E: 's>a:1 s>b:1 a>b:1 a>t:1 b>t:1', mode: 'own', P: 's-a-b-t' } },
+    { name: '例題：s→a:3 等 5 條邊', kp: 'al-mst-flow#2', v: { E: 's>a:3 s>b:2 a>b:1 a>t:2 b>t:3', mode: 'bfs' } },
   ],
   build(v) {
     const { G, cap, s, t } = MXF.parse(v.E), f = cap.map(() => 0), F = [], N = u => G.V[u];
@@ -6411,6 +6425,7 @@ Labs.reg({
     { name: '剛剛的填空：(0,6) (1,0) (2,0)', v: { pts: '(0,6) (1,0) (2,0)', own: '' } },
     { name: '自己猜 y = 6 − 3t 來比', v: { pts: '(0,6) (1,0) (2,0)', own: '6 -3' } },
     { name: '四個點', v: { pts: '(0,0) (1,1) (2,1) (3,3)', own: '' } },
+    { name: '例題：三點 y=6,0,0', kp: 'la-ortho#3', v: { pts: '(0,6) (1,0) (2,0)', own: '' } },
   ],
   build(v) {
     const P = [...String(v.pts).matchAll(/\(\s*(-?[\d.]+)\s*[,，]\s*(-?[\d.]+)\s*\)/g)].map(m => [LSQ.rd(m[1]), LSQ.rd(m[2])]);
@@ -6623,7 +6638,7 @@ Labs.reg({
     { name: '剛剛的寫：irreversible', v: { w: 'ir-=不 + re-=回 + vers=轉 + -ible=可以被…的（形容詞）', g: '不能逆轉的（形容詞）' } },
     { name: '上圖：unpredictable', v: { w: 'un-=不 + predict=預測 + -able=可以被…的（形容詞）', g: '無法預測的（形容詞）' } },
     { name: '剛剛的選擇：subtitle', v: { w: 'sub-=下面 + title=標題', g: '副標題、字幕' } },
-    { name: '例題：decentralize', v: { w: 'de-=去掉 + central=中心的 + -ize=使…（動詞）', g: '去中心化、分權（動詞）' } }],
+    { name: '例題：decentralize', kp: 'en-reading#1', v: { w: 'de-=去掉 + central=中心的 + -ize=使…（動詞）', g: '去中心化、分權（動詞）' } }],
   build(v) {
     const P = WRT.parse(v.w), word = P.map(p => p.t).join(''), F = [];
     F.push({ P, on: -1, note: `生字：${word}。整個字不認識沒關係，先拆成 ${P.length} 塊。` });
@@ -6671,7 +6686,7 @@ Labs.reg({
     { name: 'The students who passed the exam…', v: { s: 'S The students | M(students) who passed the exam | V were invited | M(invited) to the ceremony.', zh: '通過考試的學生受邀參加典禮。' } },
     { name: 'Using the survey results…', v: { s: 'M(changed) Using the survey results, | S the researchers | V changed | O the design.', zh: '研究人員利用調查結果，改了設計。' } },
     { name: '剛剛的選擇：The idea…', v: { s: 'S The idea, | M(插入) although simple, | V works | M(works) surprisingly well.', zh: '這個想法雖然簡單，效果卻出奇地好。' } },
-    { name: '例題：Many people who live…', v: { s: 'S Many people | M(people) who live in large cities, | M(cities) where housing is expensive, | V choose | O to rent rather than buy.', zh: '許多住在房價昂貴的大城市的人，選擇租屋而不買房。' } }],
+    { name: '例題：Many people who live…', kp: 'en-reading#3', v: { s: 'S Many people | M(people) who live in large cities, | M(cities) where housing is expensive, | V choose | O to rent rather than buy.', zh: '許多住在房價昂貴的大城市的人，選擇租屋而不買房。' } }],
   build(v) {
     const G = SPA.parse(v.s), F = [], idx = r => G.map((x, i) => x.r === r ? i : -1).filter(i => i >= 0);
     const T = i => G[i].t.replace(/[,.]$/, ''), order = [...idx('V'), ...idx('S'), ...idx('O'), ...idx('M')];
@@ -6722,7 +6737,7 @@ Labs.reg({
   presets: [{ name: '剛剛的細節題：eight hours', v: { p: EVD.P1, q: '根據文章，下面哪一個是正確的細節？', k: 'eight hours', o: '對 | 睡八小時的學生記得比較多 | 原文 slept eight hours remembered more 的換句話說\n錯 | 熬夜的學生記得比較多 | 跟原文相反：記得多的是睡飽的\n錯 | 所有學生都睡八小時 | 範圍變大：原文只說睡八小時的那一群' } },
     { name: '剛剛的推論題：作者建議', v: { p: EVD.P1, q: '作者最可能建議學生怎麼做？', k: 'slept, stayed up', o: '對 | 考前維持正常睡眠 | 有證據：睡飽的記得比熬夜的多\n錯 | 永遠不要在晚上讀書 | 太絕對：文章只說熬夜不如睡覺\n錯 | 考前一天不要讀書 | 文章沒說' } },
     { name: '剛剛的主旨題：轉折之後', v: { p: EVD.P1, q: '這段短文的主旨是？', k: 'However, opposite', o: '對 | 睡眠幫助記憶，熬夜讀書不一定比較好 | 轉折 However 之後是作者的觀點，後面兩句是證據\n錯 | 學生應該整晚讀書 | 跟作者相反：這是 However 前面被反駁的看法\n錯 | 大腦在白天記得比較多 | 文章沒說' } },
-    { name: '例題：電動車', v: { p: 'Electric cars produce no exhaust. Unfortunately, the electricity they use often comes from burning coal, so their overall benefit is smaller than many people think.', q: '主旨句是哪一句？作者的態度？', k: 'Unfortunately, smaller than many people think', o: '對 | 主旨在第二句，態度保留 | 轉折 Unfortunately 之後才是重點；第一句還承認沒有廢氣\n錯 | 主旨在第一句，作者大力支持電動車 | 第一句只是先讓一步，後面轉折\n錯 | 作者認為電動車完全沒用 | 太絕對：作者承認它沒有廢氣' } }],
+    { name: '例題：電動車', kp: 'en-reading#4', v: { p: 'Electric cars produce no exhaust. Unfortunately, the electricity they use often comes from burning coal, so their overall benefit is smaller than many people think.', q: '主旨句是哪一句？作者的態度？', k: 'Unfortunately, smaller than many people think', o: '對 | 主旨在第二句，態度保留 | 轉折 Unfortunately 之後才是重點；第一句還承認沒有廢氣\n錯 | 主旨在第一句，作者大力支持電動車 | 第一句只是先讓一步，後面轉折\n錯 | 作者認為電動車完全沒用 | 太絕對：作者承認它沒有廢氣' } }],
   build(v) {
     const S = EVD.sents(v.p), ks = String(v.k).split(/[,，]/).map(x => x.trim()).filter(Boolean);
     const O = String(v.o).split('\n').map(x => x.trim()).filter(Boolean).map(l => { const [a, t, r] = l.split('|').map(x => (x || '').trim()); if (!t) throw new Error(`看不懂「${l}」：寫成 對或錯 | 選項 | 理由`); return { ok: /^(對|o|✓|y)/i.test(a), t, r: r || '' }; });
@@ -6771,7 +6786,7 @@ Labs.reg({
     { name: 'The number of students…', v: { t: 'The number of students (1) increasing every year.', b: '1 | 主詞動詞一致：主詞是單數還是複數 | is | are／be | The number | 主詞是 the number（數量），單數；students 只是修飾' } },
     { name: 'This bridge … 1937', v: { t: 'This bridge (1) in 1937.', b: '1 | 主動被動、時態 | was built | built／has building | This bridge, 1937 | 橋是被蓋的：be＋過去分詞；1937 年是過去' } },
     { name: '連接詞與 whose', v: { t: '(1) the method is old, it still works very well. She is the writer (2) book won the prize.', b: '1 | 連接詞：前後順著還是轉折 | Although | Because／Therefore | old, still works very well | 舊卻還是好用，是轉折（still 是提示）\n2 | 關係詞：後面接什麼 | whose | who／which | book | 後面緊接名詞 book：whose＋名詞＝「…的」' } },
-    { name: '例題：線上課程', v: { t: 'Online courses have become popular (1) they are flexible. (2), many students find it hard to stay motivated, (3) is why some courses offer weekly meetings.', b: '1 | 連接詞：前後是什麼關係 | because | although | popular, flexible | 受歡迎是因為彈性，順著說\n2 | 轉折詞：前後是什麼關係（However、Therefore 是副詞，前面要句號） | However | Therefore | popular, hard to stay motivated | 前面說好處、後面說困難，轉折\n3 | 關係詞：代替什麼 | which | what | find it hard to stay motivated | 前面有逗號，代替前面整句（很難保持動力）' } }],
+    { name: '例題：線上課程', kp: 'en-reading#5', v: { t: 'Online courses have become popular (1) they are flexible. (2), many students find it hard to stay motivated, (3) is why some courses offer weekly meetings.', b: '1 | 連接詞：前後是什麼關係 | because | although | popular, flexible | 受歡迎是因為彈性，順著說\n2 | 轉折詞：前後是什麼關係（However、Therefore 是副詞，前面要句號） | However | Therefore | popular, hard to stay motivated | 前面說好處、後面說困難，轉折\n3 | 關係詞：代替什麼 | which | what | find it hard to stay motivated | 前面有逗號，代替前面整句（很難保持動力）' } }],
   build(v) {
     const B = CLZ.parse(v.t, v.b), F = [], full = () => B.reduce((s, x) => s.replace(`(${x.n})`, x.ans), v.t);
     F.push({ t: v.t, B, cur: -1, ph: 0, note: '先把整句讀完抓大意，不要一看到空格就填。' });
@@ -6862,7 +6877,7 @@ Labs.reg({
     { name: '剛剛的選擇：consist of', v: { t: 'The committee consists [of] seven members.' } },
     { name: 'consist in（在於）', v: { t: 'Happiness consists [in] being content with what you have.' } },
     { name: '名詞也有搭配：approach to', v: { t: 'We need a new approach [to] the problem.' } },
-    { name: '例題：consistent with', v: { t: 'These findings suggest that the approach is consistent [with] previous studies.' } }],
+    { name: '例題：consistent with', kp: 'en-reading#2', v: { t: 'These findings suggest that the approach is consistent [with] previous studies.' } }],
   build(v) {
     const P = COL.parse(v.t), o = P.O[P.k], multi = P.O.length > 1, F = [], S = (ph, note) => F.push({ P, ph, note });
     S(0, '先找決定空格的字：介系詞看的是空格前緊鄰的那個字。');

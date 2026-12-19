@@ -58,7 +58,7 @@ flow: un-（不） -> predict（預測） -> -able（可以被） -> unpredictab
 !! sub- 是「下面」。
 >> sub（下）＋title（標題）＝副標題、字幕。
 
-@玩 wroot | 預設是前面那題寫題：interconnection 一塊一塊亮出來，最後把意思接起來。再選「剛剛的寫：irreversible」：ir- 是 in- 在 r 前面的寫法。再選「剛剛的選擇：subtitle」。做完下面的例題，再選「例題：decentralize」對答案。
+@玩 wroot | 預設是前面那題寫題：interconnection 一塊一塊亮出來，最後把意思接起來。再選「剛剛的寫：irreversible」：ir- 是 in- 在 r 前面的寫法。再選「剛剛的選擇：subtitle」。
 
 @例題 句子：「The new policy will decentralize decision-making and allow multinational teams to work independently.」猜出 decentralize、multinational、independently 的意思。
 @寫 拆 decentralize | de-（去掉）＋central（中心的）＋-ize（動詞）→ 去中心化、分權
@@ -104,7 +104,7 @@ cap: 介系詞跟著字一起背，克漏字常考
 !! result in＝導致；result from＝起因於。
 >> 抽菸會「導致」重病：result in。
 
-@玩 colloc | 預設是剛剛的填空：先找空格前決定介系詞的字（藍），再看前後兩塊誰是原因、誰是結果。再選「倒過來：result from」，主詞換成結果，介系詞跟著換；再選「剛剛的選擇：consist of」和「consist in（在於）」比一比。做完下面的例題，再選「例題：consistent with」對答案。
+@玩 colloc | 預設是剛剛的填空：先找空格前決定介系詞的字（藍），再看前後兩塊誰是原因、誰是結果。再選「倒過來：result from」，主詞換成結果，介系詞跟著換；再選「剛剛的選擇：consist of」和「consist in（在於）」比一比。
 
 ?? 寫 | 在手寫板用 assume 和 significant 各造一個英文句子（主題自選）。
 == 例：We assume that the data are correct.
@@ -172,7 +172,7 @@ flow: 找主要動詞 -> 找主詞 -> 框起修飾的部分 -> 照中文語序�
 !! 拿掉它，句子還完整嗎？
 >> The idea works surprisingly well——拿掉插入語句子還是完整的。
 
-@玩 sparse | 預設是前面那題寫題：先找主要動詞 has been adopted，再找主詞，然後把 that、which 子句和 by 片語一段一段框起來，剩下的骨架就是 The plan has been adopted。再選「Using the survey results…」看修飾放在句首，「剛剛的選擇：The idea…」看插入語。做完下面的例題，再選「例題：Many people who live…」對答案。
+@玩 sparse | 預設是前面那題寫題：先找主要動詞 has been adopted，再找主詞，然後把 that、which 子句和 by 片語一段一段框起來，剩下的骨架就是 The plan has been adopted。再選「Using the survey results…」看修飾放在句首，「剛剛的選擇：The idea…」看插入語。
 
 @例題 拆解並翻譯：「Many people who live in large cities, where housing is expensive, choose to rent rather than buy.」
 @寫 找主詞和主要動詞 | 主詞 Many people；主要動詞 choose（to rent rather than buy）
@@ -226,7 +226,7 @@ flow: 先看題目 -> 讀第一段與每段首句 -> 用關鍵字回文章定位
 !! 推論要有證據，而且不能說得比文章更極端。
 >> 文章只說熬夜不如睡覺；「永遠不要」「一天都不讀」都太絕對。
 
-@玩 evid | 預設是剛剛的細節題：先看題目抓關鍵字 eight hours，回文章找到第 4 句，再一個一個選項對證據。再選「剛剛的推論題：作者建議」看太絕對的選項怎麼刪，「剛剛的主旨題：轉折之後」看 However。做完下面的例題，再選「例題：電動車」對答案。
+@玩 evid | 預設是剛剛的細節題：先看題目抓關鍵字 eight hours，回文章找到第 4 句，再一個一個選項對證據。再選「剛剛的推論題：作者建議」看太絕對的選項怎麼刪，「剛剛的主旨題：轉折之後」看 However。
 
 ?? 寫 | 在手寫板寫出：stores it more firmly 的 firmly 是什麼意思？你用哪些線索猜的？
 == 意思：牢固地、穩固地
@@ -292,7 +292,7 @@ flow: 讀完整段 -> 判斷詞性 -> 看時態與主被動 -> 看連接詞與�
 !! 哪些動詞後面接 V-ing、哪些接 to V，要一個一個背。
 >> 接 V-ing：avoid、enjoy、finish、consider；接 to V：decide、hope、plan、want。
 
-@玩 cloze | 預設是剛剛的寫題：每一格先問缺什麼，找到決定它的線索字（藍），再刪掉不合的選項。再選「The number of students…」「This bridge … 1937」「連接詞與 whose」，把前面四題的判斷一題一題重看。做完下面的例題，再選「例題：線上課程」對答案。
+@玩 cloze | 預設是剛剛的寫題：每一格先問缺什麼，找到決定它的線索字（藍），再刪掉不合的選項。再選「The number of students…」「This bridge … 1937」「連接詞與 whose」，把前面四題的判斷一題一題重看。
 
 @例題 克漏字：「Online courses have become popular ___(1)___ they are flexible. ___(2)___, many students find it hard to stay motivated, ___(3)___ is why some courses offer weekly meetings.」選項：(1) because／although (2) However／Therefore (3) which／what
 @寫 (1) 判斷關係 | 受歡迎「因為」很彈性 → because

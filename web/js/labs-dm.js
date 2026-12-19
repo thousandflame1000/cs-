@@ -70,7 +70,7 @@ Labs.reg({
     for (const [sg, S] of steps) {
       const delta = sg === '+' ? 1 : -1; const val = g(S); total += delta * val; terms.push(`${sg === '+' ? (terms.length ? '+' : '') : '−'}${val}`);
       for (const k of Object.keys(R)) if ([...S].every(ch => memb[k].includes(ch))) cnt[k] += delta;
-      const bad = Object.keys(R).filter(k => cnt[k] !== 1);
+      const bad = Object.keys(R).filter(k => cnt[k] !== 1 && R[k] > 0);   // 空的區域算幾次都不影響總數
       F.push({ R, cnt: Object.assign({}, cnt), on: S, note: `${sg === '+' ? '加上' : '減掉'} $|${[...S].join('\\cap ')}|=${val}$。目前算式 ${terms.join(' ')} = ${total}。` + (bad.length ? `還沒剛好算 1 次的區域：${bad.length} 塊。` : '**全部區域都剛好 1 次** ✓') });
     }
     F.push({ R, cnt, on: 'ABC*', note: `$|A\\cup B\\cup C|=${total}$。直接把七塊加起來驗算：${Object.values(R).join('+')} = ${Object.values(R).reduce((x, y) => x + y, 0)}。` });
@@ -131,7 +131,7 @@ Labs.reg({
 Labs.reg({
   id: 'hasse', title: 'Hasse 圖：整除偏序', subject: 'dm', lessons: ['dm-relations'], desc: '從「所有可比較的邊」刪到 Hasse 圖，再看最長鏈、最大反鏈、gcd 與 lcm',
   form: [{ id: 'n', label: 'n 的所有正因數', type: 'number', value: '60', size: 6 }, { id: 'x', label: '元素 x', type: 'number', value: '12', size: 5 }, { id: 'y', label: '元素 y', type: 'number', value: '20', size: 5 }],
-  presets: [{ name: '24', v: { n: '24', x: '6', y: '8' } }, { name: '30（布林代數）', v: { n: '30', x: '6', y: '10' } }, { name: '72', v: { n: '72', x: '12', y: '18' } }],
+  presets: [{ name: '24', v: { n: '24', x: '6', y: '8' } }, { name: '30（布林代數）', v: { n: '30', x: '6', y: '10' } }, { name: '72', v: { n: '72', x: '12', y: '18' } }, { name: '例題：12 的正因數', kp: 'dm-relations#4', v: { n: '12', x: '4', y: '6' } }],
   build(v) {
     const n = +v.n; if (!(n >= 2 && n <= 720)) throw new Error('n 請在 2～720');
     const D = []; for (let d = 1; d <= n; d++) if (n % d === 0) D.push(d);
@@ -169,7 +169,7 @@ Labs.reg({
 Labs.reg({
   id: 'euclid', title: '延伸歐幾里得與模反元素', subject: 'dm', lessons: ['dm-nt-algebra'], desc: '一列一列算 q、r、s、t，最後得到 gcd = sa + tb 與反元素',
   form: [{ id: 'a', label: 'a', type: 'number', value: '252', size: 7 }, { id: 'b', label: 'b', type: 'number', value: '198', size: 7 }],
-  presets: [{ name: '252, 198', v: { a: '252', b: '198' } }, { name: '求 17 在模 3120 的反元素（RSA）', v: { a: '3120', b: '17' } }, { name: 'Fibonacci（最壞情況）', v: { a: '89', b: '55' } }],
+  presets: [{ name: '252, 198', v: { a: '252', b: '198' } }, { name: '求 17 在模 3120 的反元素（RSA）', v: { a: '3120', b: '17' } }, { name: 'Fibonacci（最壞情況）', v: { a: '89', b: '55' } }, { name: '例題：252 和 198', kp: 'dm-nt-algebra#1', v: { a: '252', b: '198' } }],
   build(v) {
     const a0 = Math.abs(Math.trunc(+v.a)), b0 = Math.abs(Math.trunc(+v.b)); if (!a0 || !b0) throw new Error('請輸入正整數');
     const rows = [[a0, '', 1, 0], [b0, '', 0, 1]]; const F = [];
