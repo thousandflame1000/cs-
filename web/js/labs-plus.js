@@ -4352,8 +4352,9 @@ Labs.reg({
     return F;
   },
   render(f, st) {
-    const fm = MS.f, rows = f.P.map((p, i) => [p, fm(f.A[i]), fm(f.B[i]), ...(f.step ? [fm(f.s.ra[i]), fm(f.s.rb[i])] : [])]);
-    const head = ['程式', 'A 秒', 'B 秒', ...(f.step ? [`A ratio`, `B ratio`] : [])];
+    // ratio 兩欄從第一步就在（先空著）：到了算 ratio 那一步，表格不會變寬、整張往左挪
+    const fm = MS.f, rows = f.P.map((p, i) => [p, fm(f.A[i]), fm(f.B[i]), ...(f.step ? [fm(f.s.ra[i]), fm(f.s.rb[i])] : ['', ''])]);
+    const head = ['程式', 'A 秒', 'B 秒', 'A ratio', 'B ratio'];
     if (f.step) {
       rows.push(['算術', '', '', fm(f.s.amA), fm(f.s.amB)]);
       rows.push(['幾何', '', '', fm(f.s.gmA), fm(f.s.gmB)]);

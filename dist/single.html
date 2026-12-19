@@ -4391,16 +4391,37 @@ function steady(note, stage, frames, render) {
     stage.style.minHeight = ''; hmax = 0; colw.clear(); rowh.clear(); bh.clear(); om.clear(); order.clear();
     // 先在看不到的地方把每一步都畫一次：量出每一欄最寬多少、畫面最高多少，之後每一步都用這個尺寸，表格不會左右跳、下面的東西不會上下跳
     if (render && frames.length <= 200 && stage.parentNode) {
-      const g = stage.cloneNode(false); g.removeAttribute('id'); g.setAttribute('aria-hidden', 'true');
-      g.style.cssText = `position:absolute;left:0;top:0;visibility:hidden;pointer-events:none;box-sizing:border-box;width:${stage.offsetWidth}px;min-height:0`;
-      stage.parentNode.appendChild(g);
-      // 最多花 50 ms：步驟很多的實驗只量前面那些，後面的照舊「只長不縮」
-      const t0 = performance.now();
-      try { for (const f of frames) { if (performance.now() - t0 > 50) break; render(f, g); fitLab(g); grow(g); setw(g); rows(g); const bs = blocks(g); bs.forEach(([k, el]) => { const cs = getComputedStyle(el); bh.set(k, Math.max(bh.get(k) || 0, el.offsetHeight)); om.set(k, Math.max(om.get(k) || 0, el.offsetHeight + parseFloat(cs.marginTop) + parseFloat(cs.marginBottom))); }); merge(bs); hmax = Math.max(hmax, g.offsetHeight); } } catch (e) { colw.clear(); rowh.clear(); bh.clear(); om.clear(); order.clear(); hmax = 0; }
-      g.remove(); if (hmax) stage.style.minHeight = hmax + 'px';
+      const meas = (g, f) => { render(f, g); fitLab(g); grow(g); setw(g); rows(g); const bs = blocks(g); bs.forEach(([k, el]) => { const cs = getComputedStyle(el); bh.set(k, Math.max(bh.get(k) || 0, el.offsetHeight)); om.set(k, Math.max(om.get(k) || 0, el.offsetHeight + parseFloat(cs.marginTop) + parseFloat(cs.marginBottom))); }); merge(bs); hmax = Math.max(hmax, g.offsetHeight); };
+      let i = 0; const my = w;
+      const run = ms => {
+        if (!stage.parentNode) return;
+        const g = stage.cloneNode(false); g.removeAttribute('id'); g.setAttribute('aria-hidden', 'true');
+        g.style.cssText = `position:absolute;left:0;top:0;visibility:hidden;pointer-events:none;box-sizing:border-box;width:${stage.offsetWidth}px;min-height:0`;
+        stage.parentNode.appendChild(g);
+        const t0 = performance.now();
+        try { while (i < frames.length && performance.now() - t0 < ms) meas(g, frames[i++]); } catch (e) { i = frames.length; colw.clear(); rowh.clear(); bh.clear(); om.clear(); order.clear(); hmax = 0; }
+        g.remove(); if (hmax) stage.style.minHeight = hmax + 'px';
+      };
+      // 開的時候最多花 50 ms；步驟很多的實驗（dp、陣列走訪）剩下的步驟等瀏覽器有空再一段一段量，量完套到現在這一步
+      run(50);
+      const idle = window.requestIdleCallback || (fn => setTimeout(fn, 60));
+      const more = () => { if (w !== my || !stage.isConnected || i >= frames.length) return; run(25); apply(); if (i < frames.length) idle(more); };
+      if (i < frames.length) idle(more);
     }
   };
   const cells = t => [...t.rows].map(r => [...r.cells].map(c => c.textContent));
+  // 把量到的尺寸套到現在畫面上：留空白、每塊留最高、每欄留最寬、每列留最高、畫面只長不縮
+  const apply = () => {
+    stage.querySelectorAll('.lx-sp').forEach(x => x.remove());
+    grow(stage);
+    spacers();
+    // 留高的是會換行的 flex／grid 時，多出來的高度不要平均分給每一行（不然還沒長高的那一行會往下飄、長高時又往上跑）
+    blocks(stage).forEach(([k, el]) => { const h = bh.get(k); if (h > el.offsetHeight) { el.style.minHeight = h + 'px'; const cs = getComputedStyle(el); if (cs.flexWrap === 'wrap' || cs.display.includes('grid')) el.style.alignContent = 'flex-start'; } });
+    // 每一格都設成量到的最寬（不只比較窄的那些）：只設一部分的話，100% 寬的表格會把多出來的空間重新分給沒設的欄，照樣會跳
+    setw(stage);
+    tables(stage, (t, key) => { const hs = rowh.get(key) || []; [...t.rows].forEach((r, i) => { if (hs[i] > r.offsetHeight) r.style.height = hs[i] + 'px'; }); });
+    const h = stage.offsetHeight; if (h > hmax) { hmax = h; stage.style.minHeight = h + 'px'; }
+  };
   // 樹的節點、排序的格子：同一個 key 的東西換了位置，就從舊位置滑過去（FLIP），不是瞬間跳過去。key 重複的不動（分不出誰是誰）
   let flip0 = null;
   const fk = (el, svgs) => (el.ownerSVGElement ? svgs.indexOf(el.ownerSVGElement) : 'h') + ':' + el.dataset.k;
@@ -4428,19 +4449,12 @@ function steady(note, stage, frames, render) {
     before: () => { fit(); flip0 = spots(); return [...stage.querySelectorAll('table')].map(cells); },
     after(was, near) {
       fit();
-      grow(stage);
-      // 每一格都設成量到的最寬（不只比較窄的那些）：只設一部分的話，100% 寬的表格會把多出來的空間重新分給沒設的欄，照樣會跳
-      spacers();
-      // 留高的是會換行的 flex／grid 時，多出來的高度不要平均分給每一行（不然還沒長高的那一行會往下飄、長高時又往上跑）
-      blocks(stage).forEach(([k, el]) => { const h = bh.get(k); if (h > el.offsetHeight) { el.style.minHeight = h + 'px'; const cs = getComputedStyle(el); if (cs.flexWrap === 'wrap' || cs.display.includes('grid')) el.style.alignContent = 'flex-start'; } });
-      setw(stage);
-      tables(stage, (t, key) => { const hs = rowh.get(key) || []; [...t.rows].forEach((r, i) => { if (hs[i] > r.offsetHeight) r.style.height = hs[i] + 'px'; }); });
+      apply();
       stage.querySelectorAll('table').forEach((t, k) => {
         const o = was[k], n = cells(t);
         if (!near || t.dataset.noflash || !o || o.length !== n.length || o.some((r, i) => r.length !== n[i].length)) return;
         [...t.rows].forEach((r, i) => [...r.cells].forEach((c, j) => { if (o[i][j] !== n[i][j]) c.classList.add('lx-chg'); }));
       });
-      const h = stage.offsetHeight; if (h > hmax) { hmax = h; stage.style.minHeight = h + 'px'; }
       if (near) slide(); flip0 = null;   // 版面都定了再量新位置
     },
   };
@@ -11096,8 +11110,9 @@ Labs.reg({
     return F;
   },
   render(f, st) {
-    const fm = MS.f, rows = f.P.map((p, i) => [p, fm(f.A[i]), fm(f.B[i]), ...(f.step ? [fm(f.s.ra[i]), fm(f.s.rb[i])] : [])]);
-    const head = ['程式', 'A 秒', 'B 秒', ...(f.step ? [`A ratio`, `B ratio`] : [])];
+    // ratio 兩欄從第一步就在（先空著）：到了算 ratio 那一步，表格不會變寬、整張往左挪
+    const fm = MS.f, rows = f.P.map((p, i) => [p, fm(f.A[i]), fm(f.B[i]), ...(f.step ? [fm(f.s.ra[i]), fm(f.s.rb[i])] : ['', ''])]);
+    const head = ['程式', 'A 秒', 'B 秒', 'A ratio', 'B ratio'];
     if (f.step) {
       rows.push(['算術', '', '', fm(f.s.amA), fm(f.s.amB)]);
       rows.push(['幾何', '', '', fm(f.s.gmA), fm(f.s.gmB)]);
