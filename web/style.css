@@ -2481,7 +2481,7 @@ svg.lm .bs-t { font: 700 13px var(--f-mono); fill: var(--ink); }
 
 /* mlfq：多層回饋佇列 */
 .mq { display: flex; flex-direction: column; gap: 6px; margin: 4px 0 10px; }
-.mq-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.mq-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; min-height: 28px; }
 .mq-h { width: 5.6em; flex: none; font: 600 .82rem var(--f-mono); color: var(--ink-2); }
 .wp-c.mq-io { border-style: dashed; }   /* 在做 I/O：不在 CPU 上、也不在佇列裡；不用橘色，免得和甘特圖裡的行程顏色混在一起 */
 /* B 樹刪除（btdel）：藍框＝現在所在的節點；橘虛線框＝只有 t−1 個鍵、往下走之前要先補胖；灰虛線框＝借鍵／找前驅的那個兄弟；綠字＝要刪的鍵 */
@@ -2947,3 +2947,6 @@ mark.co-k { background: none; color: var(--accent); font-weight: 700; box-shadow
 .co-me { border: 1.5px solid var(--good); font-size: 15px; }
 .co-me b { color: var(--good); }
 .co-alt { border: 1.5px dashed var(--line); font-size: 14px; }
+
+/* 會滑動的 HTML 方塊（data-k）：行內元素套不上 transform，改成 inline-block 才滑得動 */
+.lab-stage span[data-k], .lab-stage b[data-k] { display: inline-block; }

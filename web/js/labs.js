@@ -130,17 +130,51 @@ function makePlayer(ctrl, note, stage, frames, render) {
 /* 換步驟時畫面不要跳，眼睛才跟得上：
    ① 說明欄高度取所有步驟裡最高的（說明在畫面上面，長短不一會把整個畫面推上推下）
    ② 畫面只長不縮　③ 同一張表的欄寬只變寬不變窄（數字變長時格子不會左右亂跳）
-   ④ 只走一步時，這一步改到的格子閃一下藍框（表格自己有 data-noflash 就不閃，例如消去法自己標） */
+   ④ 只走一步時，這一步改到的格子閃一下藍框（表格自己有 data-noflash 就不閃，例如消去法自己標）
+   ⑤ 某一塊只在某幾步出現（例如上面多一行位址拆解）：其他步驟在同樣位置留一塊同高的空白，下面的東西不會被推上推下 */
 function steady(note, stage, frames, render) {
   let w = -1, hmax = 0; const colw = new Map();
   const tables = (root, fn) => root.querySelectorAll('table').forEach((t, k) => { const r0 = t.rows[0]; if (r0 && ![...r0.cells].some(c => c.colSpan > 1)) fn(t, k + ':' + r0.cells.length, r0); });
   // 畫面裡一塊一塊往下疊的東西（樹、陣列、表、圖例）：每一塊都留它最高時的高度，上面那塊長高時，下面那塊才不會被推下去
-  const bh = new Map(), blocks = root => {
-    const kids = [...root.children], one = kids.length === 1 && kids[0].tagName === 'DIV' ? [...kids[0].children] : [], n = new Map();
-    // key＝哪一種東西（標籤＋第一個 class）＋它是第幾個這種東西：某一步多了一塊說明，其他塊還是認得出來
-    return [...kids.map(c => [c, '0']), ...one.map(c => [c, '1'])].map(([c, lv]) => { const sig = lv + c.tagName + '.' + ((c.getAttribute('class') || '').split(' ')[0]), k = n.get(sig) || 0; n.set(sig, k + 1); return [sig + '#' + k, c]; });
+  // 第 0 層＝畫面直接的孩子；第 1 層＝第 0 層裡有好幾個孩子的 div 的孩子（例如兩欄並排、上下疊的幾張表）
+  // key＝所在的那一組＋哪一種東西（標籤＋第一個 class）＋它是第幾個這種東西：某一步多了一塊說明，其他塊還是認得出來
+  const bh = new Map(), order = new Map(), blocks = root => {
+    const out = [], walk = (el, grp, deep) => {
+      const n = new Map();
+      [...el.children].filter(c => !c.classList.contains('lx-sp')).forEach(c => {
+        const sig = c.tagName + '.' + ((c.getAttribute('class') || '').split(' ')[0]), k = n.get(sig) || 0; n.set(sig, k + 1);
+        const key = grp + '/' + sig + '#' + k; out.push([key, c, grp]);
+        if (deep && c.tagName === 'DIV' && c.children.length > 1) walk(c, key, false);
+      });
+    };
+    walk(root, '', true); return out;
+  };
+  // 每一組裡所有步驟出現過的塊，合成一個先後順序；om＝連上下 margin 的高度（留空白用）
+  const om = new Map(), merge = bs => {
+    const by = new Map(); bs.forEach(([k, , g]) => { if (!by.has(g)) by.set(g, []); by.get(g).push(k); });
+    by.forEach((ks, g) => {
+      if (!order.has(g)) order.set(g, []); const o = order.get(g);
+      ks.forEach((k, i) => { if (o.includes(k)) return; const prev = ks.slice(0, i).reverse().find(x => o.includes(x)); o.splice(prev ? o.indexOf(prev) + 1 : 0, 0, k); });
+    });
+  };
+  // 只在上下疊的容器裡留空白（grid 或橫排插一塊空白會把位置擠掉）
+  const vert = el => { const cs = getComputedStyle(el); return cs.display === 'block' || (cs.display.includes('flex') && cs.flexDirection.startsWith('column')); };
+  const spacers = () => {
+    const bs = blocks(stage), els = new Map(bs.map(([k, el]) => [k, el])), groups = new Map([['', stage], ...bs.map(([k, el]) => [k, el])]);
+    order.forEach((o, g) => {
+      const par = groups.get(g); if (!par || !vert(par)) return;
+      o.forEach((k, i) => {
+        if (els.has(k) || !om.get(k)) return;
+        const nxt = o.slice(i + 1).find(x => els.has(x)); if (!nxt) return;   // 後面沒有東西會被推動，就不用留
+        const el = els.get(nxt), sp = document.createElement('div'); sp.className = 'lx-sp'; sp.setAttribute('aria-hidden', 'true'); sp.style.height = om.get(k) + 'px';
+        el.parentNode.insertBefore(sp, el);
+      });
+    });
   };
   const grow = root => tables(root, (t, key, r0) => { const ws = colw.get(key) || []; [...r0.cells].forEach((c, j) => { ws[j] = Math.max(ws[j] || 0, c.offsetWidth); }); colw.set(key, ws); });
+  // 列高也一樣：某一步某一列多寫一行（例如 RAID 那一條寫出位元），其他步驟那一列先留同樣高，下面的列不會被推下去
+  const rowh = new Map(), setw = root => tables(root, (t, key, r0) => { const ws = colw.get(key); if (ws) [...r0.cells].forEach((c, j) => { c.style.boxSizing = 'border-box'; c.style.width = ws[j] + 'px'; }); });
+  const rows = root => tables(root, (t, key) => { const hs = rowh.get(key) || []; [...t.rows].forEach((r, i) => { hs[i] = Math.max(hs[i] || 0, r.offsetHeight); }); rowh.set(key, hs); });
   const fit = () => {
     // 寬度變了、或字型剛載完（載完前量到的字比較窄），都要重新量
     const fk = note.clientWidth + ':' + (document.fonts ? document.fonts.status : '');
@@ -149,7 +183,7 @@ function steady(note, stage, frames, render) {
     note.style.minHeight = '';
     for (const f of frames.length > 200 ? [] : frames) { note.innerHTML = f.note ? md(f.note) : ''; mx = Math.max(mx, note.offsetHeight); }
     note.innerHTML = keep; if (mx) note.style.minHeight = mx + 'px';
-    stage.style.minHeight = ''; hmax = 0; colw.clear(); bh.clear();
+    stage.style.minHeight = ''; hmax = 0; colw.clear(); rowh.clear(); bh.clear(); om.clear(); order.clear();
     // 先在看不到的地方把每一步都畫一次：量出每一欄最寬多少、畫面最高多少，之後每一步都用這個尺寸，表格不會左右跳、下面的東西不會上下跳
     if (render && frames.length <= 200 && stage.parentNode) {
       const g = stage.cloneNode(false); g.removeAttribute('id'); g.setAttribute('aria-hidden', 'true');
@@ -157,27 +191,29 @@ function steady(note, stage, frames, render) {
       stage.parentNode.appendChild(g);
       // 最多花 50 ms：步驟很多的實驗只量前面那些，後面的照舊「只長不縮」
       const t0 = performance.now();
-      try { for (const f of frames) { if (performance.now() - t0 > 50) break; render(f, g); fitLab(g); grow(g); blocks(g).forEach(([k, el]) => bh.set(k, Math.max(bh.get(k) || 0, el.offsetHeight))); hmax = Math.max(hmax, g.offsetHeight); } } catch (e) { colw.clear(); bh.clear(); hmax = 0; }
+      try { for (const f of frames) { if (performance.now() - t0 > 50) break; render(f, g); fitLab(g); grow(g); setw(g); rows(g); const bs = blocks(g); bs.forEach(([k, el]) => { const cs = getComputedStyle(el); bh.set(k, Math.max(bh.get(k) || 0, el.offsetHeight)); om.set(k, Math.max(om.get(k) || 0, el.offsetHeight + parseFloat(cs.marginTop) + parseFloat(cs.marginBottom))); }); merge(bs); hmax = Math.max(hmax, g.offsetHeight); } } catch (e) { colw.clear(); rowh.clear(); bh.clear(); om.clear(); order.clear(); hmax = 0; }
       g.remove(); if (hmax) stage.style.minHeight = hmax + 'px';
     }
   };
   const cells = t => [...t.rows].map(r => [...r.cells].map(c => c.textContent));
   // 樹的節點、排序的格子：同一個 key 的東西換了位置，就從舊位置滑過去（FLIP），不是瞬間跳過去。key 重複的不動（分不出誰是誰）
   let flip0 = null;
+  const fk = (el, svgs) => (el.ownerSVGElement ? svgs.indexOf(el.ownerSVGElement) : 'h') + ':' + el.dataset.k;
   const spots = () => {
     const m = new Map(), svgs = [...stage.querySelectorAll('svg')];
-    stage.querySelectorAll('svg [data-k]').forEach(el => { const k = svgs.indexOf(el.ownerSVGElement) + ':' + el.dataset.k, r = el.getBoundingClientRect(); m.set(k, m.has(k) ? null : [r.left + r.width / 2, r.top + r.height / 2]); });
+    // SVG 裡的用「第幾張圖:key」；HTML 方塊（佇列裡的行程、堆疊的格子）用「h:key」，可以從一排滑到另一排
+    stage.querySelectorAll('[data-k]').forEach(el => { const k = fk(el, svgs), r = el.getBoundingClientRect(); m.set(k, m.has(k) ? null : [r.left + r.width / 2, r.top + r.height / 2]); });
     return m;
   };
   const slide = () => {
     if (!flip0 || !flip0.size || (window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches)) return;
     const now = spots(), svgs = [...stage.querySelectorAll('svg')], moved = new Set(), ez = { duration: 460, easing: 'cubic-bezier(.2,.7,.2,1)' };
-    stage.querySelectorAll('svg [data-k]').forEach(el => {
+    stage.querySelectorAll('[data-k]').forEach(el => {
       if (!el.animate) return;
-      const i = svgs.indexOf(el.ownerSVGElement), k = i + ':' + el.dataset.k, a = flip0.get(k), b = now.get(k);
+      const k = fk(el, svgs), a = flip0.get(k), b = now.get(k);
       if (a === undefined) { el.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 320 }); return; }
       if (!a || !b) return;
-      const sv = el.ownerSVGElement, vb = sv.viewBox && sv.viewBox.baseVal, sc = vb && vb.width ? sv.getBoundingClientRect().width / vb.width : 1;
+      const sv = el.ownerSVGElement, vb = sv && sv.viewBox && sv.viewBox.baseVal, sc = vb && vb.width ? sv.getBoundingClientRect().width / vb.width : 1;
       const dx = (a[0] - b[0]) / sc, dy = (a[1] - b[1]) / sc; if (Math.abs(dx) < 1 && Math.abs(dy) < 1) return;
       moved.add(k); el.animate([{ transform: `translate(${dx}px, ${dy}px)` }, { transform: 'none' }], ez);
     });
@@ -189,8 +225,11 @@ function steady(note, stage, frames, render) {
       fit();
       grow(stage);
       // 每一格都設成量到的最寬（不只比較窄的那些）：只設一部分的話，100% 寬的表格會把多出來的空間重新分給沒設的欄，照樣會跳
-      blocks(stage).forEach(([k, el]) => { const h = bh.get(k); if (h > el.offsetHeight) el.style.minHeight = h + 'px'; });
-      tables(stage, (t, key, r0) => { const ws = colw.get(key); [...r0.cells].forEach((c, j) => { c.style.boxSizing = 'border-box'; c.style.width = ws[j] + 'px'; }); });
+      spacers();
+      // 留高的是會換行的 flex／grid 時，多出來的高度不要平均分給每一行（不然還沒長高的那一行會往下飄、長高時又往上跑）
+      blocks(stage).forEach(([k, el]) => { const h = bh.get(k); if (h > el.offsetHeight) { el.style.minHeight = h + 'px'; const cs = getComputedStyle(el); if (cs.flexWrap === 'wrap' || cs.display.includes('grid')) el.style.alignContent = 'flex-start'; } });
+      setw(stage);
+      tables(stage, (t, key) => { const hs = rowh.get(key) || []; [...t.rows].forEach((r, i) => { if (hs[i] > r.offsetHeight) r.style.height = hs[i] + 'px'; }); });
       stage.querySelectorAll('table').forEach((t, k) => {
         const o = was[k], n = cells(t);
         if (!near || t.dataset.noflash || !o || o.length !== n.length || o.some((r, i) => r.length !== n[i].length)) return;
@@ -236,12 +275,14 @@ function svgTree(root, opt = {}) {
 }
 /* 格子太多就變窄（最窄 28），超過 370 才平均折成幾列，手機上字才不會被縮小 */
 function svgArray(arr, opt = {}) {
-  const n = Math.max(1, arr.length), w = Math.max(28, Math.min(40, Math.floor(320 / n))), rows = Math.ceil(n * w / 370), per = Math.ceil(n / rows), W = Math.min(n, per) * w + 10, H = rows * 58;
+  // opt.n：最後會有幾格。照最後的格數決定格子寬，格子一路變多時，已經在的格子不會跟著變窄、挪位置
+  const n = Math.max(1, arr.length), m = Math.max(n, opt.n || 0), w = Math.max(28, Math.min(40, Math.floor(320 / m))), rows = Math.ceil(m * w / 370), per = Math.ceil(m / rows), W = Math.min(n, per) * w + 10, H = (opt.n ? Math.ceil(n / per) : rows) * 58;
   const cls = k => (opt.cls && opt.cls(k)) || '', X = k => 5 + (k % per) * w, Y = k => Math.floor(k / per) * 58;
   return `<div class="svgwrap"><svg viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" class="arr">${arr.map((x, k) => `<g class="cell ${cls(k)}"${opt.keys ? ` data-k="${x}"` : ''}><rect x="${X(k)}" y="${Y(k) + 6}" width="${w - 2}" height="32" rx="4"/><text x="${X(k) + (w - 2) / 2}" y="${Y(k) + 27}">${x == null ? '' : x}</text><text class="idx" x="${X(k) + (w - 2) / 2}" y="${Y(k) + 52}">${(opt.base ?? 0) + k}</text></g>`).join('')}</svg></div>`;
 }
 function svgBars(arr, opt = {}) {
-  const n = arr.length, w = Math.max(12, Math.min(40, Math.floor(320 / n))), W = n * w + 10, max = Math.max(...arr, 1), H = 180;
+  // opt.n、opt.max：最後有幾根、最高多少。先照最後的樣子定好寬度和比例尺，長條一根一根長出來時，前面的不會縮放、挪位置
+  const n = Math.max(arr.length, opt.n || 0), w = Math.max(12, Math.min(40, Math.floor(320 / n))), W = n * w + 10, max = opt.max || Math.max(...arr, 1), H = 180;
   return `<div class="svgwrap"><svg viewBox="0 0 ${W} ${H + 24}" width="${W}" height="${H + 24}" class="bars">${arr.map((x, k) => { const bh = Math.max(3, x / max * H); return `<g class="bar ${(opt.cls && opt.cls(k)) || ''}"${opt.keys ? ` data-k="${x}"` : ''}><rect x="${5 + k * w}" y="${H - bh}" width="${w - 3}" height="${bh}" rx="2"/><text x="${5 + k * w + (w - 3) / 2}" y="${H + 16}">${x}</text></g>`; }).join('')}</svg></div>`;
 }
 function htmlTable(rows, opt = {}) {

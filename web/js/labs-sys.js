@@ -193,8 +193,8 @@ const Sim = {
 function parseProcs(txt) {
   return txt.split(/\n|;/).map(s => s.trim()).filter(Boolean).map((l, i) => { const p = l.split(/[\s,]+/); if (p.length < 3) throw new Error('每行：名稱 到達 burst [優先權]'); return { n: p[0], at: +p[1], bt: +p[2], pr: p[3] != null ? +p[3] : 0 }; });
 }
-function ganttSvg(segs, upto) {
-  const end = Math.max(...segs.map(s => s.e)); const sc = Math.min(28, Math.max(9, 300 / Math.max(end, 1))); const W = end * sc + 30;   // 整張盡量不超過手機卡片寬；太窄的段不寫名字、太擠的刻度跳過
+function ganttSvg(segs, upto, endAll) {
+  const end = Math.max(endAll || 0, ...segs.map(s => s.e)); const sc = Math.min(28, Math.max(9, 300 / Math.max(end, 1))); const W = end * sc + 30;   // 整張盡量不超過手機卡片寬；太窄的段不寫名字、太擠的刻度跳過
   const names = [...new Set(segs.map(s => s.p))].filter(x => x !== 'idle');
   // 刻度：最後一格一定寫，從後往前挑，跟已經寫的距離不到 18px 就跳過（不會有兩個數字疊在一起）
   const shown = segs.slice(0, upto), ts = [...new Set([...shown.map(s => s.s), ...(upto ? [shown[shown.length - 1].e] : [])])].sort((p, q) => q - p);

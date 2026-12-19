@@ -7,13 +7,17 @@ const LF = {
   /* 一排格子：cls(i) 回傳 'on'（現在看）／'on mid'（答案）／'off'（丟掉）；opt.idx 顯示索引、opt.lab(i) 顯示下面的標籤 */
   cells(a, cls, opt = {}) {
     // 沒指定寬度就看格子數：最寬 52、最窄 34；總寬超過 380 才平均折成幾列（手機卡片約 324 寬，380 縮到 0.85 倍字還清楚）
-    const n = Math.max(1, a.length), w = opt.w || Math.max(34, Math.min(52, Math.floor(310 / n))), rows = Math.ceil((n * w + 20) / 380), per = Math.ceil(n / rows), RH = opt.lab ? 96 : opt.idx ? 76 : 60;
+    // lab 回傳陣列＝好幾個指標（lo／hi、front／rear）：每個指標固定在自己那一行，帶 data-k，移動時橫著滑過去
+    const two = opt.lab && a.some((_, i) => Array.isArray(opt.lab(i)));
+    const n = Math.max(1, a.length), w = opt.w || Math.max(34, Math.min(52, Math.floor(310 / n))), rows = Math.ceil((n * w + 20) / 380), per = Math.ceil(n / rows), RH = two ? 112 : opt.lab ? 96 : opt.idx ? 76 : 60;
     let s = '';
     a.forEach((x, i) => {
       const X = 10 + (i % per) * w, Y = Math.floor(i / per) * RH, c = X + (w - 6) / 2;
       s += `<g class="lm-cell ${cls(i)}"><rect x="${X}" y="${Y + 10}" width="${w - 6}" height="40" rx="6"/><text class="v" x="${c}" y="${Y + 37}" style="font-size:16px">${x}</text></g>`;
       if (opt.idx) s += LM.text(c, Y + 68, i, 'am');
-      const L = opt.lab && opt.lab(i); if (L) s += LM.text(c, Y + 90, L, '');
+      const L = opt.lab && opt.lab(i);
+      if (Array.isArray(L)) L.forEach((t, j) => { if (t) s += `<g data-k="${t}">${LM.text(c, Y + 90 + j * 16, t, 'lf-ptr')}</g>`; });
+      else if (L) s += LM.text(c, Y + 90, L, '');
     });
     return LM.W(Math.min(n, per) * w + 20, rows * RH, s);
   },
@@ -49,7 +53,7 @@ Labs.reg({
   },
   render(f, st) {
     const live = f.lo <= f.hi;
-    st.innerHTML = LF.cells(f.a, i => i === f.mid ? (f.hit ? 'on mid' : 'on') : (i < f.lo || i > f.hi) ? 'off' : '', { idx: true, lab: i => live ? [i === f.lo ? 'lo' : '', i === f.hi ? 'hi' : ''].filter(Boolean).join(' ') : '' })
+    st.innerHTML = LF.cells(f.a, i => i === f.mid ? (f.hit ? 'on mid' : 'on') : (i < f.lo || i > f.hi) ? 'off' : '', { idx: true, lab: i => live ? [i === f.lo ? 'lo' : '', i === f.hi ? 'hi' : ''] : ['', ''] })
       + `<p class="lm-cap">藍：這一次看的中間格　淡：已經丟掉的</p>`;
   },
 });
@@ -131,14 +135,15 @@ Labs.reg({
       snap(`${nm(k - 1)} 回傳 ${prev}，那一層拿掉；${nm(k)} = ${k} ${op} ${prev} = ${val}。`);
     }
     snap(`答案 ${nm(n)} = ${val}。最多同時疊了 ${n + 1} 層；遞迴太深、疊太多層，就會 stack overflow。`, { end: true });
+    F.forEach(f => f.max = n + 1);   // 圖的高度從頭就照最深的時候留：疊上去時底下那幾層不會被往下推
     return F;
   },
   render(f, st) {
-    const W = 300, h = 38, gap = 6, H = Math.max(1, f.st.length) * (h + gap) + 30;
+    const W = 300, h = 38, gap = 6, H = Math.max(1, f.max || f.st.length) * (h + gap) + 30;
     let s = '';
     f.st.forEach((x, i) => {
       const y = H - 20 - (i + 1) * (h + gap), top = i === f.st.length - 1;
-      s += `<g class="lm-node ${top ? 'on' : ''} ${x.ret != null ? 'ok' : ''}"><rect x="40" y="${y}" width="${W - 80}" height="${h}" rx="6"/><text x="${W / 2}" y="${y + 24}">${x.ret != null ? `${x.nm} = ${x.ret}` : `${x.nm}：等下一層`}</text></g>`;
+      s += `<g class="lm-node ${top ? 'on' : ''} ${x.ret != null ? 'ok' : ''}" data-k="${x.k}"><rect x="40" y="${y}" width="${W - 80}" height="${h}" rx="6"/><text x="${W / 2}" y="${y + 24}">${x.ret != null ? `${x.nm} = ${x.ret}` : `${x.nm}：等下一層`}</text></g>`;
     });
     s += LM.line(30, H - 16, W - 30, H - 16, 'axis') + LM.text(W / 2, H - 2, '堆疊底（第一次呼叫）', 'am');
     st.innerHTML = LM.W(W, H, s) + `<p class="lm-cap">藍框：現在在跑的這一層　綠底：已經算出答案</p>`;
@@ -199,8 +204,8 @@ Labs.reg({
   },
   render(f, st) {
     st.innerHTML = `<div class="lf-row"><span class="lf-lab">讀到</span><span class="lf-tok">${f.t == null ? '—' : f.t}</span></div>`
-      + `<div class="lf-row"><span class="lf-lab">堆疊</span><span class="lf-stk">${f.stk.map((x, i) => `<span class="lm-bit${i === f.stk.length - 1 ? ' on m' : ''}">${x}</span>`).join('') || '<span class="muted small">（空）</span>'}<em>← 頂端</em></span></div>`
-      + `<div class="lf-row"><span class="lf-lab">輸出</span><span class="lf-stk">${f.out.map(x => `<span class="lm-bit${f.end ? ' on mid' : ''}">${x}</span>`).join('') || '<span class="muted small">（還沒有）</span>'}</span></div>`;
+      + `<div class="lf-row"><span class="lf-lab">堆疊</span><span class="lf-stk">${f.stk.map((x, i) => `<span class="lm-bit${i === f.stk.length - 1 ? ' on m' : ''}" data-k="${x}">${x}</span>`).join('') || '<span class="muted small">（空）</span>'}<em>← 頂端</em></span></div>`
+      + `<div class="lf-row"><span class="lf-lab">輸出</span><span class="lf-stk">${f.out.map(x => `<span class="lm-bit${f.end ? ' on mid' : ''}" data-k="${x}">${x}</span>`).join('') || '<span class="muted small">（還沒有）</span>'}</span></div>`;
   },
 });
 
@@ -232,7 +237,7 @@ Labs.reg({
     return F;
   },
   render(f, st) {
-    st.innerHTML = (f.n ? `<p class="lm-cap">n = <b>${f.n.toLocaleString('en-US')}</b></p>` : '')
+    st.innerHTML = (f.n ? `<p class="lm-cap">n = <b>${f.n.toLocaleString('en-US')}</b></p>` : '<p class="lm-cap" style="visibility:hidden">n = <b>0</b></p>')   // 第一步也留這一行，表格才不會在下一步被推下去
       + htmlTable(f.rows.map(r => [r[0], r[1], r[2]]), { head: ['長法', '大約幾步', '要跑多久'], cls: (i, j) => j === 2 && f.rows[i][3] ? 'over' : '' })
       + `<p class="lm-cap">紅字：超過一天</p>`;
   },
@@ -309,7 +314,7 @@ Labs.reg({
   },
   render(f, st) {
     const inq = i => { for (let k = 1; k <= f.cnt; k++) if ((f.front + k) % f.n === i) return true; return false; };
-    st.innerHTML = LF.cells(f.q.map(x => x === '' ? '·' : x), i => i === f.hit ? 'on' : inq(i) ? '' : 'off', { idx: true, lab: i => [i === f.front ? 'front' : '', i === f.rear ? 'rear' : ''].filter(Boolean).join(' / ') })
+    st.innerHTML = LF.cells(f.q.map(x => x === '' ? '·' : x), i => i === f.hit ? 'on' : inq(i) ? '' : 'off', { idx: true, lab: i => [i === f.front ? 'front' : '', i === f.rear ? 'rear' : ''] })
       + `<p class="lm-cap">${f.full ? '<b class="bad-t">滿了</b>　' : f.empty ? '<b class="bad-t">空的</b>　' : ''}佇列裡有 ${f.cnt} 個　淡：不在佇列裡的格子</p>`;
   },
 });

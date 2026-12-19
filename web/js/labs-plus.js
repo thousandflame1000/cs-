@@ -337,7 +337,11 @@ Labs.reg({
     E.forEach(([a, b, d]) => { const on = mv[0] === a && mv[1] === b; s += `<path d="${d}" class="lm-ln${on ? ' ps-on' : ''}" ${LP.me('psA', on ? 'ps-on' : '')} style="fill:none"/>`; });
     for (const k in N) {
       const [x, y, nm] = N[k], who = k === 'ready' ? f.ready : Object.keys(f.st).filter(p => f.st[p] === k), hit = mv[1] === k;
-      s += `<g class="lm-cell ${hit ? 'on' : ''}"><rect x="${x - bw / 2}" y="${y - bh / 2}" width="${bw}" height="${bh}" rx="8"/></g>` + LM.text(x, y - 8, nm, 'am') + LM.text(x, y + 16, who.length ? who.join(k === 'ready' ? ' ← ' : ' ') : '·', hit ? 'cur' : '');
+      s += `<g class="lm-cell ${hit ? 'on' : ''}"><rect x="${x - bw / 2}" y="${y - bh / 2}" width="${bw}" height="${bh}" rx="8"/></g>` + LM.text(x, y - 8, nm, 'am');
+      // 每個行程是自己的一個字（data-k＝名字）：換狀態時從這一格滑到那一格；ready 裡用 ← 隔開表示排隊順序
+      if (!who.length) s += LM.text(x, y + 16, '·', '');
+      const gap = Math.min(30, (bw - 12) / Math.max(1, who.length));
+      who.forEach((p, i) => { const px = x + (i - (who.length - 1) / 2) * gap; if (i && k === 'ready') s += LM.text(px - gap / 2, y + 16, '←', 'am'); s += `<g data-k="${p}">${LM.text(px, y + 16, p, hit && mv[2] === p ? 'cur' : hit && !mv[2] ? 'cur' : '')}</g>`; });
     }
     st.innerHTML = LM.W(340, 206, s, 'pstate') + `<p class="lm-cap">藍：這一步移動的行程和箭頭　ready 由左到右排隊${f.bad ? '　<b class="bad-t">這一步不合法</b>' : ''}</p>`;
   },
@@ -1135,7 +1139,7 @@ Labs.reg({
     const hum = ns => ns < 1 ? '< 1 秒' : ns < 60 ? `${Math.round(ns)} 秒` : ns < 3600 ? `${Math.round(ns / 6) / 10} 分` : ns < 86400 ? `${Math.round(ns / 360) / 10} 時` : ns < 86400 * 60 ? `${Math.round(ns / 8640) / 10} 天` : ns < 86400 * 730 ? `${Math.round(ns / 259200) / 10} 月` : `${Math.round(ns / 3153600) / 10} 年`;
     let s = '', y = 10;
     f.L.forEach(([nm, ns], i) => {
-      if (i >= f.k && !f.a) return;
+      if (i >= f.k && !f.a) { y += rh; return; }   // 還沒輪到的那幾層先把位置留著：底下的刻度不會一步一步往下掉
       const on = i === f.k - 1 && !f.a;
       s += LM.text(x0 - 8, y + 21, nm, 'lt-n', 'end') + `<g class="lm-cell ${on ? 'on' : f.a ? 'off' : 'on mid'}"><rect x="${x0}" y="${y + 6}" width="${Math.max(3, X(ns) - x0)}" height="20" rx="3"/></g>` + LM.text(Math.min(X(ns) + 6, W - 4), y + 21, hum(ns), 'lt-h', X(ns) + 60 > W ? 'end' : 'start');
       y += rh;
@@ -1417,8 +1421,9 @@ Labs.reg({
     const keys = Object.keys(f.pt).map(Number).sort((a, b) => a - b);
     const pt = htmlTable(keys.map(p => [hx(p, 1), f.pt[p] == null ? '不在' : hx(f.pt[p], 1)]), { head: ['頁號', '頁框'], cls: i => keys[i] === f.vpn && f.st !== 'th' && f.t != null ? (f.pfOld ? 'flt' : 'cur') : '' });
     const ca = htmlTable(f.cache.length ? f.cache.map(b => [hx(b, 3)]) : [['—']], { head: ['塊'], cls: i => f.cs && f.cache[i] === f.blk ? (f.chit ? 'ok' : 'cur') : '' });
-    const addr = f.A ? `<p class="wp-op">虛擬 <b class="tl-v">${f.V}</b><b>${f.O}</b>${f.P ? `　→　實體 <b class="tl-v">${f.PF}</b><b>${f.O}</b>` : ''}</p>` : '';
-    const state = f.A ? `<div class="wp-ctr">${chip(f.st === 'th', 'TLB 中', 'ok')}${chip(f.st !== 'th', 'TLB 沒中', 'on')}${f.st !== 'th' ? chip(f.st === 'tm', '頁表有', 'on') + chip(f.st === 'pf', '缺頁', 'tl-bad') : ''}${f.cs ? chip(true, f.chit ? 'cache 中' : 'cache 沒中', f.chit ? 'ok' : 'on') : ''}</div>` : '';
+    // 還沒開始查的那一步也留位址列和狀態列的位置（看不見），開始查時下面的三張表不會被推下去
+    const addr = f.A ? `<p class="wp-op">虛擬 <b class="tl-v">${f.V}</b><b>${f.O}</b>${f.P ? `　→　實體 <b class="tl-v">${f.PF}</b><b>${f.O}</b>` : ''}</p>` : '<p class="wp-op" style="visibility:hidden">虛擬 <b>0</b></p>';
+    const state = f.A ? `<div class="wp-ctr">${chip(f.st === 'th', 'TLB 中', 'ok')}${chip(f.st !== 'th', 'TLB 沒中', 'on')}${chip(f.st === 'tm', '頁表有', 'on') + chip(f.st === 'pf', '缺頁', 'tl-bad')}${f.cs ? chip(true, f.chit ? 'cache 中' : 'cache 沒中', f.chit ? 'ok' : 'on') : `<span class="wp-c" style="visibility:hidden">cache 沒中</span>`}</div>` : `<div class="wp-ctr" style="visibility:hidden">${chip(false, 'TLB 中', '')}</div>`;
     st.innerHTML = addr + state + `<div class="wp-wrap tl-wrap"><div class="wp-side"><div class="wp-h">TLB<small>${f.k} 格</small></div><div class="lf-tight">${tl}</div></div><div class="wp-side"><div class="wp-h">頁表<small>在記憶體裡</small></div><div class="lf-tight">${pt}</div></div><div class="wp-side"><div class="wp-h">cache<small>最近 ${f.C} 塊</small></div><div class="lf-tight">${ca}</div></div></div>`
       + `<div class="wp-ctr">${chip(false, `TLB 中 <b>${f.ct.th}</b>`)}${chip(false, `TLB 沒中 <b>${f.ct.tm}</b>`)}${chip(false, `缺頁 <b>${f.ct.pf}</b>`)}${chip(false, `cache 中 <b>${f.ct.ch}</b>`)}</div>`;
   },
@@ -1526,12 +1531,13 @@ Labs.reg({
     (function lay(u, d) { const ks = N[u].kids.filter(k => live(N[k])); if (!ks.length) { const un = Math.max(1, (lw(N[u]) + 14) / sx); L[u] = { x: leaf + (un - 1) / 2, y: d }; leaf += un; return; } ks.forEach(k => lay(k, d + 1)); L[u] = { x: (L[ks[0]].x + L[ks[ks.length - 1]].x) / 2, y: d }; })(0, 0);
     const X = u => 30 + L[u].x * sx, Y = u => 22 + L[u].y * dy, ps = new Set(f.path || []), fr = new Set(f.fresh || []), sb = new Set(f.sub || []);
     let e = '', s = '', maxD = 0;
-    N.forEach(x => { if (!live(x) || x.par < 0) return; const on = ps.has(x.id) && ps.has(x.par), g = sb.has(x.id) && sb.has(x.par) || (on && f.hit === x.id); e += LM.line(X(x.par), Y(x.par), X(x.id), Y(x.id), 'tr-e' + (g || (on && sb.has(x.id)) ? ' good' : on ? ' on' : '')); });
+    N.forEach(x => { if (!live(x) || x.par < 0) return; const on = ps.has(x.id) && ps.has(x.par), g = sb.has(x.id) && sb.has(x.par) || (on && f.hit === x.id); e += LM.line(X(x.par), Y(x.par), X(x.id), Y(x.id), 'tr-e' + (g || (on && sb.has(x.id)) ? ' good' : on ? ' on' : '')).replace('<line', `<line data-a="${x.par}" data-b="${x.id}"`); });
     N.forEach(x => {
       if (!live(x)) return; maxD = Math.max(maxD, L[x.id].y);
       const c = x.id === f.bad ? 'bad' : sb.has(x.id) || x.id === f.hit ? 'on mid' : fr.has(x.id) ? 'rd' : ps.has(x.id) ? 'on' : '', w = lw(x), en = x.end <= f.t;
-      if (en) s += `<rect class="tr-ring" x="${X(x.id) - w / 2 - 4}" y="${Y(x.id) - 17}" width="${w + 8}" height="34" rx="11"/>`;
-      s += `<g class="lm-cell ${c}"><rect x="${X(x.id) - w / 2}" y="${Y(x.id) - 13}" width="${w}" height="26" rx="8"/></g>` + LM.text(X(x.id), Y(x.id) + 5, x.ch, 'tr-t');
+      // 每個節點一個 data-k（節點編號）：插入新字、樹變寬重新置中時，舊節點滑到新位置
+      s += `<g data-k="${x.id}">` + (en ? `<rect class="tr-ring" x="${X(x.id) - w / 2 - 4}" y="${Y(x.id) - 17}" width="${w + 8}" height="34" rx="11"/>` : '');
+      s += `<g class="lm-cell ${c}"><rect x="${X(x.id) - w / 2}" y="${Y(x.id) - 13}" width="${w}" height="26" rx="8"/></g>` + LM.text(X(x.id), Y(x.id) + 5, x.ch, 'tr-t') + '</g>';
     });
     const Wd = 60 + (leaf - 1) * sx;
     st.innerHTML = LM.W(Math.max(200, Wd), 44 + maxD * dy, e + s) + `<p class="lm-cap">兩圈：字的結尾　藍：走過的路　藍虛線：新長的　綠：查到　紅：走不下去</p>`;
@@ -2200,9 +2206,9 @@ const MQ = {
     const P = MQ.parse(v.procs), q = [Math.max(1, +v.q0 | 0), Math.max(1, +v.q1 | 0)], S = Math.max(0, +v.boost | 0), Q = [[], [], []], io = [], segs = [], F = [];
     let t = 0, run = null, ev = []; const said = new Set(), once = (k, long, short) => { if (said.has(k)) return short; said.add(k); return long; };
     const qn = l => l < 2 ? `Q${l}（時間片 ${q[l]}）` : 'Q2（先來先做）';
-    const snap = () => { if (!ev.length) return; F.push({ t, Q: Q.map(x => x.map(p => p.n)), io: io.map(p => `${p.n} 還要 ${p.ioLeft}`), run: run && { n: run.n, l: run.lvl, u: run.used }, segs: segs.map(x => Object.assign({}, x)), q, note: `t = ${t}：` + ev.join('') }); ev = []; };
+    const snap = () => { if (!ev.length) return; F.push({ t, Q: Q.map(x => x.map(p => p.n)), io: io.map(p => [p.n, `<b>${p.n}</b> 還要 ${p.ioLeft}`]), done: P.filter(p => p.fin != null).map(p => p.n), run: run && { n: run.n, l: run.lvl, u: run.used }, segs: segs.map(x => Object.assign({}, x)), q, note: `t = ${t}：` + ev.join('') }); ev = []; };
     const total = P.reduce((a, p) => a + p.bt, 0);
-    F.push({ t: 0, Q: [[], [], []], io: [], run: null, segs: [], q, note: `三層佇列：${qn(0)}、${qn(1)}、${qn(2)}。新來的都進 Q0；上面有人就先跑上面的。用完整個時間片還沒做完 → 降一層；時間片還沒用完就去做 I/O → 留在原層。${S ? `每 ${S} 個時間單位，全部升回 Q0（防止飢餓）。` : '沒有升級。'}` });
+    F.push({ t: 0, Q: [[], [], []], io: [], done: [], run: null, segs: [], q, note: `三層佇列：${qn(0)}、${qn(1)}、${qn(2)}。新來的都進 Q0；上面有人就先跑上面的。用完整個時間片還沒做完 → 降一層；時間片還沒用完就去做 I/O → 留在原層。${S ? `每 ${S} 個時間單位，全部升回 Q0（防止飢餓）。` : '沒有升級。'}` });
     for (let guard = 0; guard < 400; guard++) {
       P.filter(p => p.at === t).forEach(p => { Q[0].push(p); ev.push(`${p.n} 到了，進 Q0。`); });
       for (const p of io.slice()) if (p.ioLeft === 0) { io.splice(io.indexOf(p), 1); Q[p.lvl].push(p); ev.push(once('ioback', `${p.n} 的 I/O 做完，回 Q${p.lvl}（它沒用完時間片，不降級）。`, `${p.n} 的 I/O 做完，回 Q${p.lvl}。`)); }
@@ -2227,16 +2233,18 @@ const MQ = {
       if (t > total * 6 + 50) break;
     }
     const L = F[F.length - 1]; L.end = true;
+    const endAll = Math.max(1, ...L.segs.map(x => x.e)); F.forEach(f => f.endAll = endAll);   // 甘特圖從頭就用最後的總長當比例尺，已經畫的段不會一直縮
     L.note += ` 全部做完。周轉：${P.map(p => `${p.n} ${p.fin - p.at}`).join('、')}。`;
     return F;
   },
   render(f, st) {
-    const row = (h, items, cls) => `<div class="mq-row"><span class="mq-h">${h}</span>${items.length ? items.map(x => `<span class="wp-c ${cls}">${x}</span>`).join('') : '<span class="muted small">（空）</span>'}</div>`;
+    // 每個行程的方塊都帶 data-k＝名字：從一排換到另一排（降級、上 CPU、去 I/O、做完）會滑過去，眼睛跟得到
+    const row = (h, items, cls, empty = '（空）') => `<div class="mq-row"><span class="mq-h">${h}</span>${items.length ? items.map(([k, x]) => `<span class="wp-c ${cls}" data-k="${esc(k)}">${x}</span>`).join('') : `<span class="muted small">${empty}</span>`}</div>`;
     const qh = l => l < 2 ? `Q${l}　片 ${f.q[l]}` : 'Q2　FCFS';
-    let h = `<div class="mq">${[0, 1, 2].map(l => row(qh(l), f.Q[l].map(n => `<b>${n}</b>`), '')).join('')}`;
-    h += `<div class="mq-row"><span class="mq-h">CPU</span>${f.run ? `<span class="wp-c on"><b>${f.run.n}</b>（Q${f.run.l}${f.run.l < 2 ? `，片 ${f.q[f.run.l]}` : ''}）</span>` : '<span class="muted small">閒著</span>'}</div>`;
-    h += row('I/O', f.io, 'mq-io') + '</div>';
-    st.innerHTML = h + (f.segs.length ? ganttSvg(f.segs, f.segs.length) : '') + '<p class="lm-cap">甘特圖：每一段是誰在用 CPU（顏色只用來分行程）</p>';
+    let h = `<div class="mq">${[0, 1, 2].map(l => row(qh(l), f.Q[l].map(n => [n, `<b>${n}</b>`]), '')).join('')}`;
+    h += row('CPU', f.run ? [[f.run.n, `<b>${f.run.n}</b>（Q${f.run.l}${f.run.l < 2 ? `，片 ${f.q[f.run.l]}` : ''}）`]] : [], 'on', '閒著');
+    h += row('I/O', f.io, 'mq-io') + row('做完', (f.done || []).map(n => [n, `<b>${n}</b>`]), 'ok', '') + '</div>';
+    st.innerHTML = h + (f.segs.length ? ganttSvg(f.segs, f.segs.length, f.endAll) : '') + '<p class="lm-cap">甘特圖：每一段是誰在用 CPU（顏色只用來分行程）</p>';
   },
 };
 Labs.reg({
@@ -2560,8 +2568,9 @@ Labs.reg({
     f.jobs.forEach((j, k) => {
       const w = j.t * sc, on = f.pair != null && (k === f.pair || k === f.pair + 1);
       c += j.t; ends.push(c);
-      body += `<g class="lm-node ${on ? 'on' : ''} ${f.ok ? 'ok' : ''}"><rect x="${x}" y="22" width="${w}" height="30" rx="4"/><text x="${x + w / 2}" y="42">${j.t}</text></g>`;
-      body += LM.text(x + w / 2, 15, j.n, on ? 'hl' : '');
+      // 一個工作一組（data-k＝工作名）：相鄰對調時兩塊滑過去換位置；下面的完成時間是累加的，不跟著動
+      body += `<g data-k="${j.n}"><g class="lm-node ${on ? 'on' : ''} ${f.ok ? 'ok' : ''}"><rect x="${x}" y="22" width="${w}" height="30" rx="4"/><text x="${x + w / 2}" y="42">${j.t}</text></g>`;
+      body += LM.text(x + w / 2, 15, j.n, on ? 'hl' : '') + '</g>';
       body += LM.line(x + w, 52, x + w, 60, '') + LM.text(x + w, 74, c, '');
       x += w;
     });
@@ -2601,8 +2610,9 @@ const BH = {
       const place = (n, d) => { maxD = Math.max(maxD, d); n._d = d; if (!n.c.length) { n._x = X + SL / 2; X += SL; } else { n.c.forEach(c => place(c, d + 1)); n._x = (n.c[0]._x + n.c[n.c.length - 1]._x) / 2; } };
       place(t, 0);
       if (X - x0 < MINW) { const sh = (MINW - (X - x0)) / 2, mv = n => { n._x += sh; n.c.forEach(mv); }; mv(t); X = x0 + MINW; }
-      const draw = n => { n.c.forEach(c => { edges += `<line class="lm-ln" x1="${n._x}" y1="${20 + n._d * LH}" x2="${c._x}" y2="${20 + c._d * LH}"/>`; draw(c); });
-        nodes += `${on.includes(n.k) && n === t ? `<circle class="bh-ring" cx="${n._x}" cy="${20 + n._d * LH}" r="${R + 4}"/>` : ''}<circle class="cg-n cl-${n.src === 1 ? 1 : 4}" cx="${n._x}" cy="${20 + n._d * LH}" r="${R}"/><text class="lm-t bh-k" x="${n._x}" y="${24.5 + n._d * LH}" text-anchor="middle">${n.k}</text>`; };
+      // 節點帶 data-k、邊帶兩端 key：進位合併時，被接到下面的那棵整棵滑過去
+      const draw = n => { n.c.forEach(c => { edges += `<line class="lm-ln" data-a="${n.k}" data-b="${c.k}" x1="${n._x}" y1="${20 + n._d * LH}" x2="${c._x}" y2="${20 + c._d * LH}"/>`; draw(c); });
+        nodes += `<g data-k="${n.k}">${on.includes(n.k) && n === t ? `<circle class="bh-ring" cx="${n._x}" cy="${20 + n._d * LH}" r="${R + 4}"/>` : ''}<circle class="cg-n cl-${n.src === 1 ? 1 : 4}" cx="${n._x}" cy="${20 + n._d * LH}" r="${R}"/><text class="lm-t bh-k" x="${n._x}" y="${24.5 + n._d * LH}" text-anchor="middle">${n.k}</text></g>`; };
       draw(t);
       g._mid = (x0 + X) / 2; X += GAP;
     }
@@ -3676,7 +3686,7 @@ Labs.reg({
     return F;
   },
   render(f, st) {
-    const chip = (x, c = '') => `<span class="mn-t ${c}">${x}</span>`, list = (a, c) => (a.length ? a.map(x => chip(x, c)).join('') : '<span class="mn-e">—</span>');
+    const chip = (x, c = '') => `<span class="mn-t ${c}" data-k="${x}">${x}</span>`, list = (a, c) => (a.length ? a.map(x => chip(x, c)).join('') : '<span class="mn-e">—</span>');
     const C = MN.code(f.chk), res = {};
     f.cond.forEach(x => { res[x] = f.chk === 'while' ? 0 : 1; });
     f.entry.forEach(x => { if (f.woke[x]) res[x] = f.pc[x]; });
@@ -3944,10 +3954,11 @@ Labs.reg({
     const W = Math.max(x0, 60), H = 22 + maxd * dy + 24, hl = new Set(f.hl);
     let b = '';
     if (rootsP.length > 1) b += LM.line(rootsP[0].x, rootsP[0].y, rootsP[rootsP.length - 1].x, rootsP[0].y, 'fh-rl');
-    E.forEach(([p, c]) => { b += LM.line(p.x, p.y, c.x, c.y, 'fh-e'); });
+    // 節點帶 data-k、邊帶兩端的 key：合併、剪下來的時候整棵滑到新位置，不是瞬間跳
+    E.forEach(([p, c]) => { b += LM.line(p.x, p.y, c.x, c.y, 'fh-e').replace('<line', `<line data-a="${p.n.k}" data-b="${c.n.k}"`); });
     P.forEach(p => {
       const cls = ['fh-n', hl.has(p.n.k) ? 'cur' : '', p.n.mark ? 'mk' : '', p.n.k === f.min && rootsP.some(r => r.n === p.n) ? 'min' : ''].join(' ');
-      b += `<circle class="${cls}" cx="${p.x}" cy="${p.y}" r="${R}"/>` + LM.text(p.x, p.y + 4.5, p.n.k, 'fh-t');
+      b += `<g data-k="${p.n.k}"><circle class="${cls}" cx="${p.x}" cy="${p.y}" r="${R}"/>` + LM.text(p.x, p.y + 4.5, p.n.k, 'fh-t') + '</g>';
     });
     const A = f.A ? `　度數表：${f.A.length ? f.A.map(([d, k]) => `${d}→${k}`).join('　') : '空'}` : '';
     st.innerHTML = (f.forest.length ? LM.W(W, H, b, 'fh') : '<p class="lm-cap">（空）</p>')
@@ -4208,7 +4219,18 @@ Labs.reg({
     F.push({ ...base, v: v0, show: 4, done: true, tag: `u·v = ${f(d)}`, note: `內積就是「影子長 × |u|」：夾角小於 90° 是正，剛好 90° 是 0（正交），大於 90° 是負；最大是 |u||v|、最小是 −|u||v|。` });
     return F;
   },
+  // 轉一圈那幾步：v 從上一步的方向轉到這一步（0.6 秒），影子和 u·v 跟著連續變，不是一格一格跳
   render(f, st) {
+    const A = st._dt || (st._dt = {}), p = A.f, me = Labs.get('dot'); cancelAnimationFrame(A.raf); A.f = f;
+    const same = p && p.u === f.u && p.show >= 4 && f.show >= 4 && (p.v[0] !== f.v[0] || p.v[1] !== f.v[1]);
+    if (!same || (window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches)) return me.paint(f, st);
+    const a0 = Math.atan2(p.v[1], p.v[0]), l0 = Math.hypot(...p.v), l1 = Math.hypot(...f.v);
+    let da = Math.atan2(f.v[1], f.v[0]) - a0; while (da > Math.PI) da -= 2 * Math.PI; while (da < -Math.PI) da += 2 * Math.PI;
+    const t0 = performance.now(), ez = u => u < .5 ? 2 * u * u : 1 - Math.pow(-2 * u + 2, 2) / 2;
+    const tick = now => { const u = Math.min(1, (now - t0) / 600), e = ez(u), a = a0 + da * e, l = l0 + (l1 - l0) * e; me.paint(u < 1 ? Object.assign({}, f, { v: [l * Math.cos(a), l * Math.sin(a)] }) : f, st); if (u < 1) A.raf = requestAnimationFrame(tick); };
+    tick(t0);
+  },
+  paint(f, st) {
     const S = 260, P = 18, sc = (S - 2 * P) / (2 * f.lim), X = x => P + (x + f.lim) * sc, Y = y => P + (f.lim - y) * sc;
     let b = '<defs>' + ['u', 'v'].map(k => `<marker id="dt-${k}" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" class="dt-m${k}"/></marker>`).join('') + '</defs>';
     if (f.lim <= 8) for (let i = -f.lim; i <= f.lim; i++) b += `<line class="dt-g" x1="${X(i)}" y1="${Y(-f.lim)}" x2="${X(i)}" y2="${Y(f.lim)}"/><line class="dt-g" x1="${X(-f.lim)}" y1="${Y(i)}" x2="${X(f.lim)}" y2="${Y(i)}"/>`;
@@ -5276,7 +5298,8 @@ Labs.reg({
   },
   render(f, st) {
     const row = f.buf.map(x => x || '·');
-    const mark = f.buf.map((_, i) => [i === f.out ? 'out' : '', i === f.inP ? 'in' : ''].filter(Boolean).join(' '));
+    // in／out 指標各是一個 data-k：往下一格移的時候滑過去，看得出是「指標在走」
+    const mark = f.buf.map((_, i) => [i === f.out ? 'out' : '', i === f.inP ? 'in' : ''].filter(Boolean).map(t => `<span data-k="${t}">${t}</span>`).join(' '));
     const cls = (i, j) => (!j ? '' : i === 0 && (j - 1 === f.hl.cell || j - 1 === f.hl.cell2) ? 'cur' : i === 0 && f.hl.full ? 'ipc-w' : '');
     const who = [['生產者', f.waitP ? `等（手上有 ${f.waitP}）` : '在跑', f.waitP], ['消費者', f.waitC ? '等' : '在跑', f.waitC]];
     st.innerHTML = `<div class="mn-h">${f.mode === 'shm' ? '緩衝區：共享記憶體（兩個行程直接讀寫）' : '緩衝區：核心裡的信箱'}</div>`

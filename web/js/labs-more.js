@@ -79,12 +79,13 @@ Labs.reg({
       F.push({ size, cap, cost: cost.slice(), total, i, moved, note: moved ? `第 ${i} 次：滿了，搬 ${moved} 個到新陣列（容量 ${cap}）。` : `第 ${i} 次：直接放進去。` });
     }
     F.push(Object.assign({}, F[F.length - 1], { note: `總共 ${total}，平均每次 ${(total / n).toFixed(2)}${v.g === 'add' ? '：會隨 n 變大' : '：不超過 3'}。`, end: true }));
+    F.forEach(f => Object.assign(f, { capAll: cap, nAll: n, cMax: Math.max(...cost) }));   // 格子寬和長條比例尺照最後的樣子定，前面的不會一直縮
     return F;
   },
   render(f, st) {
     const cells = Array.from({ length: f.cap }, (_, k) => k < f.size ? '■' : '');
-    const arr = svgArray(cells, { cls: k => k === f.size - 1 ? 'hl' : k < f.size ? '' : 'probe' });
-    st.innerHTML = `<p class="lm-cap">容量 ${f.cap}，已用 ${f.size}</p>${arr}${svgBars(f.cost, { cls: k => f.cost[k] > 1 ? 'hl' : '' })}<p class="lm-cap">每次插入的成本　總和 <b>${f.total}</b>　平均 <b>${(f.total / f.i).toFixed(2)}</b></p>`;
+    const arr = svgArray(cells, { n: f.capAll, cls: k => k === f.size - 1 ? 'hl' : k < f.size ? '' : 'probe' });
+    st.innerHTML = `<p class="lm-cap">容量 ${f.cap}，已用 ${f.size}</p>${arr}${svgBars(f.cost, { n: f.nAll, max: f.cMax, cls: k => f.cost[k] > 1 ? 'hl' : '' })}<p class="lm-cap">每次插入的成本　總和 <b>${f.total}</b>　平均 <b>${(f.total / f.i).toFixed(2)}</b></p>`;
   },
 });
 
@@ -110,7 +111,7 @@ Labs.reg({
     return F;
   },
   render(f, st) {
-    const q = svgArray(f.Q, { cls: k => f.pick && k === f.Q.indexOf(f.pick[0] + f.pick[1]) ? 'hl' : '' });
+    const q = svgArray(f.Q, { keys: true, cls: k => f.pick && k === f.Q.indexOf(f.pick[0] + f.pick[1]) ? 'hl' : '' });
     const t = f.tree ? svgTree(f.tree, { hl: f.tree ? [f.tree.k] : [] }) : '';
     const c = f.codes ? htmlTable(f.codes.map(([ch, w, s]) => [ch, w, `<code>${s}</code>`]), { head: ['字元', '頻率', '碼'] }) : '';
     st.innerHTML = `<p class="lm-cap">佇列</p>${q}${t}${c}`;
@@ -443,15 +444,15 @@ Labs.reg({
     const seq = [a0, a1]; for (let i = 2; i < 10; i++) seq.push(c1 * seq[i - 1] + c2 * seq[i - 2]);
     const F = [{ seq: seq.slice(0, 2), note: `a₀ = ${a0}、a₁ = ${a1}` }];
     for (let i = 2; i < 10; i++) F.push({ seq: seq.slice(0, i + 1), note: `a${'₀₁₂₃₄₅₆₇₈₉'[i]} = ${c1}·${seq[i - 1]} + ${c2}·${seq[i - 2]} = ${seq[i]}` });
-    if (D < 0) { F.push({ seq, note: `r² = ${c1}r + ${c2} 的判別式 < 0：複數根，數列會震盪。`, end: true }); return F; }
+    if (D < 0) { F.push({ seq, note: `r² = ${c1}r + ${c2} 的判別式 < 0：複數根，數列會震盪。`, end: true }); F.forEach(f => f.all = seq); return F; }
     const r1 = (c1 + Math.sqrt(D)) / 2, r2 = (c1 - Math.sqrt(D)) / 2;
-    if (Math.abs(D) < 1e-12) { const al = a0, be = a1 / r1 - a0; F.push({ seq, note: `重根 r = ${LM.fmt(r1)}：aₙ = (${LM.fmt(al)} + ${LM.fmt(be)}n)·${LM.fmt(r1)}ⁿ`, end: true }); return F; }
+    if (Math.abs(D) < 1e-12) { const al = a0, be = a1 / r1 - a0; F.push({ seq, note: `重根 r = ${LM.fmt(r1)}：aₙ = (${LM.fmt(al)} + ${LM.fmt(be)}n)·${LM.fmt(r1)}ⁿ`, end: true }); F.forEach(f => f.all = seq); return F; }
     const be = (a1 - a0 * r1) / (r2 - r1), al = a0 - be;
     F.push({ seq, note: `r² = ${c1}r + ${c2} → r = ${LM.fmt(r1)}、${LM.fmt(r2)}` });
     F.push({ seq, note: `aₙ = ${LM.fmt(al)}·${LM.fmt(r1)}ⁿ + ${LM.fmt(be)}·(${LM.fmt(r2)})ⁿ；長期看最大的根 ${LM.fmt(Math.max(Math.abs(r1), Math.abs(r2)))}`, end: true });
-    return F;
+    F.forEach(f => f.all = seq); return F;
   },
-  render(f, st) { st.innerHTML = svgBars(f.seq.map(x => Math.abs(x)), { cls: k => k === f.seq.length - 1 ? 'hl' : f.seq[k] < 0 ? 'probe' : '' }) + `<p class="lm-cap">${f.seq.join('、')}</p>`; },
+  render(f, st) { st.innerHTML = svgBars(f.seq.map(x => Math.abs(x)), { n: 10, max: Math.max(1, ...f.all.map(Math.abs)), cls: k => k === f.seq.length - 1 ? 'hl' : f.seq[k] < 0 ? 'probe' : '' }) + `<p class="lm-cap">${f.seq.join('、')}</p>`; },
 });
 
 /* ============ Havel–Hakimi（離散：dm-graph） ============ */
