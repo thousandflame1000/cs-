@@ -2851,3 +2851,6 @@ svg.lm.ls-w .lm-t.ls-tk { font: 11px var(--f-mono); fill: var(--ink-2); }
 svg.lm .svd-sq{fill:none;stroke:var(--ink-2);stroke-width:1.2;opacity:.5}
 svg.lm .lm-vec circle{fill:currentColor}
 svg.lm .lm-vec.b1 circle{fill:var(--accent)} svg.lm .lm-vec.b2 circle{fill:var(--star)}
+/* 平面圖：新圍出來的面＝這一步（藍）；還沒加進來的點只留淡淡的虛線位置 */
+svg .pl-face { fill: color-mix(in srgb, var(--accent) 18%, transparent); stroke: none; }
+svg .sc-n.pl-off { fill: none; stroke: var(--line); stroke-dasharray: 3 3; }

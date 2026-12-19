@@ -115,7 +115,8 @@ Labs.reg({
   },
   render(f, st) {
     const t = htmlTable(f.T.map((r, i) => [f.one ? '暫存器' : i, r[0], r[1]]), { head: [f.one ? '' : '段', 'base', 'limit'], cls: i => i === f.cur ? (f.bad ? 'over' : 'cur') : '' });
-    const o = f.out.length ? htmlTable(f.out.map(r => [r[0], r[1]]), { head: ['邏輯位址', '實體位址'], cls: (i, j) => j === 1 ? (f.out[i][2] ? 'over' : 'ok') : '' }) : '';
+    // 右邊的表一開始就畫（只有表頭），左邊的表才不會在第一筆結果出來時被擠過去
+    const o = htmlTable(f.out.map(r => [r[0], r[1]]), { head: ['邏輯位址', '實體位址'], cls: (i, j) => j === 1 ? (f.out[i][2] ? 'over' : 'ok') : '' });
     st.innerHTML = `<div class="lf-row" style="align-items:flex-start;gap:16px;flex-wrap:wrap;justify-content:center">${t}${o}</div><p class="lm-cap">綠：算出來的實體位址　紅：越界，trap</p>`;
   },
 });
@@ -3336,7 +3337,7 @@ Labs.reg({
   },
   render(f, st) {
     if (!f.bars) {
-      st.innerHTML = `<p class="lm-cap">${f.bad ? '錯誤版' : 'Fisher–Yates'}　<b>${f.tag}</b></p>` + svgArray(f.arr, { base: 1, cls: i => (f.hi && f.hi.includes(i) ? 'hl' : '') });
+      st.innerHTML = svgArray(f.arr, { base: 1, cls: i => (f.hi && f.hi.includes(i) ? 'hl' : '') }) + `<p class="lm-cap">${f.bad ? '錯誤版' : 'Fisher–Yates'}　<b>${f.tag}</b></p>`;   // 說明一律在圖下面，跟後面的長條圖同一個位置
       return;
     }
     const k = f.bars.length, w = Math.min(40, Math.floor(300 / k)), W = k * w + 20, H = 170, max = Math.max(...f.bars), min = Math.min(...f.bars), avg = f.tot / k, sy = 110 / max, base = 130;
@@ -6174,8 +6175,9 @@ Labs.reg({
     let h = MLP.bar(parts, f.B);
     if (f.g) h += `<p class="mp-addr"><span class="${f.cur === 0 ? 'mp-on' : ''}">${f.g[0]}</span> <span class="${f.cur === 1 ? 'mp-on' : ''}">${f.g[1]}</span> <span class="${f.cur === 2 ? 'mp-on' : ''}">${f.g[2]}</span></p>`;
     if (f.rows) h += `<div class="sb-tbl">${htmlTable(f.rows, { cls: i => (i === f.rows.length - 1 ? (f.done ? 'ok' : 'cur') : '') })}</div>`;
-    if (f.orow) h += `<div class="sb-tbl">${htmlTable(f.orow.map(r => r.slice(0, 3)), { head: ['外層第幾項', '指到', '管的位址'], cls: i => (f.orow[i][3] ? 'ok' : 'mp-no') })}</div>`;
+    // 大小表一直在上面，外層表後來才出現、放下面：已經在看的東西不會被擠走
     if (f.sum) h += `<div class="sb-tbl">${htmlTable(f.sum, { head: ['', '怎麼算', '大小'], cls: (i, j) => (f.done && i === f.sum.length - 1 && j === 2 ? (f.win ? 'ok' : 'flt') : '') })}</div>`;
+    if (f.orow) h += `<div class="sb-tbl">${htmlTable(f.orow.map(r => r.slice(0, 3)), { head: ['外層第幾項', '指到', '管的位址'], cls: i => (f.orow[i][3] ? 'ok' : 'mp-no') })}</div>`;
     const lg = [f.cur != null && f.cur >= 0 ? '藍：這一步在用的位元' : '', f.orow ? (f.done && f.win ? '綠：有建內層表／合計比單層省' : '綠：有建內層表') : '', f.orow && f.orow.some(r => !r[3]) ? '淡：空的，不用建' : '', f.done && f.sum && !f.win ? '紅：合計比單層還大' : '', f.rows && f.done ? '綠：查到的實體位址' : '', f.parts[0].t === 'L1' ? 'L1＝最外層，數字＝吃幾位元' : '', f.parts.some(p => p.c.includes('mp-top')) ? '虛線：最外層沒用滿' : ''].filter(Boolean);
     st.innerHTML = h + (lg.length ? `<p class="lm-cap">${lg.join('　')}</p>` : '');
   },
@@ -6504,5 +6506,72 @@ Labs.reg({
     const t0 = performance.now(), ez = u => u < .5 ? 2 * u * u : 1 - Math.pow(-2 * u + 2, 2) / 2;
     const tick = now => { const u = Math.min(1, (now - t0) / 900); st.innerHTML = SVD.draw(f, f.k, ez(u)) + cap(f.k); if (u < 1) S.raf = requestAnimationFrame(tick); };
     tick(t0);
+  },
+});
+
+/* ============ 平面圖：一條一條加邊，V − E + F 不變（離散：dm-graph#4） ============ */
+const PLN = {
+  G: {
+    prism: { name: '三角柱', P: { A: [.5, .04], B: [.96, .92], C: [.04, .92], a: [.5, .4], b: [.67, .7], c: [.33, .7] }, E: 'A-B B-C C-A A-a B-b a-b C-c b-c c-a' },
+    k4: { name: 'K₄', P: { 1: [.5, .04], 2: [.96, .92], 3: [.04, .92], 4: [.5, .6] }, E: '1-2 2-3 3-1 1-4 2-4 3-4' },
+    k5: { name: 'K₅', P: { 1: [.5, .04], 2: [.97, .38], 3: [.8, .95], 4: [.2, .95], 5: [.03, .38] }, E: '1-2 2-3 3-4 4-5 5-1 1-3 1-4 2-4 2-5 3-5' },
+    k33: { name: 'K₃,₃', P: { 家1: [.12, .1], 家2: [.5, .1], 家3: [.88, .1], 水: [.12, .9], 電: [.5, .9], 氣: [.88, .9] }, E: '家1-水 家1-電 家1-氣 家2-水 家2-電 家2-氣 家3-水 家3-電 家3-氣' },
+  },
+  // 加邊前兩端已經連通：沿著原本的最短路徑繞回來，就是新圍出來的那一塊
+  path(adj, s, t) { const pr = { [s]: null }, q = [s]; while (q.length) { const x = q.shift(); if (x === t) break; for (const y of adj[x] || []) if (!(y in pr)) { pr[y] = x; q.push(y); } } if (!(t in pr)) return null; const p = []; for (let x = t; x != null; x = pr[x]) p.push(x); return p; },
+};
+Labs.reg({
+  id: 'planar', title: '平面圖：加一條邊，V − E + F 不變', subject: 'dm', lessons: ['dm-graph'],
+  desc: '一條一條加邊：接到新點 V、E 各加 1；兩端本來就連通就圍出一個新面，E、F 各加 1。所以 V − E + F 永遠是 2。再用它推出 E ≤ 3V − 6，數 K₅、K₃,₃ 的邊',
+  form: [{ id: 'g', label: '圖', type: 'select', value: 'prism', options: [['prism', '三角柱（6 點 9 邊）'], ['k4', 'K₄'], ['k5', 'K₅'], ['k33', 'K₃,₃（三戶接水電瓦斯）']] },
+    { id: 'mode', label: '看什麼', type: 'select', value: 'euler', options: [['euler', '加邊數面：V − E + F'], ['bound', '數邊：超過上限就畫不平']] }],
+  presets: [{ name: '剛剛的填空：6 點 9 條邊', v: { g: 'prism', mode: 'euler' } }, { name: 'K₄', v: { g: 'k4', mode: 'euler' } },
+    { name: 'K₅：數到第 10 條', v: { g: 'k5', mode: 'bound' } }, { name: 'K₃,₃：要用 2V − 4', v: { g: 'k33', mode: 'bound' } }],
+  build(v) {
+    const g = PLN.G[v.g]; if (!g) throw new Error('選一個圖');
+    const E = g.E.split(' ').map(s => s.split('-')), F = [], N = Object.keys(g.P), V = N.length;
+    if (v.mode === 'bound') {
+      const b3 = 3 * V - 6, b2 = 2 * V - 4, tri = v.g !== 'k33';
+      F.push({ g, mode: 'bound', n: 0, V, b3, b2, tri, note: tri ? `${g.name}：${V} 個點。簡單平面圖每個面至少 3 條邊圍、每條邊碰 2 個面，所以 3F ≤ 2E；代進 V − E + F = 2，得到 E ≤ 3V − 6 = ${b3}。一條一條數邊。` : `${g.name}：${V} 個點，3V − 6 = ${b3}。但它是二分圖、沒有三角形，每個面至少 4 條邊：4F ≤ 2E，得到更緊的 E ≤ 2V − 4 = ${b2}。一條一條數邊。` });
+      E.forEach((e, i) => {
+        const k = i + 1, lim = tri ? b3 : b2, over = k > lim, first = k === lim + 1;
+        F.push({ g, mode: 'bound', n: k, V, b3, b2, tri, over, note: first ? (tri ? `第 ${k} 條 ${e[0]}–${e[1]}：超過 3V − 6 = ${b3}。平面圖不可能有這麼多邊，${g.name} 不是平面圖。` : `第 ${k} 條 ${e[0]}–${e[1]}：還沒超過 3V − 6 = ${b3}（用它擋不住），但超過 2V − 4 = ${b2}：${g.name} 不是平面圖。`) : `第 ${k} 條 ${e[0]}–${e[1]}。` + (over ? '' : `還在上限 ${lim} 以內。`) });
+      });
+      F[F.length - 1].end = true;
+      F[F.length - 1].note += tri ? '不管怎麼重畫，一定有邊交叉。' : '三戶人家接水電瓦斯，一定有兩條管線交叉。';
+      return F;
+    }
+    const on = new Set([E[0][0]]), adj = {}, add = (x, y) => { (adj[x] = adj[x] || []).push(y); (adj[y] = adj[y] || []).push(x); };
+    let nv = 1, ne = 0, nf = 1; const done = [];
+    F.push({ g, mode: 'euler', on: [...on], done: [], V: nv, E: ne, F: nf, ch: [], note: `先放一個點 ${E[0][0]}：V = 1、E = 0、F = 1（整張紙就是一個面）。V − E + F = 2。` });
+    for (const [x, y] of E) {
+      const p = on.has(x) && on.has(y) ? PLN.path(adj, x, y) : null, nw = on.has(x) ? y : x;
+      ne++; if (p) nf++; else { nv++; on.add(nw); }
+      add(x, y); done.push([x, y]);
+      F.push({ g, mode: 'euler', on: [...on], done: done.slice(), cur: [x, y], face: p, V: nv, E: ne, F: nf, ch: p ? [1, 2] : [0, 1],
+        note: p ? `加 ${x}–${y}：兩端本來就連通，這條邊把一個面切成兩塊（藍色是新圍出來的）。E +1、F +1，V − E + F 還是 2。` : `加 ${x}–${y}：${nw} 是新的點。V +1、E +1，面數不變，V − E + F 還是 2。` });
+    }
+    F.push({ g, mode: 'euler', on: [...on], done: done.slice(), V: nv, E: ne, F: nf, ch: [], end: true, note: `畫完：V = ${nv}、E = ${ne}、F = ${nf}（外面那塊也算）。每加一條邊，V − E + F 都不變，從 2 開始就永遠是 2：這就是歐拉公式的證明。` });
+    return F;
+  },
+  render(f, st) {
+    const W = 320, H = 250, m = 22, P = k => [m + f.g.P[k][0] * (W - 2 * m), m + f.g.P[k][1] * (H - 2 * m)], g = f.g;
+    const E = g.E.split(' ').map(s => s.split('-')), key = e => [...e].sort().join('-');
+    let s = '';
+    if (f.face) s += `<polygon class="pl-face" points="${f.face.map(k => P(k).join(',')).join(' ')}"/>`;
+    if (f.mode === 'bound') {
+      E.forEach((e, i) => { if (i >= f.n) return; const [a, b] = [P(e[0]), P(e[1])], lim = f.tri ? f.b3 : f.b2; s += `<line class="sc-e ${i === f.n - 1 ? (i + 1 > lim ? 'bad' : 'on') : i + 1 > lim ? 'bad' : ''}" x1="${a[0]}" y1="${a[1]}" x2="${b[0]}" y2="${b[1]}"/>`; });
+      Object.keys(g.P).forEach(k => { const [x, y] = P(k); s += `<circle class="sc-n" cx="${x}" cy="${y}" r="${k.length > 1 ? 17 : 14}"/>` + LM.text(x, y + 5, k, 'sc-t'); });
+      const lim = f.tri ? f.b3 : f.b2;
+      const t = htmlTable([[String(f.n), String(f.b3), f.tri ? '—' : String(f.b2)]], { head: ['E（數到）', '3V − 6', '2V − 4（沒三角形）'], cls: (i, j) => j === 0 ? (f.n > lim ? 'flt' : f.n ? 'cur' : '') : (j === (f.tri ? 1 : 2) && f.over ? 'flt' : '') });
+      st.innerHTML = LM.W(W, H, s) + `<div class="sb-tbl">${t}</div><p class="lm-cap">藍：剛數的邊　紅：超過上限的邊</p>`;
+      return;
+    }
+    const cur = f.cur ? key(f.cur) : '', on = new Set(f.on);
+    E.forEach(e => { if (!f.done.some(d => key(d) === key(e))) return; const [a, b] = [P(e[0]), P(e[1])]; s += `<line class="sc-e ${key(e) === cur ? 'on' : 'tr'}" x1="${a[0]}" y1="${a[1]}" x2="${b[0]}" y2="${b[1]}"/>`; });
+    Object.keys(g.P).forEach(k => { const [x, y] = P(k), ok = on.has(k); s += `<circle class="sc-n ${ok ? (f.cur && !f.face && (k === f.cur[0] || k === f.cur[1]) && f.V && k === [...on].pop() ? 'cur' : 'vis') : 'pl-off'}" cx="${x}" cy="${y}" r="${k.length > 1 ? 17 : 14}"/>` + (ok ? LM.text(x, y + 5, k, 'sc-t') : ''); });
+    const sum = f.V - f.E + f.F;
+    const t = htmlTable([[String(f.V), String(f.E), String(f.F), String(sum)]], { head: ['V', 'E', 'F', 'V − E + F'], cls: (i, j) => j === 3 ? 'ok' : f.ch.includes(j) ? 'cur' : '' });
+    st.innerHTML = LM.W(W, H, s) + `<div class="sb-tbl">${t}</div><p class="lm-cap">藍：這一步加的邊、新的點或新圍出來的面，和跟著加 1 的數　綠：V − E + F</p>`;
   },
 });

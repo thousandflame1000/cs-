@@ -72,19 +72,23 @@ const Labs = {
 };
 
 /* 手機上畫面比卡片寬：寬不到 1.7 倍就整張等比例縮到剛好（字最小約原本 0.6 倍，還看得清楚），再寬才留左右捲動 */
-function fitLab(stage) {
+function fitLab(stage, sl, near) {
   const W = stage.clientWidth; if (!W) return;
   stage.querySelectorAll('.svgwrap > svg[viewBox]').forEach(svg => {
     const w = +svg.getAttribute('width'), h = +svg.getAttribute('height');
     if (!w || !h || w <= W || W / w < 0.6) { svg.style.width = svg.style.height = ''; return; }
     svg.style.width = W + 'px'; svg.style.height = (h * W / w).toFixed(1) + 'px';
   });
-  // 表格放不下時會左右捲：每一步都把「現在這一格」捲到中間，不用自己去找
-  stage.querySelectorAll('.tbl').forEach(t => {
+  // 表格放不下時會左右捲：每一步都把「現在這一格」捲到中間，不用自己去找。
+  // 從上一步的位置平滑地捲過去（sl＝畫之前每個捲動區的位置），眼睛跟得上；跳步就直接到
+  const calm = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
+  stage.querySelectorAll('.tbl').forEach((t, k) => {
     if (t.scrollWidth <= t.clientWidth + 2) return;
+    if (sl && sl[k] != null) t.scrollLeft = sl[k];
     const c = t.querySelector('td.cur, th .curh, td.kk.cur'); if (!c) return;
     const r = c.getBoundingClientRect(), R = t.getBoundingClientRect();
-    t.scrollLeft = Math.max(0, t.scrollLeft + r.left - R.left - (t.clientWidth - r.width) / 2);
+    const to = Math.max(0, t.scrollLeft + r.left - R.left - (t.clientWidth - r.width) / 2);
+    if (near && !calm && t.scrollTo) t.scrollTo({ left: to, behavior: 'smooth' }); else t.scrollLeft = to;
   });
 }
 
@@ -94,11 +98,11 @@ function makePlayer(ctrl, note, stage, frames, render) {
   ctrl.innerHTML = `<button class="btn sm ic-only" data-a="first" aria-label="第一步" title="第一步">${ICON('first')}</button><button class="btn sm ic-only" data-a="prev" aria-label="上一步" title="上一步">${ICON('prev')}</button><button class="${pc}" data-a="play">${ICON('play')} 播放</button><button class="btn sm ic-only" data-a="next" aria-label="下一步" title="下一步">${ICON('next')}</button><button class="btn sm ic-only" data-a="last" aria-label="最後一步" title="最後一步">${ICON('last')}</button>
     <label class="spd">速度<input type="range" min="150" max="2000" step="50" value="${2150 - speed}" aria-label="速度"></label><span class="stepc"></span>`;
   let last = -1;
-  const keep = steady(note, stage, frames);
+  const keep = steady(note, stage, frames, render);
   const show = () => {
-    const f = frames[i], was = keep.before();
+    const f = frames[i], was = keep.before(), sl = [...stage.querySelectorAll('.tbl')].map(t => t.scrollLeft);
     note.innerHTML = f.note ? md(f.note) : '';
-    render(f, stage); fitLab(stage);
+    render(f, stage); fitLab(stage, sl, Math.abs(i - last) === 1);
     keep.after(was, Math.abs(i - last) === 1); last = i;
     $('.stepc', ctrl).textContent = `步驟 ${i + 1} / ${frames.length}`;
   };
@@ -127,26 +131,46 @@ function makePlayer(ctrl, note, stage, frames, render) {
    ① 說明欄高度取所有步驟裡最高的（說明在畫面上面，長短不一會把整個畫面推上推下）
    ② 畫面只長不縮　③ 同一張表的欄寬只變寬不變窄（數字變長時格子不會左右亂跳）
    ④ 只走一步時，這一步改到的格子閃一下藍框（表格自己有 data-noflash 就不閃，例如消去法自己標） */
-function steady(note, stage, frames) {
+function steady(note, stage, frames, render) {
   let w = -1, hmax = 0; const colw = new Map();
+  const tables = (root, fn) => root.querySelectorAll('table').forEach((t, k) => { const r0 = t.rows[0]; if (r0 && ![...r0.cells].some(c => c.colSpan > 1)) fn(t, k + ':' + r0.cells.length, r0); });
+  // 畫面裡一塊一塊往下疊的東西（樹、陣列、表、圖例）：每一塊都留它最高時的高度，上面那塊長高時，下面那塊才不會被推下去
+  const bh = new Map(), blocks = root => {
+    const kids = [...root.children], one = kids.length === 1 && kids[0].tagName === 'DIV' ? [...kids[0].children] : [], n = new Map();
+    // key＝哪一種東西（標籤＋第一個 class）＋它是第幾個這種東西：某一步多了一塊說明，其他塊還是認得出來
+    return [...kids.map(c => [c, '0']), ...one.map(c => [c, '1'])].map(([c, lv]) => { const sig = lv + c.tagName + '.' + ((c.getAttribute('class') || '').split(' ')[0]), k = n.get(sig) || 0; n.set(sig, k + 1); return [sig + '#' + k, c]; });
+  };
+  const grow = root => tables(root, (t, key, r0) => { const ws = colw.get(key) || []; [...r0.cells].forEach((c, j) => { ws[j] = Math.max(ws[j] || 0, c.offsetWidth); }); colw.set(key, ws); });
   const fit = () => {
-    if (!note.clientWidth || note.clientWidth === w) return;
-    w = note.clientWidth; const keep = note.innerHTML; let mx = 0;
+    // 寬度變了、或字型剛載完（載完前量到的字比較窄），都要重新量
+    const fk = note.clientWidth + ':' + (document.fonts ? document.fonts.status : '');
+    if (!note.clientWidth || fk === w) return;
+    w = fk; const keep = note.innerHTML; let mx = 0;
     note.style.minHeight = '';
     for (const f of frames.length > 200 ? [] : frames) { note.innerHTML = f.note ? md(f.note) : ''; mx = Math.max(mx, note.offsetHeight); }
     note.innerHTML = keep; if (mx) note.style.minHeight = mx + 'px';
-    stage.style.minHeight = ''; hmax = 0; colw.clear();
+    stage.style.minHeight = ''; hmax = 0; colw.clear(); bh.clear();
+    // 先在看不到的地方把每一步都畫一次：量出每一欄最寬多少、畫面最高多少，之後每一步都用這個尺寸，表格不會左右跳、下面的東西不會上下跳
+    if (render && frames.length <= 200 && stage.parentNode) {
+      const g = stage.cloneNode(false); g.removeAttribute('id'); g.setAttribute('aria-hidden', 'true');
+      g.style.cssText = `position:absolute;left:0;top:0;visibility:hidden;pointer-events:none;box-sizing:border-box;width:${stage.offsetWidth}px;min-height:0`;
+      stage.parentNode.appendChild(g);
+      // 最多花 50 ms：步驟很多的實驗只量前面那些，後面的照舊「只長不縮」
+      const t0 = performance.now();
+      try { for (const f of frames) { if (performance.now() - t0 > 50) break; render(f, g); fitLab(g); grow(g); blocks(g).forEach(([k, el]) => bh.set(k, Math.max(bh.get(k) || 0, el.offsetHeight))); hmax = Math.max(hmax, g.offsetHeight); } } catch (e) { colw.clear(); bh.clear(); hmax = 0; }
+      g.remove(); if (hmax) stage.style.minHeight = hmax + 'px';
+    }
   };
   const cells = t => [...t.rows].map(r => [...r.cells].map(c => c.textContent));
   return {
     before: () => { fit(); return [...stage.querySelectorAll('table')].map(cells); },
     after(was, near) {
       fit();
+      grow(stage);
+      // 每一格都設成量到的最寬（不只比較窄的那些）：只設一部分的話，100% 寬的表格會把多出來的空間重新分給沒設的欄，照樣會跳
+      blocks(stage).forEach(([k, el]) => { const h = bh.get(k); if (h > el.offsetHeight) el.style.minHeight = h + 'px'; });
+      tables(stage, (t, key, r0) => { const ws = colw.get(key); [...r0.cells].forEach((c, j) => { c.style.boxSizing = 'border-box'; c.style.width = ws[j] + 'px'; }); });
       stage.querySelectorAll('table').forEach((t, k) => {
-        const r0 = t.rows[0]; if (!r0 || [...r0.cells].some(c => c.colSpan > 1)) return;
-        const key = k + ':' + r0.cells.length, ws = colw.get(key) || [];
-        [...r0.cells].forEach((c, j) => { const x = c.getBoundingClientRect().width; if (x < ws[j]) c.style.width = ws[j] + 'px'; else ws[j] = x; });
-        colw.set(key, ws);
         const o = was[k], n = cells(t);
         if (!near || t.dataset.noflash || !o || o.length !== n.length || o.some((r, i) => r.length !== n[i].length)) return;
         [...t.rows].forEach((r, i) => [...r.cells].forEach((c, j) => { if (o[i][j] !== n[i][j]) c.classList.add('lx-chg'); }));
