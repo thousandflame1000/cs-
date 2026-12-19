@@ -6675,3 +6675,102 @@ Labs.reg({
     st.innerHTML = `<p class="snt-s">${s}</p><p class="snt-r${f.skel ? ' on' : ''}"><span class="snt-h">骨架</span>${esc(f.skel || '　')}</p><p class="snt-r${f.zh ? ' on' : ''}"><span class="snt-h">中文</span>${esc(f.zh || '　')}</p><p class="lm-cap">藍：這一步找的　虛線淡字：修飾，先放一邊　綠：骨架和翻譯</p>`;
   },
 });
+
+/* ============ 英文：閱讀測驗先看題目、回文章找證據（en-reading#4） ============ */
+// 文章、題目、選項從頭到尾不動；每個選項下面的判決先佔好一行，判到它才亮
+const EVD = {
+  sents: p => String(p).replace(/\s+/g, ' ').trim().split(/(?<=[.!?])\s+(?=[A-Z])/),
+  mark(t, ks) {
+    let h = esc(t);
+    ks.forEach(k => { if (!k) return; const re = new RegExp(k.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'gi'); h = h.replace(re, m => `<mark class="ev-k">${m}</mark>`); });
+    return h;
+  },
+  hit: (t, ks) => ks.some(k => k && t.toLowerCase().includes(k.toLowerCase())),
+  P1: 'Many students believe that studying late at night is the best way to prepare for an exam. However, recent studies suggest the opposite. When we sleep, the brain replays what we learned during the day and stores it more firmly. Students who slept eight hours remembered more than those who stayed up.',
+};
+Labs.reg({
+  id: 'evid', title: '閱讀測驗：先看題目，回文章找證據', subject: 'en', lessons: ['en-reading'],
+  desc: '先看題目抓關鍵字 → 回文章定位證據句 → 一個一個選項對證據：換句話說的留下，意思被改的（相反、太絕對、文章沒說）刪掉',
+  form: [{ id: 'p', label: '文章', type: 'area', rows: 4, wide: true, value: EVD.P1 },
+    { id: 'q', label: '題目', value: '根據文章，下面哪一個是正確的細節？', wide: true },
+    { id: 'k', label: '關鍵字（逗號分開）', value: 'eight hours', wide: true },
+    { id: 'o', label: '選項（每行：對或錯 | 選項 | 理由）', type: 'area', rows: 4, wide: true, value: '對 | 睡八小時的學生記得比較多 | 原文 slept eight hours remembered more 的換句話說\n錯 | 熬夜的學生記得比較多 | 跟原文相反：記得多的是睡飽的\n錯 | 所有學生都睡八小時 | 範圍變大：原文只說睡八小時的那一群' }],
+  presets: [{ name: '剛剛的細節題：eight hours', v: { p: EVD.P1, q: '根據文章，下面哪一個是正確的細節？', k: 'eight hours', o: '對 | 睡八小時的學生記得比較多 | 原文 slept eight hours remembered more 的換句話說\n錯 | 熬夜的學生記得比較多 | 跟原文相反：記得多的是睡飽的\n錯 | 所有學生都睡八小時 | 範圍變大：原文只說睡八小時的那一群' } },
+    { name: '剛剛的推論題：作者建議', v: { p: EVD.P1, q: '作者最可能建議學生怎麼做？', k: 'slept, stayed up', o: '對 | 考前維持正常睡眠 | 有證據：睡飽的記得比熬夜的多\n錯 | 永遠不要在晚上讀書 | 太絕對：文章只說熬夜不如睡覺\n錯 | 考前一天不要讀書 | 文章沒說' } },
+    { name: '剛剛的主旨題：轉折之後', v: { p: EVD.P1, q: '這段短文的主旨是？', k: 'However, opposite', o: '對 | 睡眠幫助記憶，熬夜讀書不一定比較好 | 轉折 However 之後是作者的觀點，後面兩句是證據\n錯 | 學生應該整晚讀書 | 跟作者相反：這是 However 前面被反駁的看法\n錯 | 大腦在白天記得比較多 | 文章沒說' } },
+    { name: '例題：電動車', v: { p: 'Electric cars produce no exhaust. Unfortunately, the electricity they use often comes from burning coal, so their overall benefit is smaller than many people think.', q: '主旨句是哪一句？作者的態度？', k: 'Unfortunately, smaller than many people think', o: '對 | 主旨在第二句，態度保留 | 轉折 Unfortunately 之後才是重點；第一句還承認沒有廢氣\n錯 | 主旨在第一句，作者大力支持電動車 | 第一句只是先讓一步，後面轉折\n錯 | 作者認為電動車完全沒用 | 太絕對：作者承認它沒有廢氣' } }],
+  build(v) {
+    const S = EVD.sents(v.p), ks = String(v.k).split(/[,，]/).map(x => x.trim()).filter(Boolean);
+    const O = String(v.o).split('\n').map(x => x.trim()).filter(Boolean).map(l => { const [a, t, r] = l.split('|').map(x => (x || '').trim()); if (!t) throw new Error(`看不懂「${l}」：寫成 對或錯 | 選項 | 理由`); return { ok: /^(對|o|✓|y)/i.test(a), t, r: r || '' }; });
+    if (!O.length) throw new Error('至少一個選項'); if (!ks.length) throw new Error('至少一個關鍵字');
+    const ev = S.map((s, i) => EVD.hit(s, ks) ? i : -1).filter(i => i >= 0), F = [], L = i => 'ABCDEFG'[i];
+    const base = { S, ks, O, q: v.q, ev };
+    F.push({ ...base, st: 0, judged: -1, note: '先看題目和選項，不要從第一個字開始讀全文。' });
+    F.push({ ...base, st: 1, judged: -1, note: `題目要找的關鍵字：${ks.join('、')}。` });
+    F.push({ ...base, st: 2, judged: -1, note: ev.length ? `回文章找關鍵字：在第 ${ev.map(i => i + 1).join('、')} 句。${ev.length > 1 ? '這幾句' : '這一句'}就是證據，只要細讀這裡。` : '文章裡找不到關鍵字：換同義字再找。' });
+    O.forEach((o, i) => F.push({ ...base, st: 3, judged: i, note: `${L(i)}. ${o.t}：${o.ok ? '留下' : '刪掉'}。${o.r}。` }));
+    const ans = O.map((o, i) => o.ok ? L(i) : '').filter(Boolean).join('、');
+    F.push({ ...base, st: 4, judged: O.length, end: true, note: `答案 ${ans}：它把證據句換句話說。錯的選項常是用了原文的字，但意思被改了。` });
+    return F;
+  },
+  render(f, st) {
+    const ks = f.st >= 1 ? f.ks : [], ev = new Set(f.st >= 2 ? f.ev : []);
+    const p = f.S.map((s, i) => `<span class="ev-s${ev.has(i) ? (f.st === 2 ? ' cur' : ' on') : ''}"><sup>${i + 1}</sup>${f.st >= 2 ? EVD.mark(s, f.ks) : esc(s)}</span>`).join(' ');
+    const o = f.O.map((x, i) => {
+      const done = i <= f.judged && f.judged >= 0, cur = i === f.judged, cl = done ? (x.ok ? 'ok' : 'no') : '';
+      return `<li class="ev-o ${cl}${cur ? ' cur' : ''}"><span class="ev-l">${'ABCDEFG'[i]}</span><span class="ev-t">${esc(x.t)}</span><span class="ev-v${done ? ' on' : ''}">${x.ok ? '✓ 留下' : '✗ 刪掉'}：${esc(x.r)}</span></li>`;
+    }).join('');
+    st.innerHTML = `<p class="ev-q"><span class="ev-h">題目</span>${EVD.mark(f.q, ks)}</p><ol class="ev-ol">${o}</ol><div class="ev-p"><span class="ev-h">文章</span>${p}</div><p class="lm-cap">藍：這一步在看的（關鍵字、證據句、選項）　綠：留下的選項　紅：刪掉的理由</p>`;
+  },
+});
+
+/* ============ 英文：克漏字一格一格判斷（en-reading#5） ============ */
+// 空格的寬度一開始就照最長的選項留好，填進答案時句子不會挪；每一格的判斷各佔一行，輪到才亮
+const CLZ = {
+  parse(t, b) {
+    const B = String(b).split('\n').map(x => x.trim()).filter(Boolean).map(l => {
+      const [n, chk, ans, oth, clue, why] = l.split('|').map(x => (x || '').trim());
+      if (!n || !ans) throw new Error(`看不懂「${l}」：寫成 編號 | 檢查什麼 | 正解 | 其他選項（／分開） | 線索字（逗號分開） | 理由`);
+      return { n, chk: chk || '', ans, oth: (oth || '').split(/[／/]/).map(x => x.trim()).filter(Boolean), clue: (clue || '').split(/[,，]/).map(x => x.trim()).filter(Boolean), why: why || '' };
+    });
+    if (!B.length) throw new Error('至少一格');
+    B.forEach(x => { if (!String(t).includes(`(${x.n})`)) throw new Error(`句子裡沒有 (${x.n})`); });
+    return B;
+  },
+};
+Labs.reg({
+  id: 'cloze', title: '克漏字：每一格先問缺什麼', subject: 'en', lessons: ['en-reading'],
+  desc: '一格一格來：先看這格文法上缺什麼（詞性、主詞動詞一致、時態與主被動、連接詞、搭配），找到決定它的線索字，再刪掉不合的選項',
+  form: [{ id: 't', label: '句子（空格寫成 (1)、(2)…）', type: 'area', rows: 2, wide: true, value: 'He avoided (1) the question. She decided (2) abroad.' },
+    { id: 'b', label: '每一格（編號 | 檢查什麼 | 正解 | 其他選項 | 線索字 | 理由）', type: 'area', rows: 3, wide: true, value: '1 | 搭配：avoid 後面接什麼 | answering | to answer | avoided | avoid 後面接動名詞 V-ing\n2 | 搭配：decide 後面接什麼 | to go | going | decided | decide 後面接不定詞 to＋原形' }],
+  presets: [{ name: '剛剛的寫：avoid、decide', v: { t: 'He avoided (1) the question. She decided (2) abroad.', b: '1 | 搭配：avoid 後面接什麼 | answering | to answer | avoided | avoid 後面接動名詞 V-ing\n2 | 搭配：decide 後面接什麼 | to go | going | decided | decide 後面接不定詞 to＋原形' } },
+    { name: 'The number of students…', v: { t: 'The number of students (1) increasing every year.', b: '1 | 主詞動詞一致：主詞是單數還是複數 | is | are／be | The number | 主詞是 the number（數量），單數；students 只是修飾' } },
+    { name: 'This bridge … 1937', v: { t: 'This bridge (1) in 1937.', b: '1 | 主動被動、時態 | was built | built／has building | This bridge, 1937 | 橋是被蓋的：be＋過去分詞；1937 年是過去' } },
+    { name: '連接詞與 whose', v: { t: '(1) the method is simple, it works very well. She is the writer (2) book won the prize.', b: '1 | 連接詞：前後順著還是轉折 | Although | Because／Therefore | simple, works very well | 簡單卻好用，是轉折\n2 | 關係詞：後面接什麼 | whose | who／which | book | 後面緊接名詞 book：whose＋名詞＝「…的」' } },
+    { name: '例題：線上課程', v: { t: 'Online courses have become popular (1) they are flexible. (2), many students find it hard to stay motivated, (3) is why some courses offer weekly meetings.', b: '1 | 連接詞：前後是什麼關係 | because | although | popular, flexible | 受歡迎是因為彈性，順著說\n2 | 連接詞：前後是什麼關係 | However | Therefore | popular, hard to stay motivated | 前面說好處、後面說困難，轉折\n3 | 關係詞：代替什麼 | which | what | find it hard to stay motivated | 前面有逗號，代替前面整句（很難保持動力）' } }],
+  build(v) {
+    const B = CLZ.parse(v.t, v.b), F = [], full = () => B.reduce((s, x) => s.replace(`(${x.n})`, x.ans), v.t);
+    F.push({ t: v.t, B, cur: -1, ph: 0, note: '先把整句讀完抓大意，不要一看到空格就填。' });
+    B.forEach((x, i) => {
+      F.push({ t: v.t, B, cur: i, ph: 1, note: `第 (${x.n}) 格先問：${x.chk}？線索：${x.clue.join('、') || '前後文'}。` });
+      F.push({ t: v.t, B, cur: i, ph: 2, note: `填 ${x.ans}。${x.why}。` + (x.oth.length ? `${x.oth.join('、')} 不合。` : '') });
+    });
+    F.push({ t: v.t, B, cur: B.length, ph: 2, end: true, note: `填完再讀一遍，通順才算數：${full()}` });
+    return F;
+  },
+  render(f, st) {
+    const B = f.B, now = B[f.cur], done = i => i < f.cur || (i === f.cur && f.ph === 2);
+    let h = esc(f.t);
+    if (now && f.ph >= 1) now.clue.forEach(c => { if (c.length < 2) return; const re = new RegExp(c.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'gi'); h = h.replace(re, m => `<mark class="cz-k">${m}</mark>`); });
+    B.forEach((x, i) => {
+      const w = Math.max(x.ans.length, ...x.oth.map(o => o.length)) + 3, cl = done(i) ? 'ok' : i === f.cur ? 'cur' : '';
+      h = h.replace(`(${esc(x.n)})`, `<span class="cz-b ${cl}" style="min-width:${w}ch"><sup>${esc(x.n)}</sup>${done(i) ? esc(x.ans) : ''}</span>`);
+    });
+    const rows = B.map((x, i) => {
+      const on = i < f.cur || i === f.cur && f.ph >= 1, dec = done(i);
+      const opts = [x.ans, ...x.oth].sort().map(o => `<span class="cz-o${dec ? (o === x.ans ? ' ok' : ' no') : ''}">${esc(o)}</span>`).join('');
+      return `<li class="cz-r${on ? ' on' : ''}${i === f.cur ? ' cur' : ''}"><span class="cz-n">(${esc(x.n)})</span><span class="cz-c">${esc(x.chk)}</span><span class="cz-os">${opts}</span></li>`;
+    }).join('');
+    st.innerHTML = `<p class="cz-s">${h}</p><ol class="cz-ol">${rows}</ol><p class="lm-cap">藍：這一格和決定它的線索字　綠：填進去的答案　紅字劃掉：不合的選項</p>`;
+  },
+});

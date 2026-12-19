@@ -224,6 +224,8 @@ flow: 先看題目 -> 讀第一段與每段首句 -> 用關鍵字回文章定位
 !! 推論要有證據，而且不能說得比文章更極端。
 >> 文章只說熬夜不如睡覺；「永遠不要」「一天都不讀」都太絕對。
 
+@玩 evid | 預設是剛剛的細節題：先看題目抓關鍵字 eight hours，回文章找到第 4 句，再一個一個選項對證據。再選「剛剛的推論題：作者建議」看太絕對的選項怎麼刪，「剛剛的主旨題：轉折之後」看 However。做完下面的例題，再選「例題：電動車」對答案。
+
 ?? 寫 | 在手寫板寫出：stores it more firmly 的 firmly 是什麼意思？你用哪些線索猜的？
 == 意思：牢固地、穩固地
 == 線索：前面說大腦重播白天學的東西，後面說睡飽的學生記得更多 → 記得「更牢」
@@ -287,6 +289,8 @@ flow: 讀完整段 -> 判斷詞性 -> 看時態與主被動 -> 看連接詞與�
 == (2) decided to go：decide 後面接不定詞（to＋原形）
 !! 哪些動詞後面接 V-ing、哪些接 to V，要一個一個背。
 >> 接 V-ing：avoid、enjoy、finish、consider；接 to V：decide、hope、plan、want。
+
+@玩 cloze | 預設是剛剛的寫題：每一格先問缺什麼，找到決定它的線索字（藍），再刪掉不合的選項。再選「The number of students…」「This bridge … 1937」「連接詞與 whose」，把前面四題的判斷一題一題重看。做完下面的例題，再選「例題：線上課程」對答案。
 
 @例題 克漏字：「Online courses have become popular ___(1)___ they are flexible. ___(2)___, many students find it hard to stay motivated, ___(3)___ is why some courses offer weekly meetings.」選項：(1) because／although (2) However／Therefore (3) which／what
 @寫 (1) 判斷關係 | 受歡迎「因為」很彈性 → because
