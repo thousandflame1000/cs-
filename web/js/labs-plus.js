@@ -3337,7 +3337,7 @@ Labs.reg({
   },
   render(f, st) {
     if (!f.bars) {
-      st.innerHTML = svgArray(f.arr, { base: 1, cls: i => (f.hi && f.hi.includes(i) ? 'hl' : '') }) + `<p class="lm-cap">${f.bad ? '錯誤版' : 'Fisher–Yates'}　<b>${f.tag}</b></p>`;   // 說明一律在圖下面，跟後面的長條圖同一個位置
+      st.innerHTML = svgArray(f.arr, { base: 1, keys: true, cls: i => (f.hi && f.hi.includes(i) ? 'hl' : '') }) + `<p class="lm-cap">${f.bad ? '錯誤版' : 'Fisher–Yates'}　<b>${f.tag}</b></p>`;   // 說明一律在圖下面，跟後面的長條圖同一個位置
       return;
     }
     const k = f.bars.length, w = Math.min(40, Math.floor(300 / k)), W = k * w + 20, H = 170, max = Math.max(...f.bars), min = Math.min(...f.bars), avg = f.tot / k, sy = 110 / max, base = 130;

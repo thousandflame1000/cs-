@@ -162,8 +162,29 @@ function steady(note, stage, frames, render) {
     }
   };
   const cells = t => [...t.rows].map(r => [...r.cells].map(c => c.textContent));
+  // 樹的節點、排序的格子：同一個 key 的東西換了位置，就從舊位置滑過去（FLIP），不是瞬間跳過去。key 重複的不動（分不出誰是誰）
+  let flip0 = null;
+  const spots = () => {
+    const m = new Map(), svgs = [...stage.querySelectorAll('svg')];
+    stage.querySelectorAll('svg [data-k]').forEach(el => { const k = svgs.indexOf(el.ownerSVGElement) + ':' + el.dataset.k, r = el.getBoundingClientRect(); m.set(k, m.has(k) ? null : [r.left + r.width / 2, r.top + r.height / 2]); });
+    return m;
+  };
+  const slide = () => {
+    if (!flip0 || !flip0.size || (window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches)) return;
+    const now = spots(), svgs = [...stage.querySelectorAll('svg')], moved = new Set(), ez = { duration: 460, easing: 'cubic-bezier(.2,.7,.2,1)' };
+    stage.querySelectorAll('svg [data-k]').forEach(el => {
+      if (!el.animate) return;
+      const i = svgs.indexOf(el.ownerSVGElement), k = i + ':' + el.dataset.k, a = flip0.get(k), b = now.get(k);
+      if (a === undefined) { el.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 320 }); return; }
+      if (!a || !b) return;
+      const sv = el.ownerSVGElement, vb = sv.viewBox && sv.viewBox.baseVal, sc = vb && vb.width ? sv.getBoundingClientRect().width / vb.width : 1;
+      const dx = (a[0] - b[0]) / sc, dy = (a[1] - b[1]) / sc; if (Math.abs(dx) < 1 && Math.abs(dy) < 1) return;
+      moved.add(k); el.animate([{ transform: `translate(${dx}px, ${dy}px)` }, { transform: 'none' }], ez);
+    });
+    if (moved.size) stage.querySelectorAll('svg [data-a]').forEach(el => { const i = svgs.indexOf(el.ownerSVGElement); if ((moved.has(i + ':' + el.dataset.a) || moved.has(i + ':' + el.dataset.b)) && el.animate) el.animate([{ opacity: 0 }, { opacity: 0, offset: .65 }, { opacity: 1 }], ez); });
+  };
   return {
-    before: () => { fit(); return [...stage.querySelectorAll('table')].map(cells); },
+    before: () => { fit(); flip0 = spots(); return [...stage.querySelectorAll('table')].map(cells); },
     after(was, near) {
       fit();
       grow(stage);
@@ -176,6 +197,7 @@ function steady(note, stage, frames, render) {
         [...t.rows].forEach((r, i) => [...r.cells].forEach((c, j) => { if (o[i][j] !== n[i][j]) c.classList.add('lx-chg'); }));
       });
       const h = stage.offsetHeight; if (h > hmax) { hmax = h; stage.style.minHeight = h + 'px'; }
+      if (near) slide(); flip0 = null;   // 版面都定了再量新位置
     },
   };
 }
@@ -194,8 +216,8 @@ function svgTree(root, opt = {}) {
     const X = n => 28 + n._d * sx, Y = n => top + 18 + n._y * sy, hl = new Set(opt.hl || []);
     let e = '', v = '';
     if (opt.heads) for (let d = 0; d <= maxD; d++) e += `<text class="sub" x="${28 + d * sx}" y="14">${opt.heads(d)}</text>`;
-    for (const n of nodes) for (const c of [n.l, n.r]) if (c) e += `<path class="edge" fill="none" d="M${X(n)},${Y(n)} C${X(n) + sx / 2},${Y(n)} ${X(c) - sx / 2},${Y(c)} ${X(c)},${Y(c)}"/>`;
-    for (const n of nodes) v += `<g class="node ${hl.has(n.k) ? 'hl' : ''}"><circle cx="${X(n)}" cy="${Y(n)}" r="15"/><text x="${X(n)}" y="${Y(n) + 5}">${n.k}</text></g>`;
+    for (const n of nodes) for (const c of [n.l, n.r]) if (c) e += `<path class="edge" data-a="${n.k}" data-b="${c.k}" fill="none" d="M${X(n)},${Y(n)} C${X(n) + sx / 2},${Y(n)} ${X(c) - sx / 2},${Y(c)} ${X(c)},${Y(c)}"/>`;
+    for (const n of nodes) v += `<g class="node ${hl.has(n.k) ? 'hl' : ''}" data-k="${n.k}"><circle cx="${X(n)}" cy="${Y(n)}" r="15"/><text x="${X(n)}" y="${Y(n) + 5}">${n.k}</text></g>`;
     return `<div class="svgwrap"><svg viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" class="tree" role="img" aria-label="樹">${e}${v}</svg></div>`;
   }
   const nodes = []; let idx = 0, maxD = 0;
@@ -205,10 +227,10 @@ function svgTree(root, opt = {}) {
   const X = n => 30 + n._x * sx, Y = n => 28 + n._d * 62;
   const hl = new Set(opt.hl || []), hl2 = new Set(opt.hl2 || []);
   let e = '', v = '';
-  for (const n of nodes) for (const c of [n.l, n.r]) if (c) e += `<line x1="${X(n)}" y1="${Y(n)}" x2="${X(c)}" y2="${Y(c)}" class="edge"/>`;
+  for (const n of nodes) for (const c of [n.l, n.r]) if (c) e += `<line x1="${X(n)}" y1="${Y(n)}" x2="${X(c)}" y2="${Y(c)}" class="edge" data-a="${n.k}" data-b="${c.k}"/>`;
   for (const n of nodes) {
     const cls = ['node', n.c === 'R' ? 'red' : n.c === 'B' ? 'black' : '', hl.has(n.k) ? 'hl' : '', hl2.has(n.k) ? 'hl2' : ''].join(' ');
-    v += `<g class="${cls}"><circle cx="${X(n)}" cy="${Y(n)}" r="17"/><text x="${X(n)}" y="${Y(n) + 5}">${n.k}</text>${opt.sub ? `<text class="sub" x="${X(n)}" y="${Y(n) + 32}">${opt.sub(n)}</text>` : ''}</g>`;
+    v += `<g class="${cls}" data-k="${n.k}"><circle cx="${X(n)}" cy="${Y(n)}" r="17"/><text x="${X(n)}" y="${Y(n) + 5}">${n.k}</text>${opt.sub ? `<text class="sub" x="${X(n)}" y="${Y(n) + 32}">${opt.sub(n)}</text>` : ''}</g>`;
   }
   return `<div class="svgwrap"><svg viewBox="0 0 ${W} ${H + (opt.sub ? 14 : 0)}" width="${W}" height="${H + (opt.sub ? 14 : 0)}" class="tree" role="img" aria-label="樹">${e}${v}</svg></div>`;
 }
@@ -216,11 +238,11 @@ function svgTree(root, opt = {}) {
 function svgArray(arr, opt = {}) {
   const n = Math.max(1, arr.length), w = Math.max(28, Math.min(40, Math.floor(320 / n))), rows = Math.ceil(n * w / 370), per = Math.ceil(n / rows), W = Math.min(n, per) * w + 10, H = rows * 58;
   const cls = k => (opt.cls && opt.cls(k)) || '', X = k => 5 + (k % per) * w, Y = k => Math.floor(k / per) * 58;
-  return `<div class="svgwrap"><svg viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" class="arr">${arr.map((x, k) => `<g class="cell ${cls(k)}"><rect x="${X(k)}" y="${Y(k) + 6}" width="${w - 2}" height="32" rx="4"/><text x="${X(k) + (w - 2) / 2}" y="${Y(k) + 27}">${x == null ? '' : x}</text><text class="idx" x="${X(k) + (w - 2) / 2}" y="${Y(k) + 52}">${(opt.base ?? 0) + k}</text></g>`).join('')}</svg></div>`;
+  return `<div class="svgwrap"><svg viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" class="arr">${arr.map((x, k) => `<g class="cell ${cls(k)}"${opt.keys ? ` data-k="${x}"` : ''}><rect x="${X(k)}" y="${Y(k) + 6}" width="${w - 2}" height="32" rx="4"/><text x="${X(k) + (w - 2) / 2}" y="${Y(k) + 27}">${x == null ? '' : x}</text><text class="idx" x="${X(k) + (w - 2) / 2}" y="${Y(k) + 52}">${(opt.base ?? 0) + k}</text></g>`).join('')}</svg></div>`;
 }
 function svgBars(arr, opt = {}) {
   const n = arr.length, w = Math.max(12, Math.min(40, Math.floor(320 / n))), W = n * w + 10, max = Math.max(...arr, 1), H = 180;
-  return `<div class="svgwrap"><svg viewBox="0 0 ${W} ${H + 24}" width="${W}" height="${H + 24}" class="bars">${arr.map((x, k) => { const bh = Math.max(3, x / max * H); return `<g class="bar ${(opt.cls && opt.cls(k)) || ''}"><rect x="${5 + k * w}" y="${H - bh}" width="${w - 3}" height="${bh}" rx="2"/><text x="${5 + k * w + (w - 3) / 2}" y="${H + 16}">${x}</text></g>`; }).join('')}</svg></div>`;
+  return `<div class="svgwrap"><svg viewBox="0 0 ${W} ${H + 24}" width="${W}" height="${H + 24}" class="bars">${arr.map((x, k) => { const bh = Math.max(3, x / max * H); return `<g class="bar ${(opt.cls && opt.cls(k)) || ''}"${opt.keys ? ` data-k="${x}"` : ''}><rect x="${5 + k * w}" y="${H - bh}" width="${w - 3}" height="${bh}" rx="2"/><text x="${5 + k * w + (w - 3) / 2}" y="${H + 16}">${x}</text></g>`; }).join('')}</svg></div>`;
 }
 function htmlTable(rows, opt = {}) {
   return `<div class="tbl"><table class="lab-tbl">${opt.head ? `<thead><tr>${opt.head.map(c => `<th>${c}</th>`).join('')}</tr></thead>` : ''}<tbody>${rows.map((r, i) => `<tr>${r.map((c, j) => `<td class="${(opt.cls && opt.cls(i, j)) || ''}">${c == null ? '' : c}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
@@ -321,7 +343,7 @@ Labs.reg({
   build: v => SortSim.run(nums(v.arr), v.alg),
   render(f, st) {
     const hl = f.hl || {};
-    st.innerHTML = svgBars(f.a, { cls: k => [hl.swap && hl.swap.includes(k) ? 'swap' : '', hl.cmp && hl.cmp.includes(k) ? 'cmp' : '', hl.cur && hl.cur.includes(k) ? 'cur' : '', f.sorted.has(k) ? 'done' : '', hl.range && (k < hl.range[0] || k > hl.range[1]) ? 'dim' : ''].join(' ') });
+    st.innerHTML = svgBars(f.a, { keys: true, cls: k => [hl.swap && hl.swap.includes(k) ? 'swap' : '', hl.cmp && hl.cmp.includes(k) ? 'cmp' : '', hl.cur && hl.cur.includes(k) ? 'cur' : '', f.sorted.has(k) ? 'done' : '', hl.range && (k < hl.range[0] || k > hl.range[1]) ? 'dim' : ''].join(' ') });
   },
 });
 
@@ -363,7 +385,7 @@ Labs.reg({
     { id: 'ops', label: '操作（分號分隔）', value: 'build 9,4,7,1,8,2,6,3,5; ins 0; del; del', wide: true }],
   presets: [{ name: '逐一插入 vs Build', v: { ops: 'ins 9; ins 4; ins 7; ins 1; ins 8; ins 2' } }],
   build: v => HeapSim.run(HeapSim.parse(v.ops), v.kind),
-  render(f, st) { st.innerHTML = svgTree(f.tree, { hl: f.hl }) + svgArray(f.a, { base: 1, cls: k => f.hli && f.hli.includes(k) ? 'hl' : '' }); },   // 跟課本一樣從 1 開始編號：爸爸 ⌊i/2⌋、孩子 2i、2i+1
+  render(f, st) { st.innerHTML = svgTree(f.tree, { hl: f.hl }) + svgArray(f.a, { base: 1, keys: true, cls: k => f.hli && f.hli.includes(k) ? 'hl' : '' }); },   // 跟課本一樣從 1 開始編號：爸爸 ⌊i/2⌋、孩子 2i、2i+1
 });
 
 /* =================== BST / AVL / RB =================== */
@@ -534,8 +556,8 @@ Labs.reg({
     roots.forEach(r => { lay(r, 0); x += 0.35; });
     const sx = Math.max(26, Math.min(46, 280 / Math.max(1, x))), W = x * sx + 40, H = (maxD + 1) * 60 + 30; const X = u => 26 + pos[u][0] * sx, Y = u => 26 + pos[u][1] * 60;
     let e = '', v2 = '';
-    f.p.forEach((q, i) => { if (q !== i) e += `<line class="edge" x1="${X(i)}" y1="${Y(i)}" x2="${X(q)}" y2="${Y(q)}"/>`; });
-    for (let i = 0; i < n; i++) v2 += `<g class="node ${f.hl.includes(i) ? 'hl' : ''}"><circle cx="${X(i)}" cy="${Y(i)}" r="16"/><text x="${X(i)}" y="${Y(i) + 5}">${i}</text>${f.p[i] === i ? `<text class="sub" x="${X(i)}" y="${Y(i) - 22}">r${f.rk[i]}</text>` : ''}</g>`;
+    f.p.forEach((q, i) => { if (q !== i) e += `<line class="edge" data-a="${i}" data-b="${q}" x1="${X(i)}" y1="${Y(i)}" x2="${X(q)}" y2="${Y(q)}"/>`; });
+    for (let i = 0; i < n; i++) v2 += `<g class="node ${f.hl.includes(i) ? 'hl' : ''}" data-k="${i}"><circle cx="${X(i)}" cy="${Y(i)}" r="16"/><text x="${X(i)}" y="${Y(i) + 5}">${i}</text>${f.p[i] === i ? `<text class="sub" x="${X(i)}" y="${Y(i) - 22}">r${f.rk[i]}</text>` : ''}</g>`;
     st.innerHTML = `<div class="svgwrap"><svg class="tree" viewBox="0 -10 ${W} ${H + 10}" width="${W}" height="${H + 10}">${e}${v2}</svg></div>` + svgArray(f.p.map(String)) + '<p class="muted small">下排是 parent 陣列；r 是 rank。</p>';
   },
 });
