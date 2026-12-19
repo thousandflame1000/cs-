@@ -51,6 +51,8 @@ flow: un-（不） -> predict（預測） -> -able（可以被） -> unpredictab
 !! ir- 是 in-（不）在 r 前面的寫法。
 >> 拆完再放回句子裡看通不通，就能確認。
 
+@玩 wroot | 預設是剛剛的寫題：interconnection 一塊一塊亮出來，最後把意思接起來。再選「剛剛的寫：irreversible」：ir- 是 in- 在 r 前面的寫法。做完下面的例題，再選「例題：decentralize」對答案。
+
 ?? 選擇 | 「The subtitle appears below the picture.」subtitle 最可能是？
 [x] 畫面下方的字幕、副標題
 [ ] 很大的標題
@@ -160,6 +162,8 @@ flow: 找主要動詞 -> 找主詞 -> 框起修飾的部分 -> 照中文語序�
 == 翻譯：這個團隊去年提出、耗能少很多的計畫，已經被許多城市採用。
 !! 逗號中間的 which 子句是補充說明。
 >> 中文把修飾語放在名詞前面；太長也可以拆成兩句。
+
+@玩 sparse | 預設是剛剛的寫題：先找主要動詞 has been adopted，再找主詞，然後把 that、which 子句和 by 片語一段一段框起來，剩下的骨架就是 The plan has been adopted。再選「Based on the survey…」看修飾放在句首。做完下面的例題，再選「例題：Many people who live…」對答案。
 
 ?? 選擇 | 「The idea, although simple, works surprisingly well.」逗號中間的 although simple 怎麼處理？
 [x] 插入的補充說明：雖然簡單

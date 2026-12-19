@@ -6575,3 +6575,103 @@ Labs.reg({
     st.innerHTML = LM.W(W, H, s) + `<div class="sb-tbl">${t}</div><p class="lm-cap">藍：這一步加的邊、新的點或新圍出來的面，和跟著加 1 的數　綠：V − E + F</p>`;
   },
 });
+
+/* ============ 英文：生字拆開來猜（en-reading#1） ============ */
+// 每一塊的意思一開始就排好位置（先藏起來），一塊一塊亮出來：字不會因為多了說明而左右挪
+const WRT = {
+  parse(s) {
+    const parts = String(s).split('+').map(x => x.trim()).filter(Boolean).map(x => {
+      const m = x.match(/^(-?[A-Za-z]+-?)\s*=\s*(.+)$/); if (!m) throw new Error(`看不懂「${x}」：每一塊寫成 字母=意思，字首後面加 -、字尾前面加 -`);
+      const p = m[1], kind = p.endsWith('-') ? 'pre' : p.startsWith('-') ? 'suf' : 'root';
+      return { t: p.replace(/-/g, ''), m: m[2].trim(), kind };
+    });
+    if (!parts.length) throw new Error('至少一塊'); if (!parts.some(p => p.kind === 'root')) throw new Error('要有一塊字根（前後都不加 -）');
+    return parts;
+  },
+  KIND: { pre: '字首', root: '字根', suf: '字尾' },
+};
+Labs.reg({
+  id: 'wroot', title: '生字拆開來猜：字首、字根、字尾', subject: 'en', lessons: ['en-reading'],
+  desc: '一塊一塊看：字首管方向或否定，字根是核心意思，字尾決定詞性。最後把意思接起來猜整個字',
+  form: [{ id: 'w', label: '拆法（字首- ＋ 字根 ＋ -字尾，每塊 = 意思）', value: 'inter-=之間 + connect=連接 + -ion=（名詞）', wide: true },
+    { id: 'g', label: '猜的意思', value: '互相連接（名詞）', wide: true }],
+  presets: [{ name: '剛剛的寫：interconnection', v: { w: 'inter-=之間 + connect=連接 + -ion=（名詞）', g: '互相連接（名詞）' } },
+    { name: '剛剛的寫：irreversible', v: { w: 'ir-=不 + re-=回 + vers=轉 + -ible=可以被…的（形容詞）', g: '不能逆轉的（形容詞）' } },
+    { name: '上圖：unpredictable', v: { w: 'un-=不 + predict=預測 + -able=可以被…的（形容詞）', g: '無法預測的（形容詞）' } },
+    { name: 'subtitle', v: { w: 'sub-=下面 + title=標題', g: '副標題、字幕' } },
+    { name: '例題：decentralize', v: { w: 'de-=去掉 + central=中心的 + -ize=使…（動詞）', g: '去中心化、分權（動詞）' } }],
+  build(v) {
+    const P = WRT.parse(v.w), word = P.map(p => p.t).join(''), F = [];
+    F.push({ P, on: -1, note: `生字：${word}。整個字不認識沒關係，先拆成 ${P.length} 塊。` });
+    P.forEach((p, i) => F.push({ P, on: i, note: `${WRT.KIND[p.kind]} ${p.kind === 'pre' ? p.t + '-' : p.kind === 'suf' ? '-' + p.t : p.t}：${p.m}。` + (p.kind === 'pre' ? '字首管方向或否定。' : p.kind === 'suf' ? '字尾決定詞性。' : '字根是核心意思。') }));
+    F.push({ P, on: P.length, g: v.g, end: true, note: `接起來：${P.map(p => p.m).join(' ＋ ')} → ${v.g}。拆完放回句子裡看通不通，就能確認。` });
+    return F;
+  },
+  render(f, st) {
+    const cols = f.P.map((p, i) => {
+      const st2 = i === f.on ? 'cur' : i < f.on ? 'seen' : '';
+      return `<div class="wr-c ${st2}"><div class="wr-k">${WRT.KIND[p.kind]}</div><div class="wr-t">${p.kind === 'suf' ? '-' : ''}${esc(p.t)}${p.kind === 'pre' ? '-' : ''}</div><div class="wr-m">${esc(p.m)}</div></div>`;
+    }).join('');
+    st.innerHTML = `<div class="wr-row">${cols}</div><p class="wr-g${f.g ? ' on' : ''}">→ <b>${esc(f.g || '　')}</b></p><p class="lm-cap">藍：這一步看的那一塊　綠：猜出來的意思</p>`;
+  },
+});
+
+/* ============ 英文：長句拆解（en-reading#3） ============ */
+// 整句從頭到尾不動：標籤一開始就佔好位置（先藏起來），找到時才亮；骨架和中文各一行，也先留好位置
+const SPA = {
+  parse(s) {
+    const seg = String(s).split('|').map(x => x.trim()).filter(Boolean).map(x => {
+      const m = x.match(/^(S|V|O|M)(?:\(([^)]*)\))?\s+(.+)$/); if (!m) throw new Error(`看不懂「${x}」：每段開頭寫 S、V、O 或 M(修飾誰)`);
+      return { r: m[1], of: m[2] || '', t: m[3] };
+    });
+    if (!seg.some(x => x.r === 'S') || !seg.some(x => x.r === 'V')) throw new Error('要有 S（主詞）和 V（主要動詞）');
+    return seg;
+  },
+  kind(t) {
+    const w = t.replace(/^[^A-Za-z]+/, '').split(/\s+/)[0].toLowerCase();
+    if (/^(who|whom|whose|which|that|where|when)$/.test(w)) return '關係子句';
+    if (/^(although|though|because|if|while|since|unless)$/.test(w)) return '插入的補充';
+    if (/^(in|of|for|by|to|on|at|with|from|into|about|under|over|after|before|during|through)$/.test(w)) return '介系詞片語';
+    if (/(ing|ed)$/.test(w) || /^(based|written|given)$/.test(w)) return '分詞片語';
+    if (/ly$/.test(w)) return '副詞';
+    return '修飾語';
+  },
+  tag: x => x.r === 'S' ? '主詞' : x.r === 'V' ? '動詞' : x.r === 'O' ? '受詞' : x.of === '插入' ? '插入' : (x.of ? `修飾 ${x.of}` : '修飾'),
+};
+Labs.reg({
+  id: 'sparse', title: '長句拆解：先找動詞和主詞，修飾先框起來', subject: 'en', lessons: ['en-reading'],
+  desc: '一步一步：找有時態的主要動詞 → 找主詞 → 把 that／which／who 子句、分詞片語、介系詞片語框起來 → 剩下骨架 → 照中文語序重排',
+  form: [{ id: 's', label: '句子（每段開頭 S、V、O 或 M(修飾誰)，用 | 分開）', type: 'area', rows: 3, wide: true, value: 'S The plan | M(plan) that the team proposed last year, | M(plan) which uses far less energy, | V has been adopted | M(adopted) by many cities.' },
+    { id: 'zh', label: '中文', value: '這個團隊去年提出、耗能少很多的計畫，已經被許多城市採用。', wide: true }],
+  presets: [{ name: '剛剛的寫：The plan that the team proposed…', v: { s: 'S The plan | M(plan) that the team proposed last year, | M(plan) which uses far less energy, | V has been adopted | M(adopted) by many cities.', zh: '這個團隊去年提出、耗能少很多的計畫，已經被許多城市採用。' } },
+    { name: 'The students who passed the exam…', v: { s: 'S The students | M(students) who passed the exam | V were invited | M(invited) to the ceremony.', zh: '通過考試的學生受邀參加典禮。' } },
+    { name: 'Based on the survey…', v: { s: 'M(changed) Based on the survey, | S the researchers | V changed | O the design.', zh: '根據調查，研究人員改了設計。' } },
+    { name: 'The idea, although simple…', v: { s: 'S The idea, | M(插入) although simple, | V works | M(works) surprisingly well.', zh: '這個想法雖然簡單，效果卻出奇地好。' } },
+    { name: '例題：Many people who live…', v: { s: 'S Many people | M(people) who live in large cities, | M(cities) where housing is expensive, | V choose | O to rent rather than buy.', zh: '許多住在房價昂貴的大城市的人，選擇租屋而不買房。' } }],
+  build(v) {
+    const G = SPA.parse(v.s), F = [], idx = r => G.map((x, i) => x.r === r ? i : -1).filter(i => i >= 0);
+    const T = i => G[i].t.replace(/[,.]$/, ''), order = [...idx('V'), ...idx('S'), ...idx('O'), ...idx('M')];
+    // 骨架＝只留主詞、動詞、受詞，照原來的順序
+    const sk = G.filter(x => x.r !== 'M').map(x => x.t.replace(/[,.]$/, '')).join(' '), skel = sk.charAt(0).toUpperCase() + sk.slice(1) + '.';
+    F.push({ G, seen: [], cur: -1, note: '整句先別從頭翻。第一步：找有時態的主要動詞。' });
+    const seen = [];
+    order.forEach(i => {
+      const x = G[i]; let note;
+      if (x.r === 'V') note = `主要動詞：${T(i)}。` + (idx('M').length ? '框起來的子句、片語裡也有動詞，但那些不是主要的。' : '');
+      else if (x.r === 'S') note = `誰 ${T(idx('V')[0])}？主詞：${T(i)}。`;
+      else if (x.r === 'O') note = `${T(idx('V')[0])} 什麼？${T(i)}。`;
+      else note = `${T(i)}：${SPA.kind(x.t)}，${x.of === '插入' ? '插在中間的補充說明' : `修飾 ${x.of || '前面的字'}`}。先框起來放一邊。`;
+      F.push({ G, seen: seen.slice(), cur: i, note }); seen.push(i);
+    });
+    F.push({ G, seen: seen.slice(), cur: -1, skel, note: `拿掉框起來的修飾，剩下的骨架還是完整的句子：${skel}` });
+    F.push({ G, seen: seen.slice(), cur: -1, skel, zh: v.zh, end: true, note: `中文把修飾放到名詞前面，太長可以拆成兩句：${v.zh}` });
+    return F;
+  },
+  render(f, st) {
+    const seen = new Set(f.seen), s = f.G.map((x, i) => {
+      const on = i === f.cur, done = seen.has(i), cl = ['snt-c', on ? 'cur' : '', done ? (x.r === 'M' ? 'off' : 'ok') : '', on && x.r === 'M' ? 'off' : ''].filter(Boolean).join(' ');
+      return `<span class="${cl}"><span class="snt-tag${on || done ? ' on' : ''}">${SPA.tag(x)}</span>${esc(x.t)}</span>`;
+    }).join(' ');
+    st.innerHTML = `<p class="snt-s">${s}</p><p class="snt-r${f.skel ? ' on' : ''}"><span class="snt-h">骨架</span>${esc(f.skel || '　')}</p><p class="snt-r${f.zh ? ' on' : ''}"><span class="snt-h">中文</span>${esc(f.zh || '　')}</p><p class="lm-cap">藍：這一步找的　虛線淡字：修飾，先放一邊　綠：骨架和翻譯</p>`;
+  },
+});
