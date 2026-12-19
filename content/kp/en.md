@@ -36,7 +36,7 @@ flow: un-（不） -> predict（預測） -> -able（可以被） -> unpredictab
 !! 重新做一次，或回到原來的樣子。
 >> re- 是「再、回」：rewrite 重寫、recover 恢復。
 
-**字尾決定詞性**：-tion、-ment、-ness 是名詞；-ize、-fy 是動詞；-ous、-al、-ive 是形容詞；-ly 多半是副詞。
+**字尾決定詞性**：-tion、-ment、-ness 是名詞；-ize、-fy 是動詞；-ous、-al、-ive 多半是形容詞（但 proposal、alternative 是名詞）；-ly 多半是副詞。
 
 ?? 選擇 | optimize 的 -ize 表示它是什麼詞性？
 [x] 動詞
@@ -51,14 +51,14 @@ flow: un-（不） -> predict（預測） -> -able（可以被） -> unpredictab
 !! ir- 是 in-（不）在 r 前面的寫法。
 >> 拆完再放回句子裡看通不通，就能確認。
 
-@玩 wroot | 預設是剛剛的寫題：interconnection 一塊一塊亮出來，最後把意思接起來。再選「剛剛的寫：irreversible」：ir- 是 in- 在 r 前面的寫法。做完下面的例題，再選「例題：decentralize」對答案。
-
 ?? 選擇 | 「The subtitle appears below the picture.」subtitle 最可能是？
 [x] 畫面下方的字幕、副標題
 [ ] 很大的標題
 [ ] 作者的名字
 !! sub- 是「下面」。
 >> sub（下）＋title（標題）＝副標題、字幕。
+
+@玩 wroot | 預設是前面那題寫題：interconnection 一塊一塊亮出來，最後把意思接起來。再選「剛剛的寫：irreversible」：ir- 是 in- 在 r 前面的寫法。再選「剛剛的選擇：subtitle」。做完下面的例題，再選「例題：decentralize」對答案。
 
 @例題 句子：「The new policy will decentralize decision-making and allow multinational teams to work independently.」猜出 decentralize、multinational、independently 的意思。
 @寫 拆 decentralize | de-（去掉）＋central（中心的）＋-ize（動詞）→ 去中心化、分權
@@ -122,7 +122,7 @@ cap: 介系詞跟著字一起背，克漏字常考
 @例題 句子：「These findings suggest that the approach is consistent with previous studies.」找出學術字並翻譯整句。
 @寫 找出學術字和意思 | findings（研究結果）、suggest（顯示、暗示）、approach（方法）、consistent with（和…一致）、previous（先前的）
 @寫 翻成通順的中文 | 這些研究結果顯示，這個方法和先前的研究一致。
-@步 檢查搭配 | consistent 後面一定接 with，所以「和…一致」
+@步 檢查搭配 | consistent 表示「和…一致」時接 with
 @答 這些研究結果顯示，這個方法和先前的研究結果一致。
 
 === en-reading#3
@@ -148,15 +148,15 @@ flow: 找主要動詞 -> 找主詞 -> 框起修飾的部分 -> 照中文語序�
 
 修飾的部分常見三種：
 - **關係子句**：that／which／who 開頭，修飾前面的名詞
-- **分詞片語**：using…、based on…、written by…
+- **分詞片語**：using…、written by…（分詞的主語要和主要子句的主詞一樣）
 - **介系詞片語**：in…、of…、for…
 
-?? 選擇 | 「Based on the survey, the researchers changed the design.」Based on the survey 是什麼？
-[x] 修飾用的分詞片語：根據調查
+?? 選擇 | 「Using the survey results, the researchers changed the design.」Using the survey results 是什麼？
+[x] 修飾用的分詞片語：利用調查結果
 [ ] 主詞
 [ ] 主要動詞
 !! 這句的主詞是誰？做了什麼？
->> 主詞 the researchers、動詞 changed；前面是「根據調查」。
+>> 主詞 the researchers、動詞 changed；前面是「（研究人員）利用調查結果」，用的人就是主詞。
 
 ?? 寫 | 在手寫板拆解並翻譯：「The plan that the team proposed last year, which uses far less energy, has been adopted by many cities.」
 == 主詞＋主要動詞：The plan … has been adopted（這個計畫已經被採用）
@@ -165,14 +165,14 @@ flow: 找主要動詞 -> 找主詞 -> 框起修飾的部分 -> 照中文語序�
 !! 逗號中間的 which 子句是補充說明。
 >> 中文把修飾語放在名詞前面；太長也可以拆成兩句。
 
-@玩 sparse | 預設是剛剛的寫題：先找主要動詞 has been adopted，再找主詞，然後把 that、which 子句和 by 片語一段一段框起來，剩下的骨架就是 The plan has been adopted。再選「Based on the survey…」看修飾放在句首。做完下面的例題，再選「例題：Many people who live…」對答案。
-
 ?? 選擇 | 「The idea, although simple, works surprisingly well.」逗號中間的 although simple 怎麼處理？
 [x] 插入的補充說明：雖然簡單
 [ ] 主要動詞
 [ ] 句子的主詞
 !! 拿掉它，句子還完整嗎？
 >> The idea works surprisingly well——拿掉插入語句子還是完整的。
+
+@玩 sparse | 預設是前面那題寫題：先找主要動詞 has been adopted，再找主詞，然後把 that、which 子句和 by 片語一段一段框起來，剩下的骨架就是 The plan has been adopted。再選「Using the survey results…」看修飾放在句首，「剛剛的選擇：The idea…」看插入語。做完下面的例題，再選「例題：Many people who live…」對答案。
 
 @例題 拆解並翻譯：「Many people who live in large cities, where housing is expensive, choose to rent rather than buy.」
 @寫 找主詞和主要動詞 | 主詞 Many people；主要動詞 choose（to rent rather than buy）
@@ -270,14 +270,14 @@ flow: 讀完整段 -> 判斷詞性 -> 看時態與主被動 -> 看連接詞與�
 !! 橋自己會蓋嗎？
 >> 橋是「被」蓋的：被動語態 be＋過去分詞，1937 年用過去式 was built。
 
-**連接詞**決定前後的關係：although（雖然）、because（因為）、however（然而，前面要句號或分號）、therefore（因此）。
+**轉折詞**決定前後的關係：although（雖然）、because（因為）是連接詞，直接連兩個子句；however（然而）、therefore（因此）是副詞，前面要句號或分號。
 
-?? 選擇 | 「___ the method is simple, it works very well.」
+?? 選擇 | 「___ the method is old, it still works very well.」
 [x] Although
 [ ] Because
 [ ] Therefore
-!! 「簡單」和「很好用」是順著還是轉折？
->> 雖然簡單，卻很好用——轉折，用 Although。
+!! 「舊」和「還是很好用」是順著還是轉折？still 是提示。
+>> 雖然舊，還是很好用——轉折，用 Although。
 
 ?? 選擇 | 「She is the writer ___ book won the prize.」
 [x] whose

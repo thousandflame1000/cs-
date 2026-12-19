@@ -6622,12 +6622,12 @@ Labs.reg({
   presets: [{ name: '剛剛的寫：interconnection', v: { w: 'inter-=之間 + connect=連接 + -ion=（名詞）', g: '互相連接（名詞）' } },
     { name: '剛剛的寫：irreversible', v: { w: 'ir-=不 + re-=回 + vers=轉 + -ible=可以被…的（形容詞）', g: '不能逆轉的（形容詞）' } },
     { name: '上圖：unpredictable', v: { w: 'un-=不 + predict=預測 + -able=可以被…的（形容詞）', g: '無法預測的（形容詞）' } },
-    { name: 'subtitle', v: { w: 'sub-=下面 + title=標題', g: '副標題、字幕' } },
+    { name: '剛剛的選擇：subtitle', v: { w: 'sub-=下面 + title=標題', g: '副標題、字幕' } },
     { name: '例題：decentralize', v: { w: 'de-=去掉 + central=中心的 + -ize=使…（動詞）', g: '去中心化、分權（動詞）' } }],
   build(v) {
     const P = WRT.parse(v.w), word = P.map(p => p.t).join(''), F = [];
     F.push({ P, on: -1, note: `生字：${word}。整個字不認識沒關係，先拆成 ${P.length} 塊。` });
-    P.forEach((p, i) => F.push({ P, on: i, note: `${WRT.KIND[p.kind]} ${p.kind === 'pre' ? p.t + '-' : p.kind === 'suf' ? '-' + p.t : p.t}：${p.m}。` + (p.kind === 'pre' ? '字首管方向或否定。' : p.kind === 'suf' ? '字尾決定詞性。' : '字根是核心意思。') }));
+    P.forEach((p, i) => F.push({ P, on: i, note: `${WRT.KIND[p.kind]} ${p.kind === 'pre' ? p.t + '-' : p.kind === 'suf' ? '-' + p.t : p.t}：${p.m}。` + (p.kind === 'pre' && /^(ir|il|im)$/i.test(p.t) && /不/.test(p.m) ? `${p.t}- 就是 in-：後面接 ${p.t[1]} 開頭時寫成 ${p.t}-。` : '') + (p.kind === 'pre' ? '字首管方向或否定。' : p.kind === 'suf' ? '字尾決定詞性。' : '字根是核心意思。') }));
     F.push({ P, on: P.length, g: v.g, end: true, note: `接起來：${P.map(p => p.m).join(' ＋ ')} → ${v.g}。拆完放回句子裡看通不通，就能確認。` });
     return F;
   },
@@ -6669,8 +6669,8 @@ Labs.reg({
     { id: 'zh', label: '中文', value: '這個團隊去年提出、耗能少很多的計畫，已經被許多城市採用。', wide: true }],
   presets: [{ name: '剛剛的寫：The plan that the team proposed…', v: { s: 'S The plan | M(plan) that the team proposed last year, | M(plan) which uses far less energy, | V has been adopted | M(adopted) by many cities.', zh: '這個團隊去年提出、耗能少很多的計畫，已經被許多城市採用。' } },
     { name: 'The students who passed the exam…', v: { s: 'S The students | M(students) who passed the exam | V were invited | M(invited) to the ceremony.', zh: '通過考試的學生受邀參加典禮。' } },
-    { name: 'Based on the survey…', v: { s: 'M(changed) Based on the survey, | S the researchers | V changed | O the design.', zh: '根據調查，研究人員改了設計。' } },
-    { name: 'The idea, although simple…', v: { s: 'S The idea, | M(插入) although simple, | V works | M(works) surprisingly well.', zh: '這個想法雖然簡單，效果卻出奇地好。' } },
+    { name: 'Using the survey results…', v: { s: 'M(changed) Using the survey results, | S the researchers | V changed | O the design.', zh: '研究人員利用調查結果，改了設計。' } },
+    { name: '剛剛的選擇：The idea…', v: { s: 'S The idea, | M(插入) although simple, | V works | M(works) surprisingly well.', zh: '這個想法雖然簡單，效果卻出奇地好。' } },
     { name: '例題：Many people who live…', v: { s: 'S Many people | M(people) who live in large cities, | M(cities) where housing is expensive, | V choose | O to rent rather than buy.', zh: '許多住在房價昂貴的大城市的人，選擇租屋而不買房。' } }],
   build(v) {
     const G = SPA.parse(v.s), F = [], idx = r => G.map((x, i) => x.r === r ? i : -1).filter(i => i >= 0);
@@ -6681,7 +6681,7 @@ Labs.reg({
     const seen = [];
     order.forEach(i => {
       const x = G[i]; let note;
-      if (x.r === 'V') note = `主要動詞：${T(i)}。` + (idx('M').length ? '框起來的子句、片語裡也有動詞，但那些不是主要的。' : '');
+      if (x.r === 'V') note = `主要動詞：${T(i)}。` + (idx('M').length ? '框起來的修飾裡就算有動詞，也不是主要的。' : '');
       else if (x.r === 'S') note = `誰 ${T(idx('V')[0])}？主詞：${T(i)}。`;
       else if (x.r === 'O') note = `${T(idx('V')[0])} 什麼？${T(i)}。`;
       else note = `${T(i)}：${SPA.kind(x.t)}，${x.of === '插入' ? '插在中間的補充說明' : `修飾 ${x.of || '前面的字'}`}。先框起來放一邊。`;
@@ -6770,8 +6770,8 @@ Labs.reg({
   presets: [{ name: '剛剛的寫：avoid、decide', v: { t: 'He avoided (1) the question. She decided (2) abroad.', b: '1 | 搭配：avoid 後面接什麼 | answering | to answer | avoided | avoid 後面接動名詞 V-ing\n2 | 搭配：decide 後面接什麼 | to go | going | decided | decide 後面接不定詞 to＋原形' } },
     { name: 'The number of students…', v: { t: 'The number of students (1) increasing every year.', b: '1 | 主詞動詞一致：主詞是單數還是複數 | is | are／be | The number | 主詞是 the number（數量），單數；students 只是修飾' } },
     { name: 'This bridge … 1937', v: { t: 'This bridge (1) in 1937.', b: '1 | 主動被動、時態 | was built | built／has building | This bridge, 1937 | 橋是被蓋的：be＋過去分詞；1937 年是過去' } },
-    { name: '連接詞與 whose', v: { t: '(1) the method is simple, it works very well. She is the writer (2) book won the prize.', b: '1 | 連接詞：前後順著還是轉折 | Although | Because／Therefore | simple, works very well | 簡單卻好用，是轉折\n2 | 關係詞：後面接什麼 | whose | who／which | book | 後面緊接名詞 book：whose＋名詞＝「…的」' } },
-    { name: '例題：線上課程', v: { t: 'Online courses have become popular (1) they are flexible. (2), many students find it hard to stay motivated, (3) is why some courses offer weekly meetings.', b: '1 | 連接詞：前後是什麼關係 | because | although | popular, flexible | 受歡迎是因為彈性，順著說\n2 | 連接詞：前後是什麼關係 | However | Therefore | popular, hard to stay motivated | 前面說好處、後面說困難，轉折\n3 | 關係詞：代替什麼 | which | what | find it hard to stay motivated | 前面有逗號，代替前面整句（很難保持動力）' } }],
+    { name: '連接詞與 whose', v: { t: '(1) the method is old, it still works very well. She is the writer (2) book won the prize.', b: '1 | 連接詞：前後順著還是轉折 | Although | Because／Therefore | old, still works very well | 舊卻還是好用，是轉折（still 是提示）\n2 | 關係詞：後面接什麼 | whose | who／which | book | 後面緊接名詞 book：whose＋名詞＝「…的」' } },
+    { name: '例題：線上課程', v: { t: 'Online courses have become popular (1) they are flexible. (2), many students find it hard to stay motivated, (3) is why some courses offer weekly meetings.', b: '1 | 連接詞：前後是什麼關係 | because | although | popular, flexible | 受歡迎是因為彈性，順著說\n2 | 轉折詞：前後是什麼關係（However、Therefore 是副詞，前面要句號） | However | Therefore | popular, hard to stay motivated | 前面說好處、後面說困難，轉折\n3 | 關係詞：代替什麼 | which | what | find it hard to stay motivated | 前面有逗號，代替前面整句（很難保持動力）' } }],
   build(v) {
     const B = CLZ.parse(v.t, v.b), F = [], full = () => B.reduce((s, x) => s.replace(`(${x.n})`, x.ans), v.t);
     F.push({ t: v.t, B, cur: -1, ph: 0, note: '先把整句讀完抓大意，不要一看到空格就填。' });
